@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Looking for Group — 14-Track Dynamic Audio & Crossfade Tester</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #141824;
+      --gold: #e2b857;
+      --crimson: #ff1e2d;
+      --text: #ece7dc;
+      --muted: #9aa3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1a2032 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+    .container { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    h1 { margin: 0; font-size: 20px; color: var(--gold); letter-spacing: 0.03em; }
+    p.sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); margin: 8px 0 2px; }
+    button.track-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(226, 184, 87, 0.25);
+      border-radius: 9px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    button.track-btn:hover { border-color: var(--gold); background: #1c2233; }
+    button.track-btn.boss { border-color: rgba(255, 30, 45, 0.38); }
+    button.track-btn.boss:hover { border-color: var(--crimson); background: #26141b; }
+    button.track-btn.active { outline: 2px solid var(--gold); background: #22293d; }
+    button.track-btn.boss.active { outline: 2px solid var(--crimson); background: #2d141c; }
+    .t-title { font-weight: 600; font-size: 13px; display: block; margin-bottom: 3px; }
+    .t-file { font-size: 11px; color: var(--muted); display: block; }
+    .duck-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .duck-btn {
+      background: #1f2638; color: var(--text); border: 1px solid rgba(226,184,87,0.4);
+      border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+    }
+    .duck-btn.on { background: #3b3118; border-color: var(--gold); color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div>
+      <h1>Looking for Group — 14-Track Audio &amp; Crossfade Tester</h1>
+      <p class="sub">Place this file and <code>lfg_audio_manager.js</code> alongside your <code>audio/</code> folder to test smooth exploration crossfades, instant boss ambush stings, timestamp resume, and quest dialogue ducking.</p>
+    </div>
+
+    <div id="settings-slot"></div>
+
+    <div class="duck-bar">
+      <button type="button" class="duck-btn" id="btn-duck">Toggle Quest Dialogue Ducking (-58% Vol)</button>
+    </div>
+
+    <div class="section-title">Safe Hub &amp; 6 Overland Regions (Resumes Playback Position After Boss Fights)</div>
+    <div class="grid" id="world-grid"></div>
+
+    <div class="section-title">7 Boss Battle Themes (300ms Fast Ambush Cut-In From 0:00 Sting)</div>
+    <div class="grid" id="boss-grid"></div>
+  </div>
+
+  <script type="module">
+    import { LFGAudio, LFG_AUDIO_CATALOG } from "./lfg_audio_manager.js";
+
+    LFGAudio.mountSettingsControls(document.getElementById("settings-slot"));
+
+    const worldGrid = document.getElementById("world-grid");
+    const bossGrid = document.getElementById("boss-grid");
+    const btnMap = new Map();
+
+    Object.values(LFG_AUDIO_CATALOG).forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `track-btn ${item.category === "boss" ? "boss" : ""}`;
+      btn.innerHTML = `<span class="t-title">${item.label}</span><span class="t-file">${item.file}</span>`;
+      btn.addEventListener("click", () => LFGAudio.playTrack(item.id));
+      if (item.category === "boss") bossGrid.appendChild(btn);
+      else worldGrid.appendChild(btn);
+      btnMap.set(item.id, btn);
+    });
+
+    const btnDuck = document.getElementById("btn-duck");
+    btnDuck.addEventListener("click", () => {
+      LFGAudio.setDialogueDucking(!LFGAudio.dialogueDucked);
+      btnDuck.classList.toggle("on", LFGAudio.dialogueDucked);
+    });
+
+    LFGAudio.onChange((snap) => {
+      btnMap.forEach((b, id) => b.classList.toggle("active", id === snap.currentTrackId));
+    });
+  </script>
+</body>
+</html>

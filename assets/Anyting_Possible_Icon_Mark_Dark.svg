@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Anyting Possible — Standalone Brand Icon (Dark)</title>
+  <rect id="background" width="128" height="128" rx="20" fill="#0F141C"/>
+  <g id="breakout-prism-mark" transform="translate(26, 22)">
+    <path id="open-system-frame" fill="#F8FAFC" d="M 0.00,12.00 L 40.10,12.00 L 33.01,23.50 L 11.50,23.50 L 11.50,72.50 L 60.50,72.50 L 60.50,40.54 L 72.00,21.89 L 72.00,84.00 L 0.00,84.00 Z"/>
+    <path id="breakout-prism" fill="#2DD4BF" d="M 57.00,0.00 L 76.00,0.00 L 39.00,60.00 L 20.00,60.00 Z"/>
+  </g>
+</svg>
