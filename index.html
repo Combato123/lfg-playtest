@@ -1,306 +1,308 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="theme-color" content="#0b0918" />
-<title>LOOKING FOR GROUP (LFG) v0.8.2 -- Six Lands MMORPG</title>
-<style>
-  :root {
-    --bg-deep: #090814;
-    --panel-bg: rgba(16, 14, 30, 0.93);
-    --panel-border: rgba(212, 175, 55, 0.42);
-    --gold: #facc15;
-    --gold-soft: #fde047;
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --hp-red: #ef4444;
-    --stam-green: #22c55e;
-    --mag-blue: #3b82f6;
-  }
-  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: var(--bg-deep); color: var(--text-main);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  input, textarea, select { user-select: text; font-family: inherit; }
-  #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
-  #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
-  #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
-    position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
-  }
-  .ally-oh-pill {
-    position: absolute; transform: translate(-50%, -100%);
-    pointer-events: auto; cursor: pointer;
-    background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
-    border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
-  }
-  .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
-  .enemy-oh-plate {
-    position: absolute; transform: translate(-50%, -100%);
-    background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
-    border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
-  }
-  .fct-item {
-    position: absolute; transform: translate(-50%, -50%);
-    font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
-    white-space: nowrap; pointer-events: none;
-  }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b0918" />
+  <title>LOOKING FOR GROUP (LFG) v0.8.2 -- Six Lands MMORPG</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+  <style>
+    :root {
+      --bg-deep: #090814;
+      --panel-bg: rgba(16, 14, 30, 0.93);
+      --panel-border: rgba(212, 175, 55, 0.42);
+      --gold: #facc15;
+      --gold-soft: #fde047;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --hp-red: #ef4444;
+      --stam-green: #22c55e;
+      --mag-blue: #3b82f6;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-deep); color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    input, textarea, select { user-select: text; font-family: inherit; }
+    #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
+    #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
+    }
+    .ally-oh-pill {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
+      border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
+    }
+    .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
+    .enemy-oh-plate {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
+      border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
+    }
+    .fct-item {
+      position: absolute; transform: translate(-50%, -50%);
+      font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
+      white-space: nowrap; pointer-events: none;
+    }
 
-  /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
-  #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
-  #hud-root .interactive { pointer-events: auto; }
-  body.ooc-combat-faded #right-vertical-skill-rail,
-  body.ooc-combat-faded #primary-action-btn,
-  body.ooc-combat-faded #defensive-btn,
-  body.ooc-combat-faded #joystick-zone {
-    opacity: 0.30; transition: opacity 0.45s ease;
-  }
-  #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
-    transition: opacity 0.18s ease;
-  }
+    /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
+    #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+    #hud-root .interactive { pointer-events: auto; }
+    body.ooc-combat-faded #right-vertical-skill-rail,
+    body.ooc-combat-faded #primary-action-btn,
+    body.ooc-combat-faded #defensive-btn,
+    body.ooc-combat-faded #joystick-zone {
+      opacity: 0.30; transition: opacity 0.45s ease;
+    }
+    #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
+      transition: opacity 0.18s ease;
+    }
 
-  /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
-  #compass-ribbon {
-    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-    width: min(44vw, 430px); height: 26px;
-    background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
-    border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
-  }
-  #focused-quest-pill {
-    position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
-    background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
-    border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
-  }
+    /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
+    #compass-ribbon {
+      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+      width: min(44vw, 430px); height: 26px;
+      background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
+      border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
+    }
+    #focused-quest-pill {
+      position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
+    }
 
-  /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
-  #boss-hud {
-    position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
-    background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
-    border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
-  }
-  #boss-hud.active { display: block; }
-  .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
-  .bar-fill { height: 100%; transition: width 0.08s linear; }
+    /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
+    #boss-hud {
+      position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
+      background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
+      border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
+    }
+    #boss-hud.active { display: block; }
+    .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
+    .bar-fill { height: 100%; transition: width 0.08s linear; }
 
-  /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
-  #party-frames-wrap {
-    position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
-  }
-  .party-row {
-    background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
-    border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
-  }
-  .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
+    /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
+    #party-frames-wrap {
+      position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
+    }
+    .party-row {
+      background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
+    }
+    .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
 
-  /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
-  #player-vitals-card {
-    position: fixed; bottom: 12px; left: 174px; width: 205px;
-    background: var(--panel-bg); border: 1px solid var(--panel-border);
-    border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
-  }
-  body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
-  #context-action-pill {
-    position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
-    background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
-    border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
-    font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
-  }
-  #upgrade-equip-toast-btn {
-    position: fixed; top: 82px; right: 14px;
-    background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
-    border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
-    font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-  }
+    /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
+    #player-vitals-card {
+      position: fixed; bottom: 12px; left: 174px; width: 205px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
+    }
+    body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
+    #context-action-pill {
+      position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
+      border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
+      font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+    }
+    #upgrade-equip-toast-btn {
+      position: fixed; top: 82px; right: 14px;
+      background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
+      border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
+      font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+    }
 
-  /* TOP-RIGHT UTILITY BAR & TOAST */
-  #top-right-utils {
-    position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; z-index: 8; pointer-events: auto;
-  }
-  #combat-toast {
-    position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
-    background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
-    border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
-    display: none; z-index: 8; pointer-events: none;
-  }
+    /* TOP-RIGHT UTILITY BAR & TOAST */
+    #top-right-utils {
+      position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; z-index: 8; pointer-events: auto;
+    }
+    #combat-toast {
+      position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
+      background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
+      border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
+      display: none; z-index: 8; pointer-events: none;
+    }
 
-  /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
-  #joystick-zone {
-    position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
-    border-radius: 50%; background: rgba(255,255,255,0.06);
-    border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
-  }
-  #joystick-knob {
-    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
-    margin-left: -27px; margin-top: -27px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
-    border: 2px solid #fef08a; pointer-events: none;
-  }
-  body.desktop-mmo-hud #joystick-zone { display: none !important; }
+    /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
+    #joystick-zone {
+      position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
+      border-radius: 50%; background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+      margin-left: -27px; margin-top: -27px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
+      border: 2px solid #fef08a; pointer-events: none;
+    }
+    body.desktop-mmo-hud #joystick-zone { display: none !important; }
 
-  /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
-  #right-vertical-skill-rail {
-    position: fixed; right: 12px; top: 52%; transform: translateY(-50%);
-    display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 7; pointer-events: auto;
-  }
-  #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
-  .skill-btn {
-    position: relative; width: 52px; height: 52px; border-radius: 11px;
-    background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
-    color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
-  }
-  .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
-  .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
-  .skill-btn .sk-cd {
-    position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
-    display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
-  }
-  .skill-btn .sk-keycap {
-    position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
-    border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
-  }
-  #primary-action-btn {
-    position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
-    background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
-    color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
-  }
-  #defensive-btn {
-    position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
-    background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
-    color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
-  }
-  #tera-chain-btn {
-    position: fixed; right: 150px; bottom: 92px; padding: 7px 12px; border-radius: 12px;
-    background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
-    color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
-  }
+    /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
+    #right-vertical-skill-rail {
+      position: fixed; right: 12px; top: 52%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 7; pointer-events: auto;
+    }
+    #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
+    .skill-btn {
+      position: relative; width: 52px; height: 52px; border-radius: 11px;
+      background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
+      color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
+    }
+    .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
+    .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
+    .skill-btn .sk-cd {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
+      display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
+    }
+    .skill-btn .sk-keycap {
+      position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
+      border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
+    }
+    #primary-action-btn {
+      position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
+      background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
+      color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
+    }
+    #defensive-btn {
+      position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
+      background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
+      color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
+    }
+    #tera-chain-btn {
+      position: fixed; right: 150px; bottom: 92px; padding: 7px 12px; border-radius: 12px;
+      background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
+      color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
+    }
 
-  /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
-  body.desktop-mmo-hud #right-vertical-skill-rail {
-    right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
-    flex-direction: row; background: rgba(12, 10, 24, 0.88);
-    border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
-  }
-  body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
-  body.desktop-mmo-hud #primary-action-btn {
-    right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
-  }
-  body.desktop-mmo-hud #defensive-btn {
-    right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
-  }
-  body.desktop-mmo-hud #tera-chain-btn {
-    right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
-  }
+    /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
+    body.desktop-mmo-hud #right-vertical-skill-rail {
+      right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
+      flex-direction: row; background: rgba(12, 10, 24, 0.88);
+      border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
+    }
+    body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
+    body.desktop-mmo-hud #primary-action-btn {
+      right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
+    }
+    body.desktop-mmo-hud #defensive-btn {
+      right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
+    }
+    body.desktop-mmo-hud #tera-chain-btn {
+      right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
+    }
 
-  /* BUTTONS, MODALS & DRAWERS */
-  .btn {
-    background: rgba(30, 27, 54, 0.92); color: var(--text-main);
-    border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
-    padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-  }
-  .btn:hover { border-color: var(--gold); }
-  .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .pill {
-    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
-    border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
-  }
-  .slot-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 8px; padding: 6px 9px; font-size: 11px;
-  }
+    /* BUTTONS, MODALS & DRAWERS */
+    .btn {
+      background: rgba(30, 27, 54, 0.92); color: var(--text-main);
+      border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
+      padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--gold); }
+    .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
+    }
+    .slot-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px; padding: 6px 9px; font-size: 11px;
+    }
 
-  /* HAMBURGER START MENU DRAWER */
-  #hud-menu-drawer {
-    position: fixed; top: 44px; right: 12px; width: 250px;
-    background: var(--panel-bg); border: 1px solid var(--panel-border);
-    border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
-  }
-  #hud-menu-drawer.open { display: flex; }
+    /* HAMBURGER START MENU DRAWER */
+    #hud-menu-drawer {
+      position: fixed; top: 44px; right: 12px; width: 250px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
+    }
+    #hud-menu-drawer.open { display: flex; }
 
-  /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
-  #gear-drawer {
-    position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
-    background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
-    padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
-  }
-  #gear-drawer.open { display: flex; }
-  .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
-  .res-tile {
-    position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
-    border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
-  }
-  .res-qty-badge {
-    position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
-    border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
-  }
-  .relic-inspector-card {
-    background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
-    border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
-  }
-  .set-pip {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
-    border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
-  }
-  .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
-  .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
+    /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
+    #gear-drawer {
+      position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
+      background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
+      padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
+    }
+    #gear-drawer.open { display: flex; }
+    .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+    .res-tile {
+      position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
+      border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .res-qty-badge {
+      position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
+      border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
+    }
+    .relic-inspector-card {
+      background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
+      border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .set-pip {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
+      border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
+    }
+    .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
+    .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
 
-  /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
-  #furniture-studio-bar {
-    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-    max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
-    border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
-  }
-  #furniture-studio-bar.active { display: flex; }
+    /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
+    #furniture-studio-bar {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
+      border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
+    }
+    #furniture-studio-bar.active { display: flex; }
 
-  /* GENERIC MODAL OVERLAY */
-  .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
-    display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
-  }
-  .modal-backdrop.active { display: flex; }
-  .modal-card {
-    width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
-    background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
-    border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
-  }
+    /* GENERIC MODAL OVERLAY */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
+      background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
 
-  /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
-  #pregame-start-screen {
-    position: fixed; inset: 0; z-index: 20; pointer-events: auto;
-    background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
-    display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
-  }
-  #pregame-start-screen.hidden { display: none; }
-  .pg-col {
-    width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
-    border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
-    display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
-  }
+    /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
+    #pregame-start-screen {
+      position: fixed; inset: 0; z-index: 20; pointer-events: auto;
+      background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
+      display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
+    }
+    #pregame-start-screen.hidden { display: none; }
+    .pg-col {
+      width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
+      border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
 
-  /* TUTORIAL & ORIENTATION OVERLAYS */
-  #tutorial-popup-card {
-    position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
-    width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
-    border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
-  }
-  #tutorial-popup-card.active { display: flex; }
-  #host-pause-overlay {
-    position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
-    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  }
-  #orientation-guard {
-    position: fixed; inset: 0; background: #080714; z-index: 40;
-    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
-  }
-</style>
+    /* TUTORIAL & ORIENTATION OVERLAYS */
+    #tutorial-popup-card {
+      position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
+      width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
+      border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
+    }
+    #tutorial-popup-card.active { display: flex; }
+    #host-pause-overlay {
+      position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    }
+    #orientation-guard {
+      position: fixed; inset: 0; background: #080714; z-index: 40;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+    }
+  </style>
 </head>
 <body>
   <canvas id="webgl-canvas"></canvas>
@@ -604,10 +606,10 @@
             <span id="treasury-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;">
-            <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -> 500 Schmeckles (Starter)</button>
-            <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -> 1,150 Schmeckles (+15%)</button>
-            <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -> 2,400 Schmeckles (+20%)</button>
-            <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -> 5,000 Schmeckles (+25% Best)</button>
+            <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -&gt; 500 Schmeckles (Starter)</button>
+            <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -&gt; 1,150 Schmeckles (+15%)</button>
+            <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -&gt; 2,400 Schmeckles (+20%)</button>
+            <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -&gt; 5,000 Schmeckles (+25% Best)</button>
           </div>
           <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
             <input id="treasury-is-gift-chk" type="checkbox" /> Sending this Charter Pack as a Gift for a Friend?
@@ -615,7 +617,7 @@
           </label>
           <div style="font-size:10.5px;color:#93c5fd;">Step 2: Auto-Copied Note (Paste into PayPal note &amp; choose <strong>Friends and Family</strong> so zero fees are lost):</div>
           <input id="treasury-auto-note-box" type="text" readonly style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:11px;" />
-          <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -> 500 Schmeckles)</button>
+          <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -&gt; 500 Schmeckles)</button>
         </div>
         <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;">
           <strong style="color:#86efac;">Step 3: Unseal Signed Charter Writ (WRIT.), Friend Gift (GIFT.) or Flash Sale (SALE.)</strong>
@@ -827,7 +829,7 @@
 
       <!-- TAB 5: IN-GAME PLAYER FEEDBACK -> GOOGLE DRIVE + GMAIL REMINDER (DEC-087) -->
       <div id="set-pane-feedback" style="display:none;flex-direction:column;gap:7px;">
-        <strong style="color:#fde047;font-size:12.5px;">Player Feedback -> Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
+        <strong style="color:#fde047;font-size:12.5px;">Player Feedback -&gt; Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
         <textarea id="fb-liked-box" rows="2" placeholder="1. What did you like most? (Combat feel, classes, housing, music...)" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
         <textarea id="fb-disliked-box" rows="2" placeholder="2. What didn't feel good or any bugs you noticed?" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
         <textarea id="fb-suggest-box" rows="2" placeholder="3. Suggested improvements or furnishings/skills you'd love to see:" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
@@ -948,44 +950,44 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script type="module" src="./lfg_audio_manager.js"></script>
   <script src="./lfg_engine.js"></script>
+  <script>
+  /* Mobile & Saved-Checkpoint Boot Fix: Guard CombatWorld callbacks against const renderer3d TDZ during bootClient() pre-render restore */
+  (function () {
+    var Eng = window.LFGEngine;
+    if (!Eng || !Eng.CombatWorld || Eng.CombatWorld.__lfgTdzGuarded) return;
+    var OrigCombatWorld = Eng.CombatWorld;
+    function SafeCombatWorld(saveStore, callbacks) {
+      var tdzBootGuardActive = true;
+      Promise.resolve().then(function () { tdzBootGuardActive = false; });
+      if (callbacks && typeof callbacks === 'object') {
+        Object.keys(callbacks).forEach(function (k) {
+          var fn = callbacks[k];
+          if (typeof fn === 'function') {
+            callbacks[k] = function () {
+              try {
+                return fn.apply(this, arguments);
+              } catch (err) {
+                if (tdzBootGuardActive && err && err.name === 'ReferenceError') {
+                  return undefined;
+                }
+                throw err;
+              }
+            };
+          }
+        });
+      }
+      return new OrigCombatWorld(saveStore, callbacks);
+    }
+    SafeCombatWorld.prototype = OrigCombatWorld.prototype;
+    Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
+    SafeCombatWorld.__lfgTdzGuarded = true;
+    Eng.CombatWorld = SafeCombatWorld;
+  })();
+  </script>
   <script src="./lfg_models_pbr.js"></script>
   <script src="./lfg_world_render.js"></script>
   <script src="./lfg_render_hud.js"></script>
   <script src="./lfg_astral_crucible.js"></script>
-  <script>
-(function () {
-  function showDiag(msg) {
-    var box = document.getElementById('lfg-mobile-diag');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'lfg-mobile-diag';
-      box.style.cssText = 'position:fixed;top:6px;left:6px;right:6px;z-index:100000;background:rgba(127,29,29,0.95);color:#fef2f2;border:1px solid #f87171;border-radius:8px;padding:8px 10px;font:11px/1.35 monospace;user-select:text;pointer-events:auto;';
-      document.body.appendChild(box);
-    }
-    box.textContent = '[LFG Mobile Boot Check] ' + msg;
-  }
-
-  window.addEventListener('error', function (e) {
-    showDiag((e.message || 'Script error') + ' @ ' + (e.filename ? e.filename.split('/').pop() : 'inline') + ':' + (e.lineno || 0));
-  });
-
-  window.addEventListener('load', function () {
-    setTimeout(function () {
-      var heroList = document.getElementById('pg-hero-list');
-      var booted = heroList && heroList.children && heroList.children.length > 0;
-      if (booted) return;
-
-      if (!window.THREE && window.LFGEngine && window.bootLFGClient) {
-        var s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-        s.onload = function () {
-          try { window.bootLFGClient(); } catch (err) { showDiag('Boot crash: ' + err.message); }
-        };
-        document.head.appendChild(s);
-      }
-    }, 900);
-  });
-})();
-</script>
+  <script src="./lfg_brand_splash.js"></script>
 </body>
 </html>
