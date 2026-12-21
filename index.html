@@ -1,995 +1,996 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0b0918" />
-  <title>LOOKING FOR GROUP (LFG) v0.8.5 -- Six Lands MMORPG</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
-  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
-  <style>
-    :root {
-      --bg-deep: #090814;
-      --panel-bg: rgba(16, 14, 30, 0.93);
-      --panel-border: rgba(212, 175, 55, 0.42);
-      --gold: #facc15;
-      --gold-soft: #fde047;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --hp-red: #ef4444;
-      --stam-green: #22c55e;
-      --mag-blue: #3b82f6;
-    }
-    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-      background: var(--bg-deep); color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    input, textarea, select { user-select: text; font-family: inherit; }
-    #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
-    #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
-    #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
-    }
-    .ally-oh-pill {
-      position: absolute; transform: translate(-50%, -100%);
-      pointer-events: auto; cursor: pointer;
-      background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
-      border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
-    }
-    .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
-    .enemy-oh-plate {
-      position: absolute; transform: translate(-50%, -100%);
-      background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
-      border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
-    }
-    .fct-item {
-      position: absolute; transform: translate(-50%, -50%);
-      font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
-      white-space: nowrap; pointer-events: none;
-    }
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+ <meta name="apple-mobile-web-app-capable" content="yes" />
+ <meta name="theme-color" content="#0b0918" />
+ <title>LOOKING FOR GROUP (LFG) v0.9.1 -- Six Lands Open-World MMORPG</title>
+ <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+ <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+ <style>
+ :root {
+ --bg-deep: #090814;
+ --panel-bg: rgba(16, 14, 30, 0.93);
+ --panel-border: rgba(212, 175, 55, 0.42);
+ --gold: #facc15;
+ --gold-soft: #fde047;
+ --text-main: #f8fafc;
+ --text-muted: #94a3b8;
+ --hp-red: #ef4444;
+ --stam-green: #22c55e;
+ --mag-blue: #3b82f6;
+ }
+ * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+ html, body {
+ margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+ background: var(--bg-deep); color: var(--text-main);
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+ }
+ input, textarea, select { user-select: text; font-family: inherit; }
+ #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+ #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
+ #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
+ position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
+ }
+ .ally-oh-pill {
+ position: absolute; transform: translate(-50%, -100%);
+ pointer-events: auto; cursor: pointer;
+ background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
+ border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
+ }
+ .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
+ .enemy-oh-plate {
+ position: absolute; transform: translate(-50%, -100%);
+ background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
+ border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
+ }
+ .fct-item {
+ position: absolute; transform: translate(-50%, -50%);
+ font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
+ white-space: nowrap; pointer-events: none;
+ }
 
-    /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
-    #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
-    #hud-root .interactive { pointer-events: auto; }
-    body.ooc-combat-faded #right-vertical-skill-rail,
-    body.ooc-combat-faded #primary-action-btn,
-    body.ooc-combat-faded #defensive-btn,
-    body.ooc-combat-faded #joystick-zone {
-      opacity: 0.30; transition: opacity 0.45s ease;
-    }
-    #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
-      transition: opacity 0.18s ease;
-    }
+ /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
+ #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+ #hud-root .interactive { pointer-events: auto; }
+ body.ooc-combat-faded #right-vertical-skill-rail,
+ body.ooc-combat-faded #primary-action-btn,
+ body.ooc-combat-faded #defensive-btn,
+ body.ooc-combat-faded #joystick-zone {
+ opacity: 0.30; transition: opacity 0.45s ease;
+ }
+ #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
+ transition: opacity 0.18s ease;
+ }
 
-    /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
-    #compass-ribbon {
-      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-      width: min(44vw, 430px); height: 26px;
-      background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
-      border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-      font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
-    }
-    #focused-quest-pill {
-      position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
-      border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
-    }
+ /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
+ #compass-ribbon {
+ position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+ width: min(44vw, 430px); height: 26px;
+ background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
+ border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+ font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
+ }
+ #focused-quest-pill {
+ position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
+ background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
+ border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
+ }
 
-    /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
-    #boss-hud {
-      position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
-      background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
-      border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
-    }
-    #boss-hud.active { display: block; }
-    .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
-    .bar-fill { height: 100%; transition: width 0.08s linear; }
+ /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
+ #boss-hud {
+ position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
+ background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
+ border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
+ }
+ #boss-hud.active { display: block; }
+ .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
+ .bar-fill { height: 100%; transition: width 0.08s linear; }
 
-    /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
-    #party-frames-wrap {
-      position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
-    }
-    .party-row {
-      background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
-      border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
-    }
-    .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
+ /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
+ #party-frames-wrap {
+ position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
+ }
+ .party-row {
+ background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
+ border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
+ }
+ .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
 
-    /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
-    #player-vitals-card {
-      position: fixed; bottom: 12px; left: 174px; width: 205px;
-      background: var(--panel-bg); border: 1px solid var(--panel-border);
-      border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
-    }
-    body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
-    #context-action-pill {
-      position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
-      background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
-      border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
-      font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.65);
-    }
-    #upgrade-equip-toast-btn {
-      position: fixed; top: 82px; right: 14px;
-      background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
-      border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
-      font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-    }
+ /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
+ #player-vitals-card {
+ position: fixed; bottom: 12px; left: 174px; width: 205px;
+ background: var(--panel-bg); border: 1px solid var(--panel-border);
+ border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
+ }
+ body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
+ #context-action-pill {
+ position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+ background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
+ border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
+ font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+ box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+ }
+ #upgrade-equip-toast-btn {
+ position: fixed; top: 82px; right: 14px;
+ background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
+ border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
+ font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+ }
 
-    /* TOP-RIGHT UTILITY BAR & TOAST */
-    #top-right-utils {
-      position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; z-index: 8; pointer-events: auto;
-    }
-    #combat-toast {
-      position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
-      background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
-      border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
-      display: none; z-index: 8; pointer-events: none;
-    }
+ /* TOP-RIGHT UTILITY BAR & TOAST */
+ #top-right-utils {
+ position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; z-index: 8; pointer-events: auto;
+ }
+ #combat-toast {
+ position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
+ background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
+ border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
+ display: none; z-index: 8; pointer-events: none;
+ }
 
-    /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
-    #joystick-zone {
-      position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
-      border-radius: 50%; background: rgba(255,255,255,0.06);
-      border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
-    }
-    #joystick-knob {
-      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
-      margin-left: -27px; margin-top: -27px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
-      border: 2px solid #fef08a; pointer-events: none;
-    }
-    body.desktop-mmo-hud #joystick-zone { display: none !important; }
+ /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
+ #joystick-zone {
+ position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
+ border-radius: 50%; background: rgba(255,255,255,0.06);
+ border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
+ }
+ #joystick-knob {
+ position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+ margin-left: -27px; margin-top: -27px; border-radius: 50%;
+ background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
+ border: 2px solid #fef08a; pointer-events: none;
+ }
+ body.desktop-mmo-hud #joystick-zone { display: none !important; }
 
-    /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
-    #right-vertical-skill-rail {
-      position: fixed; right: 12px; top: 52%; transform: translateY(-50%);
-      display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 7; pointer-events: auto;
-    }
-    #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
-    .skill-btn {
-      position: relative; width: 52px; height: 52px; border-radius: 11px;
-      background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
-      color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
-    }
-    .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
-    .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
-    .skill-btn .sk-cd {
-      position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
-      display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
-    }
-    .skill-btn .sk-keycap {
-      position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
-      border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
-    }
-    #primary-action-btn {
-      position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
-      background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
-      color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
-    }
-    #defensive-btn {
-      position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
-      background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
-      color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
-    }
-    #tera-chain-btn {
-      position: fixed; right: 150px; bottom: 92px; padding: 7px 12px; border-radius: 12px;
-      background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
-      color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
-    }
+ /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
+ #right-vertical-skill-rail {
+ position: fixed; right: 12px; top: 52%; transform: translateY(-50%);
+ display: flex; flex-direction: column; gap: 6px; align-items: center; z-index: 7; pointer-events: auto;
+ }
+ #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
+ .skill-btn {
+ position: relative; width: 52px; height: 52px; border-radius: 11px;
+ background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
+ color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
+ display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
+ }
+ .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
+ .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
+ .skill-btn .sk-cd {
+ position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
+ display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
+ }
+ .skill-btn .sk-keycap {
+ position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
+ border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
+ }
+ #primary-action-btn {
+ position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
+ background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
+ color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
+ }
+ #defensive-btn {
+ position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
+ background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
+ color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
+ }
+ #tera-chain-btn {
+ position: fixed; right: 150px; bottom: 92px; padding: 7px 12px; border-radius: 12px;
+ background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
+ color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
+ }
 
-    /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
-    body.desktop-mmo-hud #right-vertical-skill-rail {
-      right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
-      flex-direction: row; background: rgba(12, 10, 24, 0.88);
-      border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
-    }
-    body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
-    body.desktop-mmo-hud #primary-action-btn {
-      right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
-    }
-    body.desktop-mmo-hud #defensive-btn {
-      right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
-    }
-    body.desktop-mmo-hud #tera-chain-btn {
-      right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
-    }
+ /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
+ body.desktop-mmo-hud #right-vertical-skill-rail {
+ right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
+ flex-direction: row; background: rgba(12, 10, 24, 0.88);
+ border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
+ }
+ body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
+ body.desktop-mmo-hud #primary-action-btn {
+ right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
+ }
+ body.desktop-mmo-hud #defensive-btn {
+ right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
+ }
+ body.desktop-mmo-hud #tera-chain-btn {
+ right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
+ }
 
-    /* BUTTONS, MODALS & DRAWERS */
-    .btn {
-      background: rgba(30, 27, 54, 0.92); color: var(--text-main);
-      border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
-      padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
-    .btn:hover { border-color: var(--gold); }
-    .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .pill {
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
-    }
-    .slot-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 8px; padding: 6px 9px; font-size: 11px;
-    }
+ /* BUTTONS, MODALS & DRAWERS */
+ .btn {
+ background: rgba(30, 27, 54, 0.92); color: var(--text-main);
+ border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
+ padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+ }
+ .btn:hover { border-color: var(--gold); }
+ .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
+ .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+ .pill {
+ background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
+ border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
+ }
+ .slot-row {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px;
+ background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
+ border-radius: 8px; padding: 6px 9px; font-size: 11px;
+ }
 
-    /* HAMBURGER START MENU DRAWER */
-    #hud-menu-drawer {
-      position: fixed; top: 44px; right: 12px; width: 250px;
-      background: var(--panel-bg); border: 1px solid var(--panel-border);
-      border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
-    }
-    #hud-menu-drawer.open { display: flex; }
+ /* HAMBURGER START MENU DRAWER */
+ #hud-menu-drawer {
+ position: fixed; top: 44px; right: 12px; width: 250px;
+ background: var(--panel-bg); border: 1px solid var(--panel-border);
+ border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
+ }
+ #hud-menu-drawer.open { display: flex; }
 
-    /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
-    #gear-drawer {
-      position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
-      background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
-      padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
-    }
-    #gear-drawer.open { display: flex; }
-    .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
-    .res-tile {
-      position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
-      border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
-    }
-    .res-qty-badge {
-      position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
-      border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
-    }
-    .relic-inspector-card {
-      background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
-      border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
-    }
-    .set-pip {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
-      border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
-    }
-    .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
-    .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
+ /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
+ #gear-drawer {
+ position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
+ background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
+ padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
+ }
+ #gear-drawer.open { display: flex; }
+ .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+ .res-tile {
+ position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
+ border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
+ }
+ .res-qty-badge {
+ position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
+ border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
+ }
+ .relic-inspector-card {
+ background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
+ border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+ }
+ .set-pip {
+ display: inline-flex; align-items: center; justify-content: center;
+ width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
+ border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
+ }
+ .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
+ .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
 
-    /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
-    #furniture-studio-bar {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-      max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
-      border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
-    }
-    #furniture-studio-bar.active { display: flex; }
+ /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
+ #furniture-studio-bar {
+ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+ max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
+ border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
+ }
+ #furniture-studio-bar.active { display: flex; }
 
-    /* GENERIC MODAL OVERLAY */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
-      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
-    }
-    .modal-backdrop.active { display: flex; }
-    .modal-card {
-      width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
-      background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
-      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
-    }
+ /* GENERIC MODAL OVERLAY */
+ .modal-backdrop {
+ position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
+ display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
+ }
+ .modal-backdrop.active { display: flex; }
+ .modal-card {
+ width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
+ background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
+ border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+ }
 
-    /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
-    #pregame-start-screen {
-      position: fixed; inset: 0; z-index: 20; pointer-events: auto;
-      background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
-      display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
-    }
-    #pregame-start-screen.hidden { display: none; }
-    .pg-col {
-      width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
-      border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
-      display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
-    }
+ /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
+ #pregame-start-screen {
+ position: fixed; inset: 0; z-index: 20; pointer-events: auto;
+ background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
+ display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
+ }
+ #pregame-start-screen.hidden { display: none; }
+ .pg-col {
+ width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
+ border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
+ display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+ }
 
-    /* TUTORIAL & ORIENTATION OVERLAYS */
-    #tutorial-popup-card {
-      position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
-      width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
-      border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
-    }
-    #tutorial-popup-card.active { display: flex; }
-    #host-pause-overlay {
-      position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-    }
-    #orientation-guard {
-      position: fixed; inset: 0; background: #080714; z-index: 40;
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
-    }
-  </style>
+ /* TUTORIAL & ORIENTATION OVERLAYS */
+ #tutorial-popup-card {
+ position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
+ width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
+ border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
+ }
+ #tutorial-popup-card.active { display: flex; }
+ #host-pause-overlay {
+ position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
+ display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+ }
+ #orientation-guard {
+ position: fixed; inset: 0; background: #080714; z-index: 40;
+ display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+ }
+ </style>
 </head>
 <body>
-  <canvas id="webgl-canvas"></canvas>
-  <div id="camera-pan-zone"></div>
-  <div id="enemy-plates-layer"></div>
-  <div id="ally-overhead-layer"></div>
-  <div id="fct-layer"></div>
+ <canvas id="webgl-canvas"></canvas>
+ <div id="camera-pan-zone"></div>
+ <div id="enemy-plates-layer"></div>
+ <div id="ally-overhead-layer"></div>
+ <div id="fct-layer"></div>
 
-  <!-- PREGAME 3D TURNTABLE START MENU -->
-  <div id="pregame-start-screen">
-    <div class="pg-col">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <div style="font-size:18px;font-weight:900;color:#fde047;letter-spacing:1px;">LOOKING FOR GROUP</div>
-          <div style="font-size:10.5px;color:#cbd5e1;">Six Lands Dark-Medieval Co-Op MMORPG (v0.8.5)</div>
-        </div>
-        <span id="pg-glb-status-pill" class="pill" style="color:#86efac;">3D Sculpted PBR</span>
-      </div>
-      <button id="pg-continue-btn" class="btn primary" style="padding:10px;font-size:13px;text-align:left;">
-        <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
-        <div id="pg-cont-subline" style="font-size:10.5px;color:#fef9c3;opacity:0.9;">Ashenhold Sanctuary Courtyard</div>
-      </button>
-      <div style="display:flex;gap:6px;">
-        <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
-        <button id="pg-gender-male-btn" class="btn primary">Male</button>
-        <button id="pg-gender-female-btn" class="btn">Female</button>
-      </div>
-      <div id="pg-hero-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-      <div id="pg-origin-box" class="slot-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
-        <strong id="pg-origin-title" style="color:#fde047;font-size:11px;">Origin Chronicle</strong>
-        <div id="pg-origin-story" style="font-size:10.5px;color:#cbd5e1;line-height:1.38;font-style:italic;"></div>
-      </div>
-    </div>
+ <!-- PREGAME 3D TURNTABLE START MENU -->
+ <div id="pregame-start-screen">
+ <div class="pg-col">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <div>
+ <div style="font-size:18px;font-weight:900;color:#fde047;letter-spacing:1px;">LOOKING FOR GROUP</div>
+ <div style="font-size:10.5px;color:#cbd5e1;">Six Lands Dark-Medieval Co-Op MMORPG (v0.9.1)</div>
+ </div>
+ <span id="pg-glb-status-pill" class="pill" style="color:#86efac;">3D Open World</span>
+ </div>
+ <button id="pg-continue-btn" class="btn primary" style="padding:10px;font-size:13px;text-align:left;">
+ <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
+ <div id="pg-cont-subline" style="font-size:10.5px;color:#fef9c3;opacity:0.9;">Ashenhold Basin Open World</div>
+ </button>
+ <div style="display:flex;gap:6px;">
+ <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
+ <button id="pg-gender-male-btn" class="btn primary">Male</button>
+ <button id="pg-gender-female-btn" class="btn">Female</button>
+ </div>
+ <div id="pg-hero-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ <div id="pg-origin-box" class="slot-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
+ <strong id="pg-origin-title" style="color:#fde047;font-size:11px;">Origin Chronicle</strong>
+ <div id="pg-origin-story" style="font-size:10.5px;color:#cbd5e1;line-height:1.38;font-style:italic;"></div>
+ </div>
+ </div>
 
-    <div id="pg-turntable-drag" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
-      <div class="pill" style="background:rgba(10,10,22,0.78);color:#fde68a;">Drag Hero to Spin 3D Preview | PC / Mobile / PS5 &amp; Xbox Ready</div>
-    </div>
+ <div id="pg-turntable-drag" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
+ <div class="pill" style="background:rgba(10,10,22,0.78);color:#fde68a;">Drag Hero to Spin 3D Preview | PC / Mobile / PS5 &amp; Xbox Ready</div>
+ </div>
 
-    <div class="pg-col">
-      <div id="pg-surge-card" class="slot-row" style="flex-direction:column;align-items:stretch;border-color:#a855f7;"></div>
-      <div style="font-weight:800;font-size:11.5px;color:#fde047;">4-Letter Co-Op Room &amp; Cross-Save</div>
-      <div style="display:flex;gap:5px;">
-        <button id="pg-host-room-btn" class="btn primary" style="flex:1;">Host 4-P Room</button>
-        <input id="pg-join-code" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px;text-align:center;" />
-        <button id="pg-join-room-btn" class="btn">Join</button>
-      </div>
-      <div id="pg-coop-status" style="font-size:10px;color:#93c5fd;">Solo + 3 AI / Soul-Echo Companions ready.</div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button id="pg-direct-dungeon-btn" class="btn" style="flex:1;">Enter Sunken Reliquary</button>
-        <button id="pg-open-emporium-btn" class="btn primary" style="flex:1;">Artisan Emporium</button>
-      </div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button id="pg-open-settings-btn" class="btn" style="flex:1;">Settings / Cross-Save / Controls</button>
-        <button id="pg-fullscreen-btn" class="btn">Full Screen</button>
-      </div>
-      <div style="margin-top:auto;padding-top:6px;border-top:1px solid rgba(212,175,55,0.28);text-align:center;font-size:10.5px;color:#fde68a;font-weight:800;">
-        LOOKING FOR GROUP -- Everything Made by Jake and Gemini
-      </div>
-    </div>
-  </div>
+ <div class="pg-col">
+ <div id="pg-surge-card" class="slot-row" style="flex-direction:column;align-items:stretch;border-color:#a855f7;"></div>
+ <div style="font-weight:800;font-size:11.5px;color:#fde047;">4-Letter Co-Op Room &amp; Cross-Save</div>
+ <div style="display:flex;gap:5px;">
+ <button id="pg-host-room-btn" class="btn primary" style="flex:1;">Host 4-P Room</button>
+ <input id="pg-join-code" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px;text-align:center;" />
+ <button id="pg-join-room-btn" class="btn">Join</button>
+ </div>
+ <div id="pg-coop-status" style="font-size:10px;color:#93c5fd;">Solo + 3 AI / Soul-Echo Companions ready.</div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="pg-direct-dungeon-btn" class="btn" style="flex:1;">Enter Sunken Reliquary</button>
+ <button id="pg-open-emporium-btn" class="btn primary" style="flex:1;">Artisan Emporium</button>
+ </div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="pg-open-settings-btn" class="btn" style="flex:1;">Settings / Cross-Save / Controls</button>
+ <button id="pg-fullscreen-btn" class="btn">Full Screen</button>
+ </div>
+ <div style="margin-top:auto;padding-top:6px;border-top:1px solid rgba(212,175,55,0.28);text-align:center;font-size:10.5px;color:#fde68a;font-weight:800;">
+ LOOKING FOR GROUP -- Everything Made by Jake and Gemini
+ </div>
+ </div>
+ </div>
 
-  <!-- LIVE IN-GAME HUD -->
-  <div id="hud-root">
-    <div id="compass-ribbon"><span id="compass-track-inner">N -- Ashenhold Sanctuary Courtyard</span></div>
-    <div id="focused-quest-pill">MSQ-01: Enter The Sunken Reliquary Portal (North) or Visit Your Charter Estate</div>
+ <!-- LIVE IN-GAME HUD -->
+ <div id="hud-root">
+ <div id="compass-ribbon"><span id="compass-track-inner">N -- Ashenhold Basin Open World</span></div>
+ <div id="focused-quest-pill">MSQ-01: Road to Ashenhold -- Speak to Watch-Captain Vane</div>
 
-    <!-- TOP-LEFT BOSS / TARGET FRAME -->
-    <div id="boss-hud" class="interactive">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <strong id="boss-name-text" style="font-size:12px;color:#fecaca;">Target</strong>
-        <span id="boss-hp-pct" style="font-size:10.5px;color:#fde047;font-weight:800;">100%</span>
-      </div>
-      <div class="bar-track"><div id="boss-hp-fill" class="bar-fill" style="width:100%;background:linear-gradient(90deg,#dc2626,#ef4444);"></div></div>
-      <div id="boss-posture-wrap" class="bar-track" style="height:6px;"><div id="boss-posture-fill" class="bar-fill" style="width:0%;background:#facc15;"></div></div>
-      <div id="boss-cast-bar" style="display:none;margin-top:4px;font-size:10px;color:#fef08a;font-weight:800;"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-        <div id="boss-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;font-size:10px;"></div>
-        <button id="boss-hardlock-btn" class="btn" style="padding:2px 6px;font-size:9.5px;">Lock</button>
-      </div>
-    </div>
+ <!-- TOP-LEFT BOSS / TARGET FRAME -->
+ <div id="boss-hud" class="interactive">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+ <strong id="boss-name-text" style="font-size:12px;color:#fecaca;">Target</strong>
+ <span id="boss-hp-pct" style="font-size:10.5px;color:#fde047;font-weight:800;">100%</span>
+ </div>
+ <div class="bar-track"><div id="boss-hp-fill" class="bar-fill" style="width:100%;background:linear-gradient(90deg,#dc2626,#ef4444);"></div></div>
+ <div id="boss-posture-wrap" class="bar-track" style="height:6px;"><div id="boss-posture-fill" class="bar-fill" style="width:0%;background:#facc15;"></div></div>
+ <div id="boss-cast-bar" style="display:none;margin-top:4px;font-size:10px;color:#fef08a;font-weight:800;"></div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+ <div id="boss-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;font-size:10px;"></div>
+ <button id="boss-hardlock-btn" class="btn" style="padding:2px 6px;font-size:9.5px;">Lock</button>
+ </div>
+ </div>
 
-    <!-- MIDDLE-LEFT 4-HERO PARTY LIST + SQUAD ORDER PILLS -->
-    <div id="party-frames-wrap">
-      <div id="party-frames" style="display:flex;flex-direction:column;gap:4px;"></div>
-      <div class="interactive" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;">
-        <button class="btn" data-squadorder="FOCUS_TARGET" style="padding:2px 5px;font-size:9px;">Focus</button>
-        <button class="btn" data-squadorder="STACK_CLEAR_RED" style="padding:2px 5px;font-size:9px;">Stack</button>
-        <button class="btn" data-squadorder="HOLD_ULT_TOPPLE" style="padding:2px 5px;font-size:9px;">Hold Ult</button>
-      </div>
-    </div>
+ <!-- MIDDLE-LEFT 4-HERO PARTY LIST + SQUAD ORDER PILLS -->
+ <div id="party-frames-wrap">
+ <div id="party-frames" style="display:flex;flex-direction:column;gap:4px;"></div>
+ <div class="interactive" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;">
+ <button class="btn" data-squadorder="FOCUS_TARGET" style="padding:2px 5px;font-size:9px;">Focus</button>
+ <button class="btn" data-squadorder="STACK_CLEAR_RED" style="padding:2px 5px;font-size:9px;">Stack</button>
+ <button class="btn" data-squadorder="HOLD_ULT_TOPPLE" style="padding:2px 5px;font-size:9px;">Hold Ult</button>
+ </div>
+ </div>
 
-    <!-- TOP-RIGHT COMPACT ACTION PILLS -->
-    <div id="top-right-utils">
-      <span id="undying-momentum-pill" class="pill" style="color:#fde68a;">0g Wipe Safe</span>
-      <span id="active-input-mode-pill" class="pill" style="color:#93c5fd;">Touch</span>
-      <button id="mount-whistle-btn" class="btn" title="Whistle Mount (Lv.12+ / H)">Mount</button>
-      <button id="dungeon-toggle-btn" class="btn primary">Reliquary</button>
-      <button id="estate-open-btn" class="btn">Estates</button>
-      <button id="emporium-open-btn" class="btn primary">Emporium</button>
-      <button id="armory-open-btn" class="btn">Gear &amp; Vault <span id="gear-alert-badge" style="color:#4ade80;"></span></button>
-      <button id="skills-open-btn" class="btn">Skills <span id="skills-alert-badge" style="color:#fde047;"></span></button>
-      <button id="menu-toggle-btn" class="btn">Menu</button>
-    </div>
-    <div id="combat-toast"></div>
-    <button id="upgrade-equip-toast-btn" class="interactive"></button>
-    <button id="context-action-pill" class="interactive"></button>
+ <!-- TOP-RIGHT COMPACT ACTION PILLS -->
+ <div id="top-right-utils">
+ <span id="undying-momentum-pill" class="pill" style="color:#fde68a;">0g Wipe Safe</span>
+ <span id="active-input-mode-pill" class="pill" style="color:#93c5fd;">Touch</span>
+ <button id="mount-whistle-btn" class="btn" title="Whistle Riding Horse (Lv.2+ / H)">Mount</button>
+ <button id="dungeon-toggle-btn" class="btn primary">Reliquary</button>
+ <button id="estate-open-btn" class="btn">Estates</button>
+ <button id="emporium-open-btn" class="btn primary">Emporium</button>
+ <button id="armory-open-btn" class="btn">Gear &amp; Vault <span id="gear-alert-badge" style="color:#4ade80;"></span></button>
+ <button id="skills-open-btn" class="btn">Skills <span id="skills-alert-badge" style="color:#fde047;"></span></button>
+ <button id="menu-toggle-btn" class="btn">Menu</button>
+ </div>
+ <div id="combat-toast"></div>
+ <button id="upgrade-equip-toast-btn" class="interactive"></button>
+ <button id="context-action-pill" class="interactive"></button>
 
-    <!-- PLAYER VITALS -->
-    <div id="player-vitals-card">
-      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
-        <span id="player-lv-label">Lv.1 Vanguard</span>
-        <span id="gold-readout" style="color:#fde047;">25g</span>
-      </div>
-      <div class="bar-track" style="height:10px;"><div id="player-hp-fill" class="bar-fill" style="width:100%;background:var(--hp-red);"></div></div>
-      <div id="player-hp-text" style="font-size:9.5px;color:#fecaca;">3200 / 3200 HP</div>
-      <div class="bar-track" style="height:8px;"><div id="player-res-fill" class="bar-fill" style="width:100%;background:var(--stam-green);"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#cbd5e1;">
-        <span id="player-res-type-lbl">STAMINA</span>
-        <span id="player-res-text">100 / 100</span>
-      </div>
-      <div class="bar-track" style="height:4px;"><div id="player-xp-fill" class="bar-fill" style="width:0%;background:#c084fc;"></div></div>
-      <div id="player-cast-bar" style="display:none;font-size:9.5px;color:#fde047;margin-top:2px;font-weight:800;"></div>
-      <div id="player-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;font-size:10px;"></div>
-    </div>
+ <!-- PLAYER VITALS -->
+ <div id="player-vitals-card">
+ <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+ <span id="player-lv-label">Lv.1 Vanguard</span>
+ <span id="gold-readout" style="color:#fde047;">25g</span>
+ </div>
+ <div class="bar-track" style="height:10px;"><div id="player-hp-fill" class="bar-fill" style="width:100%;background:var(--hp-red);"></div></div>
+ <div id="player-hp-text" style="font-size:9.5px;color:#fecaca;">3200 / 3200 HP</div>
+ <div class="bar-track" style="height:8px;"><div id="player-res-fill" class="bar-fill" style="width:100%;background:var(--stam-green);"></div></div>
+ <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#cbd5e1;">
+ <span id="player-res-type-lbl">STAMINA</span>
+ <span id="player-res-text">100 / 100</span>
+ </div>
+ <div class="bar-track" style="height:4px;"><div id="player-xp-fill" class="bar-fill" style="width:0%;background:#c084fc;"></div></div>
+ <div id="player-cast-bar" style="display:none;font-size:9.5px;color:#fde047;margin-top:2px;font-weight:800;"></div>
+ <div id="player-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;font-size:10px;"></div>
+ </div>
 
-    <!-- MOBILE LEFT JOYSTICK -->
-    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+ <!-- MOBILE LEFT JOYSTICK -->
+ <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
-    <!-- COMBAT ACTION CLUSTER (ADAPTS AUTOMATICALLY TO DESKTOP HORIZONTAL BAR!) -->
-    <button id="defensive-btn" class="interactive"><div id="def-label">BLOCK</div></button>
-    <button id="primary-action-btn" class="interactive"><div id="prim-label">ATK</div><div id="combo-pip-readout" style="font-size:9px;color:#fde047;">1-2-3</div></button>
-    <button id="tera-chain-btn" class="interactive">CHAIN: <span id="tera-chain-name"></span></button>
+ <!-- COMBAT ACTION CLUSTER (ADAPTS AUTOMATICALLY TO DESKTOP HORIZONTAL BAR!) -->
+ <button id="defensive-btn" class="interactive"><div id="def-label">BLOCK</div></button>
+ <button id="primary-action-btn" class="interactive"><div id="prim-label">ATK</div><div id="combo-pip-readout" style="font-size:9px;color:#fde047;">1-2-3</div></button>
+ <button id="tera-chain-btn" class="interactive">CHAIN: <span id="tera-chain-name"></span></button>
 
-    <div id="right-vertical-skill-rail">
-      <div id="skill-buttons-container">
-        <button class="skill-btn" data-slot="0"><span class="sk-lbl">1</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="1"><span class="sk-lbl">2</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="2"><span class="sk-lbl">3</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="3"><span class="sk-lbl">4</span><div class="sk-cd"></div></button>
-        <button class="skill-btn ult" data-slot="4"><span class="sk-lbl">ULT</span><div class="sk-cd"></div></button>
-      </div>
-      <button id="bar-swap-btn" class="btn primary" style="width:52px;padding:5px 2px;font-size:9.5px;">BAR 1</button>
-    </div>
-  </div>
+ <div id="right-vertical-skill-rail">
+ <div id="skill-buttons-container">
+ <button class="skill-btn" data-slot="0"><span class="sk-lbl">1</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="1"><span class="sk-lbl">2</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="2"><span class="sk-lbl">3</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="3"><span class="sk-lbl">4</span><div class="sk-cd"></div></button>
+ <button class="skill-btn ult" data-slot="4"><span class="sk-lbl">ULT</span><div class="sk-cd"></div></button>
+ </div>
+ <button id="bar-swap-btn" class="btn primary" style="width:52px;padding:5px 2px;font-size:9.5px;">CLASS</button>
+ </div>
+ </div>
 
-  <!-- START / HAMBURGER DRAWER -->
-  <div id="hud-menu-drawer">
-    <div style="font-weight:900;color:#fde047;font-size:12px;">Six Lands Command Menu</div>
-    <button id="furn-edit-toggle-btn" class="btn primary">38-Deg 3D Furniture Studio</button>
-    <button id="drawer-emporium-btn" class="btn">Sovereign Artisan Emporium</button>
-    <button id="drawer-estates-btn" class="btn">Regional Charter 3-Wing Estates</button>
-    <button id="lobby-open-btn" class="btn">Co-Op Room &amp; Party Text Chat</button>
-    <button id="spar-duel-btn" class="btn">Friendly 1v1 Spar / Cleric Trial</button>
-    <button id="bestiary-open-btn" class="btn">3D Monster Chronicle Bestiary</button>
-    <button id="settings-open-btn" class="btn">Settings / Map / Feedback / Cloud</button>
-    <button id="unstick-hero-btn" class="btn">Unstick Hero</button>
-    <button id="return-title-btn" class="btn">Return to Hero Turntable</button>
-  </div>
+ <!-- START / HAMBURGER DRAWER -->
+ <div id="hud-menu-drawer">
+ <div style="font-weight:900;color:#fde047;font-size:12px;">Six Lands Command Menu</div>
+ <button id="furn-edit-toggle-btn" class="btn primary">38-Deg 3D Furniture Studio</button>
+ <button id="drawer-emporium-btn" class="btn">Sovereign Artisan Emporium</button>
+ <button id="drawer-estates-btn" class="btn">Regional Charter 3-Wing Estates</button>
+ <button id="lobby-open-btn" class="btn">Co-Op Room &amp; Party Text Chat</button>
+ <button id="spar-duel-btn" class="btn">Friendly 1v1 Spar / Cleric Trial</button>
+ <button id="bestiary-open-btn" class="btn">3D Monster Chronicle Bestiary</button>
+ <button id="settings-open-btn" class="btn">Settings / Map / Feedback / Cloud</button>
+ <button id="unstick-hero-btn" class="btn">Unstick Hero</button>
+ <button id="return-title-btn" class="btn">Return to Hero Turntable</button>
+ </div>
 
-  <!-- 3D GEAR, STACKED SIX LANDS MATERIALS, UNIFIED FORGE & PRIMARY ESTATE HOUSE VAULT DRAWER -->
-  <div id="gear-drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="color:#fde047;font-size:13px;">3D Relic Armory, Forge &amp; House Vault</strong>
-      <button id="gd-close-btn" class="btn">Close</button>
-    </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;">
-      <button id="gd-save-l1-btn" class="btn">Save L1</button>
-      <button id="gd-load-l1-btn" class="btn primary">Load L1</button>
-      <button id="gd-save-l2-btn" class="btn">Save L2</button>
-      <button id="gd-load-l2-btn" class="btn primary">Load L2</button>
-      <button id="gd-autosalvage-btn" class="btn" style="margin-left:auto;">Auto-Salvage Unmarked</button>
-    </div>
-    <!-- STACKED xN SIX LANDS RESOURCE TILES + MEANINGFUL GOLD SINKS (DEC-099) -->
-    <div style="font-size:11px;font-weight:800;color:#93c5fd;">Six Lands Materials &amp; Gold Supplies (Stacked xN)</div>
-    <div id="gd-resource-tiles" class="res-tile-grid"></div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap;">
-      <button id="gd-buy-meal-btn" class="btn" style="flex:1;font-size:10px;">Tavern Meal (150g: +8% Buff)</button>
-      <button id="gd-buy-crate-btn" class="btn" style="flex:1;font-size:10px;">Supply Crate (450g: +Bell-Iron/Ash)</button>
-    </div>
+ <!-- 3D GEAR, STACKED SIX LANDS MATERIALS, UNIFIED FORGE & PRIMARY ESTATE HOUSE VAULT DRAWER -->
+ <div id="gear-drawer">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:13px;">3D Relic Armory, Forge &amp; House Vault</strong>
+ <button id="gd-close-btn" class="btn">Close</button>
+ </div>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button id="gd-save-l1-btn" class="btn">Save L1</button>
+ <button id="gd-load-l1-btn" class="btn primary">Load L1</button>
+ <button id="gd-save-l2-btn" class="btn">Save L2</button>
+ <button id="gd-load-l2-btn" class="btn primary">Load L2</button>
+ <button id="gd-autosalvage-btn" class="btn" style="margin-left:auto;">Auto-Salvage Unmarked</button>
+ </div>
+ <!-- STACKED xN SIX LANDS RESOURCE TILES + MEANINGFUL GOLD SINKS (DEC-099) -->
+ <div style="font-size:11px;font-weight:800;color:#93c5fd;">Six Lands Materials &amp; Gold Supplies (Stacked xN)</div>
+ <div id="gd-resource-tiles" class="res-tile-grid"></div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="gd-buy-meal-btn" class="btn" style="flex:1;font-size:10px;">Tavern Meal (150g: +8% Buff)</button>
+ <button id="gd-buy-crate-btn" class="btn" style="flex:1;font-size:10px;">Supply Crate (450g: +Bell-Iron/Ash)</button>
+ </div>
 
-    <!-- MODERN RELIC INSPECTOR CARD (DEC-096..098) -->
-    <div id="gd-inspector-card" class="relic-inspector-card"></div>
+ <!-- MODERN RELIC INSPECTOR CARD (DEC-096..098) -->
+ <div id="gd-inspector-card" class="relic-inspector-card"></div>
 
-    <!-- EQUIPPED 6 SLOTS -->
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:11.5px;color:#fde047;">Equipped Relics &amp; 5-Pip Set Tracker</strong>
-      <span id="gd-set-count" style="font-size:10.5px;color:#86efac;">0/5 Set</span>
-    </div>
-    <div id="gd-equipped-slots" style="display:flex;flex-direction:column;gap:4px;"></div>
+ <!-- EQUIPPED 6 SLOTS -->
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="font-size:11.5px;color:#fde047;">Equipped Relics &amp; 5-Pip Set Tracker</strong>
+ <span id="gd-set-count" style="font-size:10.5px;color:#86efac;">0/5 Set</span>
+ </div>
+ <div id="gd-equipped-slots" style="display:flex;flex-direction:column;gap:4px;"></div>
 
-    <!-- SET-FORGE (OVERLAND / DUNGEON / GRAND TRIAL + CITY BIOME SELECTOR) -->
-    <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;font-size:11px;">Unified Set-Forge &amp; City Biome Anvil</strong>
-        <select id="gd-city-biome-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;font-size:10px;padding:2px 4px;">
-          <option value="CITY_01_ASHENHOLD">Ashenhold (Bell-Bronze)</option>
-          <option value="CITY_02_QADIRA">Qadira (Smoked-Copper Fire / Oasis)</option>
-          <option value="CITY_03_KURGAN_RING">Kurgan Ring (Storm Ward-Salt)</option>
-          <option value="CITY_04_REEDHAVEN">Reedhaven (Songsmith Living-Iron)</option>
-          <option value="CITY_05_FROSTBRIDGE">Frostbridge (Glacial Rime-Steel)</option>
-          <option value="CITY_06_THALASSA">Thalassa (Tidal Corsair-Bronze)</option>
-        </select>
-      </div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;">
-        <select id="gd-forge-tier-select" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;font-size:10px;padding:3px;">
-          <option value="OVERLAND">Tier 1: Overland Utility</option>
-          <option value="DUNGEON" selected>Tier 2: Dungeon Combat</option>
-          <option value="GRAND_TRIAL">Tier 3: Grand Trial (3pc Slayer/Aegis!)</option>
-        </select>
-        <button id="gd-forge-armor-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Missing Armor</button>
-        <button id="gd-forge-wpn-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Class Weapon</button>
-      </div>
-    </div>
+ <!-- SET-FORGE (OVERLAND / DUNGEON / GRAND TRIAL + CITY BIOME SELECTOR) -->
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:11px;">Unified Set-Forge &amp; City Biome Anvil</strong>
+ <select id="gd-city-biome-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;font-size:10px;padding:2px 4px;">
+ <option value="CITY_01_ASHENHOLD">Ashenhold (Bell-Bronze)</option>
+ <option value="CITY_02_QADIRA">Qadira (Smoked-Copper Fire / Oasis)</option>
+ <option value="CITY_03_KURGAN_RING">Kurgan Ring (Storm Ward-Salt)</option>
+ <option value="CITY_04_REEDHAVEN">Reedhaven (Songsmith Living-Iron)</option>
+ <option value="CITY_05_FROSTBRIDGE">Frostbridge (Glacial Rime-Steel)</option>
+ <option value="CITY_06_THALASSA">Thalassa (Tidal Corsair-Bronze)</option>
+ </select>
+ </div>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <select id="gd-forge-tier-select" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;font-size:10px;padding:3px;">
+ <option value="OVERLAND">Tier 1: Overland Utility</option>
+ <option value="DUNGEON" selected>Tier 2: Dungeon Combat</option>
+ <option value="GRAND_TRIAL">Tier 3: Grand Trial (3pc Slayer/Aegis!)</option>
+ </select>
+ <button id="gd-forge-armor-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Missing Armor</button>
+ <button id="gd-forge-wpn-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Class Weapon</button>
+ </div>
+ </div>
 
-    <!-- UNLIMITED CARRY BAG vs PRIMARY ESTATE HOUSE VAULT TABS (DEC-100) -->
-    <div style="display:flex;gap:5px;">
-      <button id="gd-tab-bag-btn" class="btn primary" style="flex:1;">Unlimited Carry Bag (<span id="bag-count-readout">0</span>)</button>
-      <button id="gd-tab-vault-btn" class="btn" style="flex:1;">Primary House Vault (<span id="vault-count-readout">0</span>)</button>
-    </div>
-    <div id="gd-bag-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-  </div>
+ <!-- UNLIMITED CARRY BAG vs PRIMARY ESTATE HOUSE VAULT TABS (DEC-100) -->
+ <div style="display:flex;gap:5px;">
+ <button id="gd-tab-bag-btn" class="btn primary" style="flex:1;">Unlimited Carry Bag (<span id="bag-count-readout">0</span>)</button>
+ <button id="gd-tab-vault-btn" class="btn" style="flex:1;">Primary House Vault (<span id="vault-count-readout">0</span>)</button>
+ </div>
+ <div id="gd-bag-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ </div>
 
-  <!-- 38-DEG ADVANCED 3D FURNITURE STUDIO BAR -->
-  <div id="furniture-studio-bar">
-    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="furn-zone-cap-pill" class="pill" style="color:#86efac;">0/60 Props</span>
-      <span id="furn-schmeckle-pill" class="pill" style="color:#fde047;">0 Schmeckles</span>
-      <button id="furn-rot-left-btn" class="btn">-45 deg</button>
-      <button id="furn-rot-fine-btn" class="btn">+5 deg</button>
-      <button id="furn-rot-right-btn" class="btn">+15 deg</button>
-      <button id="furn-adv-toggle-btn" class="btn">Adv: OFF</button>
-      <button id="furn-undo-btn" class="btn">Undo</button>
-      <button id="furn-placed-list-btn" class="btn">Placed List</button>
-      <button id="furn-open-emporium-btn" class="btn primary">Artisan Emporium</button>
-      <button id="furn-commission-preview-btn" class="btn primary" style="display:none;">Commission Preview</button>
-      <button id="furn-store-btn" class="btn">Store</button>
-      <button id="furn-done-btn" class="btn primary">Done</button>
-    </div>
-    <div id="furn-advanced-subbar" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;">
-      <button id="furn-y-down-btn" class="btn">Y -0.2m</button>
-      <button id="furn-y-up-btn" class="btn">Y +0.2m</button>
-      <button id="furn-scale-down-btn" class="btn">Scale -</button>
-      <button id="furn-scale-up-btn" class="btn">Scale +</button>
-      <button id="furn-set-parent-btn" class="btn">Set Parent</button>
-      <button id="furn-link-child-btn" class="btn">Link Child</button>
-      <span style="font-size:10px;color:#cbd5e1;">Dyes:</span>
-      <button class="btn" data-furndye="DEFAULT" style="padding:2px 5px;font-size:9.5px;">Orig</button>
-      <button class="btn" data-furndye="ASHENHOLD_ROYAL" style="padding:2px 5px;font-size:9.5px;border-color:#2563eb;">Royal</button>
-      <button class="btn" data-furndye="QADIRAN_SAFFRON" style="padding:2px 5px;font-size:9.5px;border-color:#d97706;">Saffron</button>
-      <button class="btn" data-furndye="SILVERWOOD_EMERALD" style="padding:2px 5px;font-size:9.5px;border-color:#10b981;">Emerald</button>
-      <button class="btn" data-furndye="PALE_CHOIR_VIOLET" style="padding:2px 5px;font-size:9.5px;border-color:#9333ea;">Choir</button>
-      <button class="btn" data-furndye="FROSTBRIDGE_GLACIAL" style="padding:2px 5px;font-size:9.5px;border-color:#7dd3fc;">Glacial</button>
-      <span style="font-size:10px;color:#cbd5e1;">Sky:</span>
-      <button class="btn" data-skymood="SUNLIT_NOON" style="padding:2px 5px;font-size:9.5px;">Noon</button>
-      <button class="btn" data-skymood="GOLDEN_SUNSET" style="padding:2px 5px;font-size:9.5px;">Sunset</button>
-      <button class="btn" data-skymood="STARLIT_SOLSTICE_NIGHT" style="padding:2px 5px;font-size:9.5px;">Starlit Night</button>
-      <button class="btn" data-skymood="PALE_CHOIR_TWILIGHT" style="padding:2px 5px;font-size:9.5px;">Twilight</button>
-      <button id="furn-save-bp1-btn" class="btn" style="font-size:9.5px;">Save Everyday</button>
-      <button id="furn-load-bp1-btn" class="btn" style="font-size:9.5px;">Load Everyday</button>
-      <button id="furn-save-bp2-btn" class="btn" style="font-size:9.5px;">Save Festival</button>
-      <button id="furn-load-bp2-btn" class="btn" style="font-size:9.5px;">Load Festival</button>
-    </div>
-    <div id="furn-retrieval-drawer" style="display:none;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto;">
-      <div id="furn-retrieval-list" style="display:flex;flex-direction:column;gap:3px;"></div>
-    </div>
-    <div id="furn-status-lbl" style="font-size:10px;color:#fde68a;">Drag any 3D prop on the floor to move.</div>
-  </div>
+ <!-- 38-DEG ADVANCED 3D FURNITURE STUDIO BAR -->
+ <div id="furniture-studio-bar">
+ <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+ <span id="furn-zone-cap-pill" class="pill" style="color:#86efac;">0/60 Props</span>
+ <span id="furn-schmeckle-pill" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ <button id="furn-rot-left-btn" class="btn">-45 deg</button>
+ <button id="furn-rot-fine-btn" class="btn">+5 deg</button>
+ <button id="furn-rot-right-btn" class="btn">+15 deg</button>
+ <button id="furn-adv-toggle-btn" class="btn">Adv: OFF</button>
+ <button id="furn-undo-btn" class="btn">Undo</button>
+ <button id="furn-placed-list-btn" class="btn">Placed List</button>
+ <button id="furn-open-emporium-btn" class="btn primary">Artisan Emporium</button>
+ <button id="furn-commission-preview-btn" class="btn primary" style="display:none;">Commission Preview</button>
+ <button id="furn-store-btn" class="btn">Store</button>
+ <button id="furn-done-btn" class="btn primary">Done</button>
+ </div>
+ <div id="furn-advanced-subbar" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;">
+ <button id="furn-y-down-btn" class="btn">Y -0.2m</button>
+ <button id="furn-y-up-btn" class="btn">Y +0.2m</button>
+ <button id="furn-scale-down-btn" class="btn">Scale -</button>
+ <button id="furn-scale-up-btn" class="btn">Scale +</button>
+ <button id="furn-set-parent-btn" class="btn">Set Parent</button>
+ <button id="furn-link-child-btn" class="btn">Link Child</button>
+ <span style="font-size:10px;color:#cbd5e1;">Dyes:</span>
+ <button class="btn" data-furndye="DEFAULT" style="padding:2px 5px;font-size:9.5px;">Orig</button>
+ <button class="btn" data-furndye="ASHENHOLD_ROYAL" style="padding:2px 5px;font-size:9.5px;border-color:#2563eb;">Royal</button>
+ <button class="btn" data-furndye="QADIRAN_SAFFRON" style="padding:2px 5px;font-size:9.5px;border-color:#d97706;">Saffron</button>
+ <button class="btn" data-furndye="SILVERWOOD_EMERALD" style="padding:2px 5px;font-size:9.5px;border-color:#10b981;">Emerald</button>
+ <button class="btn" data-furndye="PALE_CHOIR_VIOLET" style="padding:2px 5px;font-size:9.5px;border-color:#9333ea;">Choir</button>
+ <button class="btn" data-furndye="FROSTBRIDGE_GLACIAL" style="padding:2px 5px;font-size:9.5px;border-color:#7dd3fc;">Glacial</button>
+ <span style="font-size:10px;color:#cbd5e1;">Sky:</span>
+ <button class="btn" data-skymood="SUNLIT_NOON" style="padding:2px 5px;font-size:9.5px;">Noon</button>
+ <button class="btn" data-skymood="GOLDEN_SUNSET" style="padding:2px 5px;font-size:9.5px;">Sunset</button>
+ <button class="btn" data-skymood="STARLIT_SOLSTICE_NIGHT" style="padding:2px 5px;font-size:9.5px;">Starlit Night</button>
+ <button class="btn" data-skymood="PALE_CHOIR_TWILIGHT" style="padding:2px 5px;font-size:9.5px;">Twilight</button>
+ <button id="furn-save-bp1-btn" class="btn" style="font-size:9.5px;">Save Everyday</button>
+ <button id="furn-load-bp1-btn" class="btn" style="font-size:9.5px;">Load Everyday</button>
+ <button id="furn-save-bp2-btn" class="btn" style="font-size:9.5px;">Save Festival</button>
+ <button id="furn-load-bp2-btn" class="btn" style="font-size:9.5px;">Load Festival</button>
+ </div>
+ <div id="furn-retrieval-drawer" style="display:none;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto;">
+ <div id="furn-retrieval-list" style="display:flex;flex-direction:column;gap:3px;"></div>
+ </div>
+ <div id="furn-status-lbl" style="font-size:10px;color:#fde68a;">Drag any 3D prop on the floor to move.</div>
+ </div>
 
-  <!-- SOVEREIGN ARTISAN EMPORIUM & CHARTER TREASURY MODAL (DEC-081..084, DEC-095) -->
-  <div id="emporium-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong style="color:#fde047;font-size:15px;">Sovereign Artisan Emporium (Cosmetic Housing Only -- Zero P2W)</strong>
-        <span id="emp-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
-        <button class="btn" data-closemodal="emporium-modal">Close</button>
-      </div>
-      <div id="emp-sale-banner" style="padding:7px 10px;border-radius:8px;border:1px solid #facc15;font-size:11.5px;font-weight:900;color:#fef08a;text-align:center;"></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn primary" data-emptab="emp-pane-catalog">3D Furnishings &amp; 5 Combo Bundles</button>
-        <button class="btn" data-emptab="emp-pane-treasury">Open Charter Treasury &amp; Redeem Writ</button>
-      </div>
-      <div id="emp-pane-catalog" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          <button class="btn primary" data-empcat="ALL">All</button>
-          <button class="btn" data-empcat="BUNDLES">5 Curated Combos</button>
-          <button class="btn" data-empcat="SOLSTICE">Rime-Bell Solstice</button>
-          <button class="btn" data-empcat="INTERACTIVE">Interactive Living Props</button>
-          <button class="btn" data-empcat="EARNABLE">Guild Tally Workshop (Free)</button>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <input id="emp-gift-recipient" type="text" placeholder="Optional Friend Name for Gift Wrap" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;" />
-          <input id="emp-wrapped-gift-box" type="text" readonly style="display:none;flex:1;background:#0f172a;color:#4ade80;border:1px solid #4ade80;border-radius:6px;padding:4px 8px;font-size:10.5px;" />
-        </div>
-        <div id="emp-catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
-      </div>
+ <!-- SOVEREIGN ARTISAN EMPORIUM & CHARTER TREASURY MODAL (DEC-081..084, DEC-095) -->
+ <div id="emporium-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+ <strong style="color:#fde047;font-size:15px;">Sovereign Artisan Emporium (Cosmetic Housing Only -- Zero P2W)</strong>
+ <span id="emp-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ <button class="btn" data-closemodal="emporium-modal">Close</button>
+ </div>
+ <div id="emp-sale-banner" style="padding:7px 10px;border-radius:8px;border:1px solid #facc15;font-size:11.5px;font-weight:900;color:#fef08a;text-align:center;"></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button class="btn primary" data-emptab="emp-pane-catalog">3D Furnishings &amp; 5 Combo Bundles</button>
+ <button class="btn" data-emptab="emp-pane-treasury">Open Charter Treasury &amp; Redeem Writ</button>
+ </div>
+ <div id="emp-pane-catalog" style="display:flex;flex-direction:column;gap:8px;">
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button class="btn primary" data-empcat="ALL">All</button>
+ <button class="btn" data-empcat="BUNDLES">5 Curated Combos</button>
+ <button class="btn" data-empcat="SOLSTICE">Rime-Bell Solstice</button>
+ <button class="btn" data-empcat="INTERACTIVE">Interactive Living Props</button>
+ <button class="btn" data-empcat="EARNABLE">Guild Tally Workshop (Free)</button>
+ </div>
+ <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+ <input id="emp-gift-recipient" type="text" placeholder="Optional Friend Name for Gift Wrap" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;" />
+ <input id="emp-wrapped-gift-box" type="text" readonly style="display:none;flex:1;background:#0f172a;color:#4ade80;border:1px solid #4ade80;border-radius:6px;padding:4px 8px;font-size:10.5px;" />
+ </div>
+ <div id="emp-catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
+ </div>
 
-      <div id="emp-pane-treasury" style="display:none;flex-direction:column;gap:8px;">
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#facc15;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="color:#fde047;">Step 1: Choose Schmeckle Charter Pack (100 Schmeckles = $1 Base)</strong>
-            <span id="treasury-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;">
-            <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -&gt; 500 Schmeckles (Starter)</button>
-            <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -&gt; 1,150 Schmeckles (+15%)</button>
-            <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -&gt; 2,400 Schmeckles (+20%)</button>
-            <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -&gt; 5,000 Schmeckles (+25% Best)</button>
-          </div>
-          <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
-            <input id="treasury-is-gift-chk" type="checkbox" /> Sending this Charter Pack as a Gift for a Friend?
-            <input id="treasury-gift-friend-name" type="text" placeholder="Friend's Hero Name" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:3px 6px;font-size:11px;" />
-          </label>
-          <div style="font-size:10.5px;color:#93c5fd;">Step 2: Auto-Copied Note (Paste into PayPal note &amp; choose <strong>Friends and Family</strong> so zero fees are lost):</div>
-          <input id="treasury-auto-note-box" type="text" readonly style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:11px;" />
-          <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -&gt; 500 Schmeckles)</button>
-        </div>
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-          <strong style="color:#86efac;">Step 3: Unseal Signed Charter Writ (WRIT.), Friend Gift (GIFT.) or Flash Sale (SALE.)</strong>
-          <div style="display:flex;gap:6px;">
-            <input id="treasury-writ-input" type="text" placeholder="Paste WRIT.... / GIFT.... / SALE.... code here" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:11.5px;" />
-            <button id="treasury-redeem-writ-btn" class="btn primary">Unseal Writ</button>
-          </div>
-          <div id="treasury-writ-msg" style="font-size:11px;color:#cbd5e1;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+ <div id="emp-pane-treasury" style="display:none;flex-direction:column;gap:8px;">
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#facc15;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Step 1: Choose Schmeckle Charter Pack (100 Schmeckles = $1 Base)</strong>
+ <span id="treasury-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;">
+ <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -&gt; 500 Schmeckles (Starter)</button>
+ <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -&gt; 1,150 Schmeckles (+15%)</button>
+ <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -&gt; 2,400 Schmeckles (+20%)</button>
+ <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -&gt; 5,000 Schmeckles (+25% Best)</button>
+ </div>
+ <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
+ <input id="treasury-is-gift-chk" type="checkbox" /> Sending this Charter Pack as a Gift for a Friend?
+ <input id="treasury-gift-friend-name" type="text" placeholder="Friend's Hero Name" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:3px 6px;font-size:11px;" />
+ </label>
+ <div style="font-size:10.5px;color:#93c5fd;">Step 2: Auto-Copied Note (Paste into PayPal note &amp; choose <strong>Friends and Family</strong> so zero fees are lost):</div>
+ <input id="treasury-auto-note-box" type="text" readonly style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:11px;" />
+ <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -&gt; 500 Schmeckles)</button>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+ <strong style="color:#86efac;">Step 3: Unseal Signed Charter Writ (WRIT.), Friend Gift (GIFT.) or Flash Sale (SALE.)</strong>
+ <div style="display:flex;gap:6px;">
+ <input id="treasury-writ-input" type="text" placeholder="Paste WRIT.... / GIFT.... / SALE.... code here" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:11.5px;" />
+ <button id="treasury-redeem-writ-btn" class="btn primary">Unseal Writ</button>
+ </div>
+ <div id="treasury-writ-msg" style="font-size:11px;color:#cbd5e1;"></div>
+ </div>
+ </div>
+ </div>
+ </div>
 
-  <!-- REGIONAL CHARTER 3-WING ESTATES MODAL -->
-  <div id="estate-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;font-size:14px;">Six Lands 3-Wing Regional Charter Estates (+100 Housewarming Schmeckles!)</strong>
-        <div style="display:flex;gap:6px;">
-          <button id="estate-open-emporium-btn" class="btn primary">Artisan Emporium</button>
-          <button class="btn" data-closemodal="estate-modal">Close</button>
-        </div>
-      </div>
-      <div id="estate-writ-status" style="font-size:11px;color:#93c5fd;"></div>
-      <div id="estate-charter-list" style="display:flex;flex-direction:column;gap:7px;"></div>
-    </div>
-  </div>
+ <!-- REGIONAL CHARTER 3-WING ESTATES MODAL -->
+ <div id="estate-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:14px;">Six Lands 3-Wing Regional Charter Estates (+100 Housewarming Schmeckles!)</strong>
+ <div style="display:flex;gap:6px;">
+ <button id="estate-open-emporium-btn" class="btn primary">Artisan Emporium</button>
+ <button class="btn" data-closemodal="estate-modal">Close</button>
+ </div>
+ </div>
+ <div id="estate-writ-status" style="font-size:11px;color:#93c5fd;"></div>
+ <div id="estate-charter-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+ </div>
+ </div>
 
-  <!-- ESTATE GUEST LEDGER & VISITOR COMMENDATION MODAL -->
-  <div id="guest-ledger-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:520px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Charter Estate Guest Ledger &amp; Prestige</strong>
-        <button class="btn" data-closemodal="guest-ledger-modal">Close</button>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span id="estate-commend-count" style="color:#fde047;font-weight:800;font-size:12px;"></span>
-        <button id="estate-commend-btn" class="btn primary">Commend Estate</button>
-      </div>
-      <div id="guest-ledger-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
-      <div style="display:flex;gap:6px;">
-        <input id="guest-ledger-input" type="text" maxlength="110" placeholder="Sign a 1-line commendation..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="guest-ledger-sign-btn" class="btn primary">Inscribe</button>
-      </div>
-    </div>
-  </div>
+ <!-- ESTATE GUEST LEDGER & VISITOR COMMENDATION MODAL -->
+ <div id="guest-ledger-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:520px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Charter Estate Guest Ledger &amp; Prestige</strong>
+ <button class="btn" data-closemodal="guest-ledger-modal">Close</button>
+ </div>
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <span id="estate-commend-count" style="color:#fde047;font-weight:800;font-size:12px;"></span>
+ <button id="estate-commend-btn" class="btn primary">Commend Estate</button>
+ </div>
+ <div id="guest-ledger-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
+ <div style="display:flex;gap:6px;">
+ <input id="guest-ledger-input" type="text" maxlength="110" placeholder="Sign a 1-line commendation..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="guest-ledger-sign-btn" class="btn primary">Inscribe</button>
+ </div>
+ </div>
+ </div>
 
-  <!-- ABILITY BOOK, ATTRIBUTES, MILESTONES & LV.50 ASTRAL CONSTELLATIONS MODAL -->
-  <div id="skills-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="color:#fde047;font-size:14px;">Looking for Group Ability Tome, Morphs &amp; Astral Constellations</strong>
-        <span id="ab-sp-readout" class="pill" style="color:#86efac;">0 Skill Pts</span>
-        <button id="shrine-respec-btn" class="btn">Free Shrine Respec (0g)</button>
-        <button class="btn" data-closemodal="skills-modal">Close</button>
-      </div>
-      <div id="ab-attributes-bar" class="slot-row" style="flex-wrap:wrap;"></div>
-      <div id="ab-milestones-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-      <div id="astral-constellation-box" class="slot-row" style="flex-wrap:wrap;display:none;"></div>
-      <div id="ab-bar-slots-box" class="slot-row" style="flex-wrap:wrap;"></div>
-      <div id="ab-skill-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:7px;"></div>
-    </div>
-  </div>
+ <!-- ABILITY BOOK, ATTRIBUTES, MILESTONES & LV.50 ASTRAL CONSTELLATIONS MODAL -->
+ <div id="skills-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <strong style="color:#fde047;font-size:14px;">Looking for Group Ability Tome, Morphs &amp; Astral Constellations</strong>
+ <span id="ab-sp-readout" class="pill" style="color:#86efac;">0 Skill Pts</span>
+ <button id="shrine-respec-btn" class="btn">Free Shrine Respec (0g)</button>
+ <button class="btn" data-closemodal="skills-modal">Close</button>
+ </div>
+ <div id="ab-attributes-bar" class="slot-row" style="flex-wrap:wrap;"></div>
+ <div id="ab-milestones-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ <div id="astral-constellation-box" class="slot-row" style="flex-wrap:wrap;display:none;"></div>
+ <div id="ab-bar-slots-box" class="slot-row" style="flex-wrap:wrap;"></div>
+ <div id="ab-skill-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:7px;"></div>
+ </div>
+ </div>
 
-  <!-- CO-OP ROOM & PARTY CHAT MODAL -->
-  <div id="lobby-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:600px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">4-Player / 8-Hero Co-Op Room &amp; Party Chat</strong>
-        <button class="btn" data-closemodal="lobby-modal">Close</button>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <input id="relay-url-input" type="text" value="ws://localhost:8787" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;" />
-        <button id="create-room-btn" class="btn primary">Host Room</button>
-        <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;text-align:center;" />
-        <button id="join-room-btn" class="btn">Join</button>
-      </div>
-      <div id="net-status-readout" style="font-size:11px;color:#93c5fd;"></div>
-      <div id="lobby-slots-list" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"></div>
-      <div id="lobby-chat-log" style="height:130px;overflow-y:auto;background:#090814;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;"></div>
-      <div style="display:flex;gap:5px;">
-        <input id="lobby-chat-input" type="text" maxlength="160" placeholder="Send party message..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="lobby-chat-send-btn" class="btn primary">Send</button>
-      </div>
-    </div>
-  </div>
+ <!-- CO-OP ROOM & PARTY CHAT MODAL -->
+ <div id="lobby-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:600px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">4-Player / 8-Hero Co-Op Room &amp; Party Chat</strong>
+ <button class="btn" data-closemodal="lobby-modal">Close</button>
+ </div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <input id="relay-url-input" type="text" value="ws://localhost:8787" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;" />
+ <button id="create-room-btn" class="btn primary">Host Room</button>
+ <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;text-align:center;" />
+ <button id="join-room-btn" class="btn">Join</button>
+ </div>
+ <div id="net-status-readout" style="font-size:11px;color:#93c5fd;"></div>
+ <div id="lobby-slots-list" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"></div>
+ <div id="lobby-chat-log" style="height:130px;overflow-y:auto;background:#090814;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;"></div>
+ <div style="display:flex;gap:5px;">
+ <input id="lobby-chat-input" type="text" maxlength="160" placeholder="Send party message..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="lobby-chat-send-btn" class="btn primary">Send</button>
+ </div>
+ </div>
+ </div>
 
-  <!-- 3D CHRONICLE BESTIARY MODAL -->
-  <div id="bestiary-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Six Lands Monster Chronicle Bestiary (5 Kills = +3% Mastery &amp; Home Trophy)</strong>
-        <button class="btn" data-closemodal="bestiary-modal">Close</button>
-      </div>
-      <div id="bestiary-codex-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
-    </div>
-  </div>
+ <!-- 3D CHRONICLE BESTIARY MODAL -->
+ <div id="bestiary-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Six Lands Monster Chronicle Bestiary (5 Kills = +3% Mastery &amp; Home Trophy)</strong>
+ <button class="btn" data-closemodal="bestiary-modal">Close</button>
+ </div>
+ <div id="bestiary-codex-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
+ </div>
+ </div>
 
-  <!-- UNIFIED SETTINGS SUITE: WORLD MAP, VIDEO/AUDIO DSP, PC & PS5/XBOX CONTROLS, FEEDBACK, LFG2Z CROSS-SAVE & CREDITS -->
-  <div id="settings-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="color:#fde047;font-size:14px;">Settings, Six Lands Atlas, Controls, Feedback &amp; Cross-Save</strong>
-        <button class="btn" data-closemodal="settings-modal">Close</button>
-      </div>
-      <div id="daily-charter-card" class="slot-row" style="border-color:#facc15;"></div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="btn primary" data-settab="set-pane-map">World Map &amp; Veteran</button>
-        <button class="btn" data-settab="set-pane-controls">PC &amp; PS5/Xbox Controls</button>
-        <button class="btn" data-settab="set-pane-av">Video &amp; Seasonal DSP Audio</button>
-        <button class="btn" data-settab="set-pane-cloud">Phone &lt;-&gt; PC Cross-Save</button>
-        <button class="btn" data-settab="set-pane-feedback">Send Feedback</button>
-        <button class="btn" data-settab="set-pane-credits">Emblems &amp; Credits</button>
-      </div>
+ <!-- UNIFIED SETTINGS SUITE: WORLD MAP, VIDEO/AUDIO DSP, PC & PS5/XBOX CONTROLS, FEEDBACK, LFG2Z CROSS-SAVE & CREDITS -->
+ <div id="settings-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <strong style="color:#fde047;font-size:14px;">Settings, Six Lands Atlas, Controls, Feedback &amp; Cross-Save</strong>
+ <button class="btn" data-closemodal="settings-modal">Close</button>
+ </div>
+ <div id="daily-charter-card" class="slot-row" style="border-color:#facc15;"></div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button class="btn primary" data-settab="set-pane-map">World Map &amp; Veteran</button>
+ <button class="btn" data-settab="set-pane-controls">PC &amp; PS5/Xbox Controls</button>
+ <button class="btn" data-settab="set-pane-av">Video &amp; Seasonal DSP Audio</button>
+ <button class="btn" data-settab="set-pane-cloud">Phone &lt;-&gt; PC Cross-Save</button>
+ <button class="btn" data-settab="set-pane-feedback">Send Feedback</button>
+ <button class="btn" data-settab="set-pane-credits">Emblems &amp; Credits</button>
+ </div>
 
-      <!-- TAB 1: SIX LANDS WORLD ATLAS MAP -->
-      <div id="set-pane-map" style="display:flex;flex-direction:column;gap:7px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <span id="atlas-you-are-here-pill" class="pill" style="color:#fde047;">Region: Ashenhold Basin</span>
-          <div style="display:flex;gap:4px;align-items:center;">
-            <span style="font-size:10.5px;color:#cbd5e1;">Lv.50 Veteran Oath-Seal:</span>
-            <select id="veteran-tier-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:3px;">
-              <option value="0">Normal (Tier 0)</option>
-              <option value="1">Veteran +1</option>
-              <option value="2">Veteran +2</option>
-              <option value="3">Veteran +3</option>
-              <option value="4">Veteran +4</option>
-              <option value="5">Veteran +5 (Apex)</option>
-            </select>
-          </div>
-        </div>
-        <div id="atlas-region-detail" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
-      </div>
+ <!-- TAB 1: SIX LANDS WORLD ATLAS MAP -->
+ <div id="set-pane-map" style="display:flex;flex-direction:column;gap:7px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <span id="atlas-you-are-here-pill" class="pill" style="color:#fde047;">Region: Ashenhold Basin</span>
+ <div style="display:flex;gap:4px;align-items:center;">
+ <span style="font-size:10.5px;color:#cbd5e1;">Lv.50 Veteran Oath-Seal:</span>
+ <select id="veteran-tier-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:3px;">
+ <option value="0">Normal (Tier 0)</option>
+ <option value="1">Veteran +1</option>
+ <option value="2">Veteran +2</option>
+ <option value="3">Veteran +3</option>
+ <option value="4">Veteran +4</option>
+ <option value="5">Veteran +5 (Apex)</option>
+ </select>
+ </div>
+ </div>
+ <div id="atlas-region-detail" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
+ </div>
 
-      <!-- TAB 2: PC KEYBOARD/MOUSE + PS5 & XBOX CONTROLLER SETTINGS & REBINDING (DEC-089, DEC-090) -->
-      <div id="set-pane-controls" style="display:none;flex-direction:column;gap:8px;">
-        <div class="slot-row" style="flex-wrap:wrap;">
-          <span>Adaptive HUD Layout (Auto hides thumbstick on PC/Controller):</span>
-          <div style="display:flex;gap:4px;">
-            <button class="btn primary" data-hudmode="AUTO">Auto-Detect</button>
-            <button class="btn" data-hudmode="PC_KBM">PC Horizontal Bar</button>
-            <button class="btn" data-hudmode="GAMEPAD_PS5">Controller Bar</button>
-            <button class="btn" data-hudmode="TOUCH">Mobile Thumb HUD</button>
-          </div>
-        </div>
-        <div class="slot-row" style="flex-wrap:wrap;">
-          <span>PS5 DualSense / Xbox Controller Preset &amp; Icons:</span>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="btn primary" data-gppreset="PRESET_A_ESO">Preset A (ESO: L1+R1 Ult / D-Left Swap)</button>
-            <button class="btn" data-gppreset="PRESET_B_BUMPER">Preset B (R1 Ult / L1 Swap)</button>
-            <button class="btn primary" data-glyphmode="AUTO">Glyphs: Auto</button>
-            <button class="btn" data-glyphmode="PS5">PS5</button>
-            <button class="btn" data-glyphmode="XBOX">Xbox</button>
-          </div>
-        </div>
-        <div id="gamepad-wake-pill" class="slot-row" style="color:#93c5fd;font-size:10.5px;">
-          Controller Diagram: Left Stick Move | Right Stick Camera (R3 Hard-Lock) | R2/RT Attack | L2/LT Block or Dodge | D-Up Mount | Press any controller button to wake browser Gamepad API.
-        </div>
-        <div style="font-size:11px;font-weight:800;color:#fde047;">PC Action-MMO Controls (Double-click 3D canvas for Mouse Action-Cam; LMB Attack, RMB Block/Dodge, WASD Move; Click below to rebind):</div>
-        <div id="pc-keybind-table" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px;"></div>
-      </div>
+ <!-- TAB 2: PC KEYBOARD/MOUSE + PS5 & XBOX CONTROLLER SETTINGS & REBINDING (DEC-089, DEC-090) -->
+ <div id="set-pane-controls" style="display:none;flex-direction:column;gap:8px;">
+ <div class="slot-row" style="flex-wrap:wrap;">
+ <span>Adaptive HUD Layout (Auto hides thumbstick on PC/Controller):</span>
+ <div style="display:flex;gap:4px;">
+ <button class="btn primary" data-hudmode="AUTO">Auto-Detect</button>
+ <button class="btn" data-hudmode="PC_KBM">PC Horizontal Bar</button>
+ <button class="btn" data-hudmode="GAMEPAD_PS5">Controller Bar</button>
+ <button class="btn" data-hudmode="TOUCH">Mobile Thumb HUD</button>
+ </div>
+ </div>
+ <div class="slot-row" style="flex-wrap:wrap;">
+ <span>PS5 DualSense / Xbox Controller Preset &amp; Icons:</span>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button class="btn primary" data-gppreset="PRESET_A_ESO">Preset A (ESO: L1+R1 Ult / D-Left Swap)</button>
+ <button class="btn" data-gppreset="PRESET_B_BUMPER">Preset B (R1 Ult / L1 Swap)</button>
+ <button class="btn primary" data-glyphmode="AUTO">Glyphs: Auto</button>
+ <button class="btn" data-glyphmode="PS5">PS5</button>
+ <button class="btn" data-glyphmode="XBOX">Xbox</button>
+ </div>
+ </div>
+ <div id="gamepad-wake-pill" class="slot-row" style="color:#93c5fd;font-size:10.5px;">
+ Controller Diagram: Left Stick Move | Right Stick Camera (R3 Hard-Lock) | R2/RT Attack | L2/LT Block or Dodge | D-Up Mount | Press any controller button to wake browser Gamepad API.
+ </div>
+ <div style="font-size:11px;font-weight:800;color:#fde047;">PC Action-MMO Controls (Double-click 3D canvas for Mouse Action-Cam; LMB Attack, RMB Block/Dodge, WASD Move; Click below to rebind):</div>
+ <div id="pc-keybind-table" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px;"></div>
+ </div>
 
-      <!-- TAB 3: VIDEO & CALENDAR SEASONAL WEBAUDIO DSP (DEC-084, DEC-085) -->
-      <div id="set-pane-av" style="display:none;flex-direction:column;gap:7px;">
-        <div id="settings-audio-slot"></div>
-        <div class="slot-row"><span>Level-Up Resonance Fanfare</span><button id="epic-synth-toggle-btn" class="btn primary">FIRST-BELL RESONANCE</button></div>
-        <div class="slot-row"><span>Calendar Seasonal WebAudio DSP Filter (Solstice Chimes / Pale Choir Vault)</span><button id="audio-filter-toggle-btn" class="btn primary">AUTO SEASONAL DSP</button></div>
-        <div class="slot-row"><span>Six Lands Calendar 3D Festival Decor</span>
-          <select id="seasonal-theme-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:4px;">
-            <option value="AUTO">Auto Calendar</option>
-            <option value="WINTER_VEIL_FROSTLIGHT">The Rime-Bell Solstice (Dec 1-29)</option>
-            <option value="HALLOWS_EVE_SHADOWHARVEST">Vigil of the Pale Choir (Oct 10-Nov 6)</option>
-            <option value="NEW_YEAR_ASTRAL_JUBILEE">Astral Conjunction Jubilee</option>
-            <option value="OFF">Standard Sunlit Season</option>
-          </select>
-        </div>
-        <div class="slot-row"><span>Dynamic Out-of-Combat ~30% HUD Auto-Fade</span><button id="ooc-fade-toggle-btn" class="btn primary">ON (30% OOC)</button></div>
-        <div class="slot-row"><span>Enemy Health Bar Display</span><button id="enemy-hp-mode-btn" class="btn">BAR</button></div>
-        <div class="slot-row"><span>Adventurer's Primer Tutorial</span><button id="reset-tutorial-btn" class="btn">Replay Tutorial</button></div>
-      </div>
+ <!-- TAB 3: VIDEO & CALENDAR SEASONAL WEBAUDIO DSP (DEC-084, DEC-085) -->
+ <div id="set-pane-av" style="display:none;flex-direction:column;gap:7px;">
+ <div id="settings-audio-slot"></div>
+ <div class="slot-row"><span>Level-Up Resonance Fanfare</span><button id="epic-synth-toggle-btn" class="btn primary">FIRST-BELL RESONANCE</button></div>
+ <div class="slot-row"><span>Calendar Seasonal WebAudio DSP Filter (Solstice Chimes / Pale Choir Vault)</span><button id="audio-filter-toggle-btn" class="btn primary">AUTO SEASONAL DSP</button></div>
+ <div class="slot-row"><span>Six Lands Calendar 3D Festival Decor</span>
+ <select id="seasonal-theme-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:4px;">
+ <option value="AUTO">Auto Calendar</option>
+ <option value="WINTER_VEIL_FROSTLIGHT">The Rime-Bell Solstice (Dec 1-29)</option>
+ <option value="HALLOWS_EVE_SHADOWHARVEST">Vigil of the Pale Choir (Oct 10-Nov 6)</option>
+ <option value="NEW_YEAR_ASTRAL_JUBILEE">Astral Conjunction Jubilee</option>
+ <option value="OFF">Standard Sunlit Season</option>
+ </select>
+ </div>
+ <div class="slot-row"><span>Dynamic Out-of-Combat ~30% HUD Auto-Fade</span><button id="ooc-fade-toggle-btn" class="btn primary">ON (30% OOC)</button></div>
+ <div class="slot-row"><span>Enemy Health Bar Display</span><button id="enemy-hp-mode-btn" class="btn">BAR</button></div>
+ <div class="slot-row"><span>Adventurer's Primer Tutorial</span><button id="reset-tutorial-btn" class="btn">Replay Tutorial</button></div>
+ </div>
 
-      <!-- TAB 4: PHONE <-> PC LFG2Z CROSS-SAVE CLOUD VAULT (DEC-088, DEC-100) -->
-      <div id="set-pane-cloud" style="display:none;flex-direction:column;gap:7px;">
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#38bdf8;">
-          <strong style="color:#7dd3fc;">Seamless Phone &lt;-&gt; PC Cloud Cross-Save (LFG2Z Deflate Compressed)</strong>
-          <div style="font-size:10.5px;color:#cbd5e1;">Link your Rescue Tag + a 4-Digit Personal Sync PIN once on your PC and once on your Phone. Saves your exact x/z coordinates, level, Unlimited Bag, House Vault &amp; Schmeckles! (Forgot PIN? Ask Jake to set RESET in the Cloud Vault.)</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <input id="cloud-tag-input" type="text" placeholder="Rescue Tag (e.g. WOLF-4821)" style="flex:1;background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:6px 8px;text-transform:uppercase;" />
-            <input id="cloud-pin-input" type="password" maxlength="8" placeholder="4-Digit Sync PIN" style="width:140px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;" />
-            <button id="cloud-push-btn" class="btn primary">Push Save to Cloud</button>
-            <button id="cloud-pull-btn" class="btn">Pull Save from Cloud</button>
-          </div>
-          <div id="cloud-sync-status-msg" style="font-size:11px;color:#86efac;"></div>
-        </div>
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Manual Offline Backup Code (Accepts LFG2Z, LFG2 &amp; LFG1)</strong>
-            <span id="rescue-tag-readout" class="pill" style="color:#fde047;"></span>
-          </div>
-          <textarea id="save-code-box" rows="2" placeholder="Export or paste LFG2Z / LFG2 save code..." style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;font-size:10px;"></textarea>
-          <div style="display:flex;gap:6px;">
-            <button id="export-save-btn" class="btn primary">Export Compressed LFG2Z</button>
-            <button id="import-save-btn" class="btn">Import Save Code</button>
-            <button id="reset-save-btn" class="btn" style="margin-left:auto;border-color:#ef4444;color:#fca5a5;">Reset Fresh Lv.1</button>
-          </div>
-          <div id="save-status-msg" style="font-size:10.5px;color:#93c5fd;"></div>
-        </div>
-      </div>
+ <!-- TAB 4: PHONE <-> PC LFG2Z CROSS-SAVE CLOUD VAULT (DEC-088, DEC-100) -->
+ <div id="set-pane-cloud" style="display:none;flex-direction:column;gap:7px;">
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#38bdf8;">
+ <strong style="color:#7dd3fc;">Seamless Phone &lt;-&gt; PC Cloud Cross-Save (LFG2Z Deflate Compressed)</strong>
+ <div style="font-size:10.5px;color:#cbd5e1;">Link your Rescue Tag + a 4-Digit Personal Sync PIN once on your PC and once on your Phone. Saves your exact x/z coordinates, level, Unlimited Bag, House Vault &amp; Schmeckles! (Forgot PIN? Ask Jake to set RESET in the Cloud Vault.)</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <input id="cloud-tag-input" type="text" placeholder="Rescue Tag (e.g. WOLF-4821)" style="flex:1;background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:6px 8px;text-transform:uppercase;" />
+ <input id="cloud-pin-input" type="password" maxlength="8" placeholder="4-Digit Sync PIN" style="width:140px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;" />
+ <button id="cloud-push-btn" class="btn primary">Push Save to Cloud</button>
+ <button id="cloud-pull-btn" class="btn">Pull Save from Cloud</button>
+ </div>
+ <div id="cloud-sync-status-msg" style="font-size:11px;color:#86efac;"></div>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong>Manual Offline Backup Code (Accepts LFG2Z, LFG2 &amp; LFG1)</strong>
+ <span id="rescue-tag-readout" class="pill" style="color:#fde047;"></span>
+ </div>
+ <textarea id="save-code-box" rows="2" placeholder="Export or paste LFG2Z / LFG2 save code..." style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;font-size:10px;"></textarea>
+ <div style="display:flex;gap:6px;">
+ <button id="export-save-btn" class="btn primary">Export Compressed LFG2Z</button>
+ <button id="import-save-btn" class="btn">Import Save Code</button>
+ <button id="reset-save-btn" class="btn" style="margin-left:auto;border-color:#ef4444;color:#fca5a5;">Reset Fresh Lv.1</button>
+ </div>
+ <div id="save-status-msg" style="font-size:10.5px;color:#93c5fd;"></div>
+ </div>
+ </div>
 
-      <!-- TAB 5: IN-GAME PLAYER FEEDBACK -> GOOGLE DRIVE + GMAIL REMINDER (DEC-087) -->
-      <div id="set-pane-feedback" style="display:none;flex-direction:column;gap:7px;">
-        <strong style="color:#fde047;font-size:12.5px;">Player Feedback -&gt; Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
-        <textarea id="fb-liked-box" rows="2" placeholder="1. What did you like most? (Combat feel, classes, housing, music...)" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <textarea id="fb-disliked-box" rows="2" placeholder="2. What didn't feel good or any bugs you noticed?" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <textarea id="fb-suggest-box" rows="2" placeholder="3. Suggested improvements or furnishings/skills you'd love to see:" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span id="fb-status-msg" style="font-size:11px;color:#93c5fd;">Auto-tags your Hero, Class/Level &amp; Input Device.</span>
-          <button id="fb-submit-btn" class="btn primary">Submit Feedback</button>
-        </div>
-      </div>
+ <!-- TAB 5: IN-GAME PLAYER FEEDBACK -> GOOGLE DRIVE + GMAIL REMINDER (DEC-087) -->
+ <div id="set-pane-feedback" style="display:none;flex-direction:column;gap:7px;">
+ <strong style="color:#fde047;font-size:12.5px;">Player Feedback -&gt; Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
+ <textarea id="fb-liked-box" rows="2" placeholder="1. What did you like most? (Combat feel, classes, housing, music...)" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <textarea id="fb-disliked-box" rows="2" placeholder="2. What didn't feel good or any bugs you noticed?" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <textarea id="fb-suggest-box" rows="2" placeholder="3. Suggested improvements or furnishings/skills you'd love to see:" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <span id="fb-status-msg" style="font-size:11px;color:#93c5fd;">Auto-tags your Hero, Class/Level &amp; Input Device.</span>
+ <button id="fb-submit-btn" class="btn primary">Submit Feedback</button>
+ </div>
+ </div>
 
-      <!-- TAB 6: STATUS EMBLEM LEGEND & OFFICIAL CREDITS (5-TAP STEALTH ARCHITECT GATE! DEC-055, DEC-060, DEC-074) -->
-      <div id="set-pane-credits" style="display:none;flex-direction:column;gap:8px;">
-        <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
-        <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
-          <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
-          <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v0.8.5 Complete | Engine v3.4.0 | World &amp; Models v0.8.5 | 14-Track Audio</div>
-        </div>
-      </div>
-    </div>
-  </div>
+ <!-- TAB 6: STATUS EMBLEM LEGEND & OFFICIAL CREDITS (5-TAP STEALTH ARCHITECT GATE! DEC-055, DEC-060, DEC-074) -->
+ <div id="set-pane-credits" style="display:none;flex-direction:column;gap:8px;">
+ <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
+ <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
+ <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
+ <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v0.9.1 Open World | Engine v3.4.0 | World &amp; Models v0.9.1 | 14-Track Audio</div>
+ </div>
+ </div>
+ </div>
+ </div>
 
-  <!-- STEALTH CREATOR-ONLY GEMINI ARCHITECT CONSOLE (HIDDEN BEHIND 5-TAP + SALTED SHA-256 PIN) -->
-  <div id="architect-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Stealth Architect Console (Creator PIN Protected)</strong>
-        <button class="btn" data-closemodal="architect-modal">Close</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input id="arch-pin-input" type="password" maxlength="12" placeholder="Enter 4-Digit Creator PIN" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="arch-unlock-btn" class="btn primary">Unlock Architect Tools</button>
-        <span id="arch-pin-msg" style="font-size:11px;color:#93c5fd;"></span>
-      </div>
-      <div id="arch-unlocked-pane" style="display:none;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button id="qa-starter-boost-btn" class="btn primary">1-Tap QA Boost (+650 XP &amp; Starter Kit)</button>
-          <button id="qa-grant-5pc-btn" class="btn">Grant 3-Piece Raid Slayer Set</button>
-          <button id="arch-compile-brief-btn" class="btn">Compile 7-Stream Telemetry Brief</button>
-        </div>
-        <!-- 1. FORGE SIGNED CHARTER WRIT -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#facc15;">
-          <strong style="color:#fde047;">1. Forge Single-Use Signed PayPal Charter Writ (WRIT.)</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-writ-schmeckles" type="number" value="500" placeholder="Schmeckles" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-writ-furnid" type="text" placeholder="Optional furnId / Bundle" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-writ-tag" type="text" placeholder="Optional Rescue Tag Lock" style="width:155px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-writ-btn" class="btn primary">Forge WRIT</button>
-          </div>
-          <input id="arch-writ-note" type="text" value="Thank you for supporting Looking for Group!" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:5px;padding:4px;font-size:10.5px;" />
-          <input id="arch-writ-out-box" type="text" readonly placeholder="Forged WRIT.... code appears here" style="background:#090814;color:#4ade80;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10.5px;" />
-        </div>
-        <!-- 2. FORGE CUSTOM DATE-RANGE BIRTHDAY / FLASH SALE -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#c084fc;">
-          <strong style="color:#e9d5ff;">2. Custom Date-Range Friend Birthday / Flash Sale Forger (SALE.)</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-sale-start" type="text" value="2026-12-20" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-end" type="text" value="2026-12-22" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-pct" type="number" value="40" min="5" max="50" style="width:72px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-title" type="text" value="Happy Birthday Flash Sale -- 40% Off!" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-sale-btn" class="btn primary">Forge SALE</button>
-          </div>
-          <textarea id="arch-sale-out-box" rows="2" readonly style="background:#090814;color:#fde047;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-        </div>
-        <!-- 3. MASTER FRIEND RECOVERY SAVE FORGER -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-          <strong style="color:#93c5fd;">3. Master Friend Recovery Save Forger</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-forge-name" type="text" value="Oscar" style="width:110px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <select id="arch-forge-class" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;">
-              <option value="ironclad_vanguard">Ironclad Vanguard</option>
-              <option value="sanctum_cleric">Sanctum Cleric</option>
-              <option value="arcane_magus">Arcane Magus</option>
-              <option value="shadow_skirmisher">Shadow Skirmisher</option>
-            </select>
-            <input id="arch-forge-level" type="number" value="20" min="1" max="50" style="width:70px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-save-btn" class="btn primary">Forge Recovery Save</button>
-          </div>
-          <textarea id="arch-forged-code-box" rows="2" readonly style="background:#090814;color:#93c5fd;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-        </div>
-        <textarea id="arch-icm-brief-box" rows="3" readonly placeholder="7-Stream zero-PII ICM Telemetry Brief..." style="background:#090814;color:#cbd5e1;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-      </div>
-    </div>
-  </div>
+ <!-- STEALTH CREATOR-ONLY GEMINI ARCHITECT CONSOLE (HIDDEN BEHIND 5-TAP + SALTED SHA-256 PIN) -->
+ <div id="architect-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Stealth Architect Console (Creator PIN Protected)</strong>
+ <button class="btn" data-closemodal="architect-modal">Close</button>
+ </div>
+ <div style="display:flex;gap:6px;align-items:center;">
+ <input id="arch-pin-input" type="password" maxlength="12" placeholder="Enter 4-Digit Creator PIN" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="arch-unlock-btn" class="btn primary">Unlock Architect Tools</button>
+ <span id="arch-pin-msg" style="font-size:11px;color:#93c5fd;"></span>
+ </div>
+ <div id="arch-unlocked-pane" style="display:none;flex-direction:column;gap:8px;">
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button id="qa-starter-boost-btn" class="btn primary">1-Tap QA Boost (+650 XP &amp; Starter Kit)</button>
+ <button id="qa-grant-5pc-btn" class="btn">Grant 3-Piece Raid Slayer Set</button>
+ <button id="arch-compile-brief-btn" class="btn">Compile 7-Stream Telemetry Brief</button>
+ </div>
+ <!-- 1. FORGE SIGNED CHARTER WRIT -->
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#facc15;">
+ <strong style="color:#fde047;">1. Forge Single-Use Signed PayPal Charter Writ (WRIT.)</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-writ-schmeckles" type="number" value="500" placeholder="Schmeckles" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-writ-furnid" type="text" placeholder="Optional furnId / Bundle" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-writ-tag" type="text" placeholder="Optional Rescue Tag Lock" style="width:155px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-writ-btn" class="btn primary">Forge WRIT</button>
+ </div>
+ <input id="arch-writ-note" type="text" value="Thank you for supporting Looking for Group!" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:5px;padding:4px;font-size:10.5px;" />
+ <input id="arch-writ-out-box" type="text" readonly placeholder="Forged WRIT.... code appears here" style="background:#090814;color:#4ade80;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10.5px;" />
+ </div>
+ <!-- 2. FORGE CUSTOM DATE-RANGE BIRTHDAY / FLASH SALE -->
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#c084fc;">
+ <strong style="color:#e9d5ff;">2. Custom Date-Range Friend Birthday / Flash Sale Forger (SALE.)</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-sale-start" type="text" value="2026-12-20" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-end" type="text" value="2026-12-22" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-pct" type="number" value="40" min="5" max="50" style="width:72px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-title" type="text" value="Happy Birthday Flash Sale -- 40% Off!" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-sale-btn" class="btn primary">Forge SALE</button>
+ </div>
+ <textarea id="arch-sale-out-box" rows="2" readonly style="background:#090814;color:#fde047;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ <!-- 3. MASTER FRIEND RECOVERY SAVE FORGER -->
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <strong style="color:#93c5fd;">3. Master Friend Recovery Save Forger</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-forge-name" type="text" value="Oscar" style="width:110px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <select id="arch-forge-class" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;">
+ <option value="ironclad_vanguard">Ironclad Vanguard</option>
+ <option value="sanctum_cleric">Sanctum Cleric</option>
+ <option value="arcane_magus">Arcane Magus</option>
+ <option value="shadow_skirmisher">Shadow Skirmisher</option>
+ </select>
+ <input id="arch-forge-level" type="number" value="20" min="1" max="50" style="width:70px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-save-btn" class="btn primary">Forge Recovery Save</button>
+ </div>
+ <textarea id="arch-forged-code-box" rows="2" readonly style="background:#090814;color:#93c5fd;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ <textarea id="arch-icm-brief-box" rows="3" readonly placeholder="7-Stream zero-PII ICM Telemetry Brief..." style="background:#090814;color:#cbd5e1;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ </div>
+ </div>
 
-  <!-- ADVENTURER'S PRIMER OPT-IN & CONTEXTUAL SPOTLIGHT CARD (DEC-051) -->
-  <div id="tutorial-optin-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:430px;text-align:center;">
-      <strong style="color:#fde047;font-size:15px;">Welcome to the Six Lands -- Adventurer's Primer</strong>
-      <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">Would you like brief, always-skippable contextual tips as you earn your first class skills, biome weapons, and 3D Estate furnishings?</div>
-      <div style="display:flex;gap:8px;justify-content:center;">
-        <button id="tut-optin-yes-btn" class="btn primary">Yes, Guide Me</button>
-        <button id="tut-optin-skip-btn" class="btn">No, Skip All</button>
-      </div>
-    </div>
-  </div>
-  <div id="tutorial-popup-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong id="tut-card-title" style="color:#fde047;font-size:12px;">Primer Tip</strong>
-      <span id="tut-card-step" style="font-size:10px;color:#93c5fd;">1/6</span>
-    </div>
-    <div id="tut-card-body" style="font-size:11px;color:#e2e8f0;line-height:1.38;"></div>
-    <div style="display:flex;justify-content:flex-end;gap:6px;">
-      <button id="tut-skip-all-btn" class="btn">Skip Tutorial</button>
-      <button id="tut-got-it-btn" class="btn primary">Got It</button>
-    </div>
-  </div>
+ <!-- ADVENTURER'S PRIMER OPT-IN & CONTEXTUAL SPOTLIGHT CARD (DEC-051) -->
+ <div id="tutorial-optin-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:430px;text-align:center;">
+ <strong style="color:#fde047;font-size:15px;">Welcome to the Six Lands -- Adventurer's Primer</strong>
+ <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">Would you like brief, always-skippable contextual tips as you earn your first class skills, biome weapons, and 3D Estate furnishings?</div>
+ <div style="display:flex;gap:8px;justify-content:center;">
+ <button id="tut-optin-yes-btn" class="btn primary">Yes, Guide Me</button>
+ <button id="tut-optin-skip-btn" class="btn">No, Skip All</button>
+ </div>
+ </div>
+ </div>
+ <div id="tutorial-popup-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong id="tut-card-title" style="color:#fde047;font-size:12px;">Primer Tip</strong>
+ <span id="tut-card-step" style="font-size:10px;color:#93c5fd;">1/6</span>
+ </div>
+ <div id="tut-card-body" style="font-size:11px;color:#e2e8f0;line-height:1.38;"></div>
+ <div style="display:flex;justify-content:flex-end;gap:6px;">
+ <button id="tut-skip-all-btn" class="btn">Skip Tutorial</button>
+ <button id="tut-got-it-btn" class="btn primary">Got It</button>
+ </div>
+ </div>
 
-  <!-- 30S HOST RECONNECT GRACE OVERLAY & PORTRAIT ORIENTATION GUARD -->
-  <div id="host-pause-overlay">
-    <strong style="color:#fde047;font-size:18px;">Host Reconnecting -- Holding Party Instance</strong>
-    <div style="font-size:13px;color:#cbd5e1;">Auto-promoting next peer in <span id="grace-timer-readout">30</span>s...</div>
-  </div>
-  <div id="orientation-guard">
-    <strong style="color:#fde047;font-size:18px;">Rotate Device to Landscape</strong>
-    <div style="font-size:12px;color:#cbd5e1;max-width:320px;">Looking for Group is designed for widescreen Landscape action combat.</div>
-    <button id="bypass-orientation-btn" class="btn primary">Continue Anyway</button>
-  </div>
+ <!-- 30S HOST RECONNECT GRACE OVERLAY & PORTRAIT ORIENTATION GUARD -->
+ <div id="host-pause-overlay">
+ <strong style="color:#fde047;font-size:18px;">Host Reconnecting -- Holding Party Instance</strong>
+ <div style="font-size:13px;color:#cbd5e1;">Auto-promoting next peer in <span id="grace-timer-readout">30</span>s...</div>
+ </div>
+ <div id="orientation-guard">
+ <strong style="color:#fde047;font-size:18px;">Rotate Device to Landscape</strong>
+ <div style="font-size:12px;color:#cbd5e1;max-width:320px;">Looking for Group is designed for widescreen Landscape action combat.</div>
+ <button id="bypass-orientation-btn" class="btn primary">Continue Anyway</button>
+ </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script type="module" src="./lfg_audio_manager.js"></script>
-  <script src="./lfg_engine.js"></script>
-  <script>
-  /* Mobile & Saved-Checkpoint Boot Fix: Guard CombatWorld callbacks against const renderer3d TDZ during bootClient() pre-render restore */
-  (function () {
-    var Eng = window.LFGEngine;
-    if (!Eng || !Eng.CombatWorld || Eng.CombatWorld.__lfgTdzGuarded) return;
-    var OrigCombatWorld = Eng.CombatWorld;
-    function SafeCombatWorld(saveStore, callbacks) {
-      var tdzBootGuardActive = true;
-      Promise.resolve().then(function () { tdzBootGuardActive = false; });
-      if (callbacks && typeof callbacks === 'object') {
-        Object.keys(callbacks).forEach(function (k) {
-          var fn = callbacks[k];
-          if (typeof fn === 'function') {
-            callbacks[k] = function () {
-              try {
-                return fn.apply(this, arguments);
-              } catch (err) {
-                if (tdzBootGuardActive && err && err.name === 'ReferenceError') {
-                  return undefined;
-                }
-                throw err;
-              }
-            };
-          }
-        });
-      }
-      return new OrigCombatWorld(saveStore, callbacks);
-    }
-    SafeCombatWorld.prototype = OrigCombatWorld.prototype;
-    Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
-    SafeCombatWorld.__lfgTdzGuarded = true;
-    Eng.CombatWorld = SafeCombatWorld;
-  })();
-  </script>
-  <script src="./lfg_models_pbr.js"></script>
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+ <script type="module" src="./lfg_audio_manager.js"></script>
+ <script src="./lfg_engine.js"></script>
+ <script>
+ /* Mobile & Saved-Checkpoint Boot Fix: Guard CombatWorld callbacks against const renderer3d TDZ during bootClient() pre-render restore */
+ (function () {
+ var Eng = window.LFGEngine;
+ if (!Eng || !Eng.CombatWorld || Eng.CombatWorld.__lfgTdzGuarded) return;
+ var OrigCombatWorld = Eng.CombatWorld;
+ function SafeCombatWorld(saveStore, callbacks) {
+ var tdzBootGuardActive = true;
+ Promise.resolve().then(function () { tdzBootGuardActive = false; });
+ if (callbacks && typeof callbacks === 'object') {
+ Object.keys(callbacks).forEach(function (k) {
+ var fn = callbacks[k];
+ if (typeof fn === 'function') {
+ callbacks[k] = function () {
+ try {
+ return fn.apply(this, arguments);
+ } catch (err) {
+ if (tdzBootGuardActive && err && err.name === 'ReferenceError') {
+ return undefined;
+ }
+ throw err;
+ }
+ };
+ }
+ });
+ }
+ return new OrigCombatWorld(saveStore, callbacks);
+ }
+ SafeCombatWorld.prototype = OrigCombatWorld.prototype;
+ Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
+ SafeCombatWorld.__lfgTdzGuarded = true;
+ Eng.CombatWorld = SafeCombatWorld;
+ })();
+ </script>
+ <script src="./lfg_models_pbr.js"></script>
   <script src="./lfg_world_render.js"></script>
   <script src="./lfg_render_hud.js"></script>
   <script src="./lfg_astral_crucible.js"></script>
   <script src="./lfg_qa_patch_v083.js"></script>
   <script src="./lfg_patch_v085_3d.js"></script>
+  <script src="./lfg_patch_v086_models.js"></script>
   <script>
   /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open (DEC-049 / BUG-82-03) */
   (function () {
@@ -1016,6 +1017,14 @@
   })();
   </script>
   <script src="./lfg_patch_v085_hud.js"></script>
+  <script src="./lfg_patch_v086_core.js"></script>
+  <script src="./lfg_patch_v086_hud_world.js"></script>
+  <!-- STAGE 06 / v0.9.1 CONNECTED 6-REGION 3D OPEN-WORLD EXPANSION & GRIND QA FIX -->
+  <script src="./lfg_world_open_v090.js"></script>
+  <script src="./lfg_overland_sim_v090.js"></script>
+  <script src="./lfg_quests_npcs_v090.js"></script>
+  <script src="./lfg_vfx_compass_v090.js"></script>
+  <script src="./lfg_qa_grind_fix_v091.js"></script>
   <script src="./lfg_brand_splash.js"></script>
 </body>
 </html>
