@@ -1,0 +1,44 @@
+{
+  "manifestVersion": "1.0.0-P2",
+  "instructions": "Drop any custom rigged .glb from Sketchfab, Mixamo, Meshy, or Tripo3D into ./assets/models/ matching the localPath filenames below. The Phase 2 Universal GLB Engine auto-normalizes scale (cm or m), auto-aligns +Z facing, auto-maps Mixamo/Blender/Unity humanoid bones & animation clips, and falls back to cdnFallback if localPath is not uploaded yet.",
+  "heroes": {
+    "ironclad_vanguard": {
+      "localPath": "./assets/models/hero_vanguard.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb",
+      "targetHeightM": 1.88,
+      "widthScale": 1.13
+    },
+    "sanctum_cleric": {
+      "localPath": "./assets/models/hero_cleric.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb",
+      "targetHeightM": 1.75,
+      "widthScale": 0.91
+    },
+    "arcane_magus": {
+      "localPath": "./assets/models/hero_magus.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb",
+      "targetHeightM": 1.82,
+      "widthScale": 0.97
+    },
+    "shadow_skirmisher": {
+      "localPath": "./assets/models/hero_skirmisher.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb",
+      "targetHeightM": 1.8,
+      "widthScale": 1.01
+    }
+  },
+  "mounts": {
+    "default_horse": {
+      "localPath": "./assets/models/mount_horse.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Horse.glb",
+      "targetHeightM": 1.56
+    }
+  },
+  "monsters": {
+    "humanoid_default": {
+      "localPath": "./assets/models/monster_knight.glb",
+      "cdnFallback": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb",
+      "targetHeightM": 1.92
+    }
+  }
+}

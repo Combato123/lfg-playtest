@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
  <meta name="apple-mobile-web-app-capable" content="yes" />
  <meta name="theme-color" content="#0b0918" />
- <title>LOOKING FOR GROUP (LFG) v0.9.1 -- Six Lands Open-World MMORPG</title>
+ <title>LOOKING FOR GROUP (LFG) v1.0 Phase 2 -- Six Lands Next-Gen 3D MMORPG</title>
  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
  <style>
@@ -314,12 +314,38 @@
  <!-- PREGAME 3D TURNTABLE START MENU -->
  <div id="pregame-start-screen">
  <div class="pg-col">
- <div style="display:flex;justify-content:space-between;align-items:center;">
- <div>
- <div style="font-size:18px;font-weight:900;color:#fde047;letter-spacing:1px;">LOOKING FOR GROUP</div>
- <div style="font-size:10.5px;color:#cbd5e1;">Six Lands Dark-Medieval Co-Op MMORPG (v0.9.1)</div>
+ <div id="v086-pg-logo-header" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:-2px 0 4px 0;padding-bottom:6px;border-bottom:1px solid rgba(212,175,55,0.34);">
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 144" style="width:100%;max-width:338px;height:auto;display:block;" role="img" aria-label="Looking for Group">
+ <defs>
+ <linearGradient id="lfgHtmlGold" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#FFFBEB"/>
+ <stop offset="28%" stop-color="#FDE047"/>
+ <stop offset="65%" stop-color="#D97706"/>
+ <stop offset="100%" stop-color="#FACC15"/>
+ </linearGradient>
+ <linearGradient id="lfgHtmlPlaque" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#1E1B38"/>
+ <stop offset="50%" stop-color="#0D0B1C"/>
+ <stop offset="100%" stop-color="#191530"/>
+ </linearGradient>
+ </defs>
+ <path d="M84 34 L228 34 L220 39 L98 39 Z" fill="url(#lfgHtmlGold)" opacity="0.88"/>
+ <path d="M476 34 L332 34 L340 39 L462 39 Z" fill="url(#lfgHtmlGold)" opacity="0.88"/>
+ <path d="M244 8 L280 44 M239 13 L251 5" stroke="url(#lfgHtmlGold)" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M316 8 L280 44" stroke="url(#lfgHtmlGold)" stroke-width="3.2" stroke-linecap="round"/>
+ <circle cx="318" cy="7.5" r="5" fill="#38BDF8" stroke="url(#lfgHtmlGold)" stroke-width="2"/>
+ <path d="M280 4 L304 12 V30 C304 45 293 55 280 61 C267 55 256 45 256 30 V12 Z" fill="url(#lfgHtmlPlaque)" stroke="url(#lfgHtmlGold)" stroke-width="2.6"/>
+ <path d="M272 38 V28 A8 8 0 0 1 288 28 V38 L292 42 H268 Z" fill="url(#lfgHtmlGold)"/>
+ <circle cx="280" cy="45.5" r="2.4" fill="#FEF08A"/>
+ <text x="280" y="96" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="900" letter-spacing="2.2" fill="#261004" stroke="#3E1603" stroke-width="5" stroke-linejoin="round">LOOKING FOR GROUP</text>
+ <text x="280" y="96" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="900" letter-spacing="2.2" fill="url(#lfgHtmlGold)">LOOKING FOR GROUP</text>
+ <path d="M54 113 L70 106 H490 L506 113 L490 134 H70 Z" fill="url(#lfgHtmlPlaque)" stroke="url(#lfgHtmlGold)" stroke-width="1.6"/>
+ <text x="280" y="124" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" letter-spacing="2.1" fill="#FEF08A">SIX LANDS OPEN-WORLD CO-OP MMORPG</text>
+ </svg>
+ <div style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 2px;">
+ <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-P2 LIVE</span>
+ <span id="pg-glb-status-pill" class="pill" style="color:#fde68a;font-size:9.5px;">Motion .GLB + HDR Bloom</span>
  </div>
- <span id="pg-glb-status-pill" class="pill" style="color:#86efac;">3D Open World</span>
  </div>
  <button id="pg-continue-btn" class="btn primary" style="padding:10px;font-size:13px;text-align:left;">
  <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
@@ -337,7 +363,7 @@
  </div>
  </div>
 
- <div id="pg-turntable-drag" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
+ <div id="pg-turntable-drag" style="touch-action:none;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
  <div class="pill" style="background:rgba(10,10,22,0.78);color:#fde68a;">Drag Hero to Spin 3D Preview | PC / Mobile / PS5 &amp; Xbox Ready</div>
  </div>
 
@@ -844,7 +870,7 @@
  <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
  <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
  <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
- <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v0.9.1 Open World | Engine v3.4.0 | World &amp; Models v0.9.1 | 14-Track Audio</div>
+ <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0 Phase 2 | Motion .GLB + Tri-Splat Terrain + HDR Bloom | Engine v3.4.0 | 14-Track Audio</div>
  </div>
  </div>
  </div>
@@ -948,13 +974,23 @@
  </div>
 
  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
- <script type="module" src="./lfg_audio_manager.js"></script>
- <script src="./lfg_engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+ <script type="module" src="./lfg_audio_manager.js?v=200"></script>
+ <script src="./lfg_engine.js?v=200"></script>
  <script>
- /* Mobile & Saved-Checkpoint Boot Fix: Guard CombatWorld callbacks against const renderer3d TDZ during bootClient() pre-render restore */
+ /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
  (function () {
  var Eng = window.LFGEngine;
- if (!Eng || !Eng.CombatWorld || Eng.CombatWorld.__lfgTdzGuarded) return;
+ if (!Eng || !Eng.CombatWorld) return;
+ if (!Eng.CombatWorld.__lfgTdzGuarded) {
  var OrigCombatWorld = Eng.CombatWorld;
  function SafeCombatWorld(saveStore, callbacks) {
  var tdzBootGuardActive = true;
@@ -982,49 +1018,75 @@
  Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
  SafeCombatWorld.__lfgTdzGuarded = true;
  Eng.CombatWorld = SafeCombatWorld;
+ }
  })();
  </script>
- <script src="./lfg_models_pbr.js"></script>
-  <script src="./lfg_world_render.js"></script>
-  <script src="./lfg_render_hud.js"></script>
-  <script src="./lfg_astral_crucible.js"></script>
-  <script src="./lfg_qa_patch_v083.js"></script>
-  <script src="./lfg_patch_v085_3d.js"></script>
-  <script src="./lfg_patch_v086_models.js"></script>
-  <script>
-  /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open (DEC-049 / BUG-82-03) */
-  (function () {
-    var M = window.LFGModels;
-    if (!M || !M.animateHero || M.__v085PregameMountGuarded) return;
-    M.__v085PregameMountGuarded = true;
-    var prevAnim = M.animateHero;
-    M.animateHero = function (mesh, hero, clockTime, dt) {
-      var pg = document.getElementById('pregame-start-screen');
-      var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
-      var ud = mesh && mesh.userData;
-      if (pgOpen && ud && ud.mountRig) {
-        var saved = ud.mountRig;
-        saved.visible = false;
-        ud.mountRig = null;
-        try {
-          return prevAnim.call(this, mesh, hero, clockTime, dt);
-        } finally {
-          ud.mountRig = saved;
-        }
-      }
-      return prevAnim.call(this, mesh, hero, clockTime, dt);
-    };
-  })();
-  </script>
-  <script src="./lfg_patch_v085_hud.js"></script>
-  <script src="./lfg_patch_v086_core.js"></script>
-  <script src="./lfg_patch_v086_hud_world.js"></script>
-  <!-- STAGE 06 / v0.9.1 CONNECTED 6-REGION 3D OPEN-WORLD EXPANSION & GRIND QA FIX -->
-  <script src="./lfg_world_open_v090.js"></script>
-  <script src="./lfg_overland_sim_v090.js"></script>
-  <script src="./lfg_quests_npcs_v090.js"></script>
-  <script src="./lfg_vfx_compass_v090.js"></script>
-  <script src="./lfg_qa_grind_fix_v091.js"></script>
-  <script src="./lfg_brand_splash.js"></script>
+ <script src="./lfg_models_pbr.js?v=200"></script>
+ <script src="./lfg_world_render.js?v=200"></script>
+ <script src="./lfg_render_hud.js?v=200"></script>
+ <script src="./lfg_astral_crucible.js?v=200"></script>
+ <script src="./lfg_qa_patch_v083.js?v=200"></script>
+ <script src="./lfg_patch_v085_3d.js?v=200"></script>
+ <script src="./lfg_patch_v086_models.js?v=200"></script>
+ <script>
+ /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
+ (function () {
+ var M = window.LFGModels;
+ if (!M || !M.animateHero || M.__v085PregameMountGuarded) return;
+ M.__v085PregameMountGuarded = true;
+ var prevAnim = M.animateHero;
+ M.animateHero = function (mesh, hero, clockTime, dt) {
+ var pg = document.getElementById('pregame-start-screen');
+ var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+ var ud = mesh && mesh.userData;
+ if (pgOpen && ud && ud.mountRig) {
+ var saved = ud.mountRig;
+ saved.visible = false;
+ ud.mountRig = null;
+ try {
+ return prevAnim.call(this, mesh, hero, clockTime, dt);
+ } finally {
+ ud.mountRig = saved;
+ }
+ }
+ return prevAnim.call(this, mesh, hero, clockTime, dt);
+ };
+ })();
+ </script>
+ <script src="./lfg_patch_v085_hud.js?v=200"></script>
+ <script src="./lfg_patch_v086_core.js?v=200"></script>
+ <script src="./lfg_patch_v086_hud_world.js?v=200"></script>
+ <script>
+ /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) so all v0.9.0/v0.9.1/v1.0 Open-World modules step at 20 Hz! */
+ (function () {
+ var CWP = window.LFGEngine && window.LFGEngine.CombatWorld && window.LFGEngine.CombatWorld.prototype;
+ if (CWP && typeof CWP.stepTick === 'function' && !CWP.__v100StepBridged) {
+ CWP.__v100StepBridged = true;
+ var coreStepTick = CWP.stepTick;
+ var inDispatch = false;
+ CWP.step = function (dt) {
+ return coreStepTick.call(this, dt);
+ };
+ CWP.stepTick = function (dt) {
+ if (inDispatch) return coreStepTick.call(this, dt);
+ inDispatch = true;
+ try {
+ return this.step(dt);
+ } finally {
+ inDispatch = false;
+ }
+ };
+ }
+ })();
+ </script>
+ <script src="./lfg_world_open_v090.js?v=200"></script>
+ <script src="./lfg_overland_sim_v090.js?v=200"></script>
+ <script src="./lfg_quests_npcs_v090.js?v=200"></script>
+ <script src="./lfg_vfx_compass_v090.js?v=200"></script>
+ <script src="./lfg_qa_grind_fix_v091.js?v=200"></script>
+ <!-- v1.0 PHASE 1 MASTER CONSOLIDATION (SUNLIT HDRI, TRUE CAMERA JOYSTICK, 1:1 TURNTABLE & HD ESO PAINTED ICONS) -->
+ <script src="./lfg_phase1_master_v100.js?v=200"></script>
+  <script src="./lfg_phase2_nextgen_v100.js?v=200"></script>
+ <script src="./lfg_brand_splash.js?v=200"></script>
 </body>
 </html>
