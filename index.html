@@ -952,5 +952,40 @@
   <script src="./lfg_world_render.js"></script>
   <script src="./lfg_render_hud.js"></script>
   <script src="./lfg_astral_crucible.js"></script>
+  <script>
+(function () {
+  function showDiag(msg) {
+    var box = document.getElementById('lfg-mobile-diag');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'lfg-mobile-diag';
+      box.style.cssText = 'position:fixed;top:6px;left:6px;right:6px;z-index:100000;background:rgba(127,29,29,0.95);color:#fef2f2;border:1px solid #f87171;border-radius:8px;padding:8px 10px;font:11px/1.35 monospace;user-select:text;pointer-events:auto;';
+      document.body.appendChild(box);
+    }
+    box.textContent = '[LFG Mobile Boot Check] ' + msg;
+  }
+
+  window.addEventListener('error', function (e) {
+    showDiag((e.message || 'Script error') + ' @ ' + (e.filename ? e.filename.split('/').pop() : 'inline') + ':' + (e.lineno || 0));
+  });
+
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var heroList = document.getElementById('pg-hero-list');
+      var booted = heroList && heroList.children && heroList.children.length > 0;
+      if (booted) return;
+
+      if (!window.THREE && window.LFGEngine && window.bootLFGClient) {
+        var s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+        s.onload = function () {
+          try { window.bootLFGClient(); } catch (err) { showDiag('Boot crash: ' + err.message); }
+        };
+        document.head.appendChild(s);
+      }
+    }, 900);
+  });
+})();
+</script>
 </body>
 </html>
