@@ -1,33 +1,32 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - STAGE 06 / v0.9.1 QA & COMPLETIONIST GRIND HOTFIX:
+ * LOOKING FOR GROUP (LFG) - STAGE 06 / v0.9.2 QA & COMPLETIONIST GRIND HOTFIX:
  * RESOURCE DUAL-SCHEMA SYNC, OVERLAND/QUEST ITEM & 5-PC SET NORMALIZATION,
+ * BARE-FISTS CRASH GUARD, ITEM TITLE MIRRORING, HEARTH 4-CHARGE VIGOR,
  * OPEN-WORLD 123.5M AI COMPANION FOLLOW, DOM ID BRIDGE, MOUNT LADDER & GPU GC
  * File: lfg_qa_grind_fix_v091.js
  * Architecture: Crash-Safe Modular Overlay (DEC-001..109)
  *
- * Resolves Full-Stack Audit Findings (BUG-90-02..06):
- * - BUG-90-02: Bidirectionally syncs v0.9.0 field/quest material counters
- *   (aetherIronOre, heartwood, temperingFlux, resonantCatalysts, artisanTallies)
- *   with SaveStore profile.resources (bellIron, silverwood, cinderAsh,
- *   firstBellAmber, guildTallies + legacy ore/wood/flux/catalyst/stamps) so
- *   every mined rock, chopped log, and gathered herb counts immediately in the
- *   Unified Set-Forge, Rarity Temper, Level-Sync, and Guild Tally Workshop.
- * - BUG-90-03: Normalizes all overland monster & quest reward items to include
- *   SaveStore's canonical { id, itemId, classId, requiredClassId, weaponId,
- *   weaponArchetypeId, atkBonus, defBonus, hpBonus, setId, setName } fields and
- *   mirrors equippedWeaponByClass <-> equippedWeapons so 100% of drops equip,
- *   upgrade, vault, Anchor-Sync (Rank 30/50), and activate 3/5 & 5/5 set procs.
- * - BUG-90-04: Overrides v0.8.5's 19.6m courtyard companion clamp in CAMP so AI
- *   Tank, Cleric, and DPS companions follow the local hero in rear-flank
- *   formation across the full 260m x 260m open-world territory.
- * - BUG-90-05: Bridges HOME Estate South Exit Archway -> Open World Courtyard
- *   prompt onto #context-action-pill and #combat-toast.
- * - BUG-90-06: Disposes non-shared per-region geometries/materials/textures on
- *   border crossings so multi-hour 6-region grinds keep WebGL memory flat.
- * - Mount Collection Ladder: Deterministically unlocks MNT_00 (Lv.2/MSQ-01) +
- *   all 6 Mythical Regional Mounts (MNT_01..MNT_06 across Lv.12..46 + regional
- *   discovery) so 100% mount collection is achievable in-game.
- * Pure 7-bit ASCII.
+ * Resolves Full-Stack Audit Findings (BUG-90-02..06 + BUG-VF4-01 & BUG-VF4-04):
+ * - Bare-Fists HUD Crash Fix: Guarantees profile.equippedWeapons[cid] is never
+ *   undefined during the Lv.1 "No-Gear" Outskirts start (supplying a safe
+ *   bare_fists placeholder object and auto-repairing localStorage on load)
+ *   while keeping equippedWeaponByClass[cid] clear until MSQ-01 grants your
+ *   first class weapon.
+ * - BUG-VF4-01: Bidirectionally mirrors item.name <-> item.itemName across all
+ *   quest rewards, overland monster drops, equipped slots, Unlimited Carry Bag,
+ *   Primary House Vault, and onLoot upgrade toasts so zero items render blank.
+ * - BUG-VF4-04: Bridges #context-action-pill & [F]/[E] for REST_HEARTH inside
+ *   HOME Estates so Astral Rank 20+ (Wayfarer's Stride) grants 4 Rested Vigor
+ *   charges (+25% Bonus XP) and displays feedback on #combat-toast.
+ * - BUG-90-02: Bidirectionally syncs v0.9.0 field/quest material counters with
+ *   SaveStore profile.resources without double-counting multi-alias writes.
+ * - BUG-90-03: Normalizes all overland monster & quest reward items onto
+ *   canonical SaveStore 5-piece set IDs so 3/5 and 5/5 set bonuses activate.
+ * - BUG-90-04: Steers AI Tank, Cleric, and DPS companions across the full
+ *   260m x 260m open-world territory.
+ * - BUG-90-05: Bridges HOME Estate South Exit Archway -> Open World Courtyard.
+ * - BUG-90-06: Disposes non-shared per-region geometries/materials on swaps.
+ * - Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
   'use strict';
@@ -44,13 +43,22 @@
 
   var ARMOR_SLOTS = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
 
+  var SLOT_FALLBACK_TITLES = {
+    WEAPON: 'Six Lands Relic Weapon',
+    HEAD: 'Outrider Helm',
+    SHOULDERS: 'Outrider Pauldrons',
+    CHEST: 'Outrider Brigandine',
+    BREECHES: 'Outrider Greaves',
+    SHOES: 'Outrider Sabatons'
+  };
+
   var REGIONAL_MOUNT_LADDER = [
-    { mountId: 'MNT_00_OUTRIDER_STEED',     minLv: 2,  regionId: null },
-    { mountId: 'MNT_01_ASHENHOLD_DESTRIER', minLv: 12, regionId: 'REG_01_ASHENHOLD_BASIN' },
-    { mountId: 'MNT_02_KURGAN_GALE_STAG',   minLv: 18, regionId: 'REG_03_STEPPE_SALT_HIGHLANDS' },
-    { mountId: 'MNT_03_BOG_MIRE_MALKIN',    minLv: 24, regionId: 'REG_04_REED_FEN_LOWLANDS' },
-    { mountId: 'MNT_04_QADIRAN_DUNESTRIDER',minLv: 30, regionId: 'REG_02_QADIRAN_GLASS_WASTES' },
-    { mountId: 'MNT_05_FJORD_WAR_URSINE',   minLv: 38, regionId: 'REG_05_FJORD_SUN_PASS' },
+    { mountId: 'MNT_00_OUTRIDER_STEED',         minLv: 2,  regionId: null },
+    { mountId: 'MNT_01_ASHENHOLD_DESTRIER',     minLv: 12, regionId: 'REG_01_ASHENHOLD_BASIN' },
+    { mountId: 'MNT_02_KURGAN_GALE_STAG',       minLv: 18, regionId: 'REG_03_STEPPE_SALT_HIGHLANDS' },
+    { mountId: 'MNT_03_BOG_MIRE_MALKIN',        minLv: 24, regionId: 'REG_04_REED_FEN_LOWLANDS' },
+    { mountId: 'MNT_04_QADIRAN_DUNESTRIDER',    minLv: 30, regionId: 'REG_02_QADIRAN_GLASS_WASTES' },
+    { mountId: 'MNT_05_FJORD_WAR_URSINE',       minLv: 38, regionId: 'REG_05_FJORD_SUN_PASS' },
     { mountId: 'MNT_06_SILVER_GRYPHON_COURSER', minLv: 46, regionId: 'REG_06_TIDAL_HARBOR_REACH' }
   ];
 
@@ -59,12 +67,90 @@
     saveStore: null,
     homeExitNear: false,
     itemSeq: 70000,
-    lastSyncMs: 0
+    lastSyncMs: 0,
+    inNormalize: false
   };
 
   function toFinInt(v) {
     var n = Number(v);
     return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  }
+
+  function makeBareFistsPlaceholder(classId) {
+    var cid = classId || 'ironclad_vanguard';
+    var uid = 'bare_fists_' + cid;
+    return {
+      id: uid,
+      itemId: uid,
+      slot: 'WEAPON',
+      kind: 'WEAPON',
+      classId: cid,
+      requiredClassId: cid,
+      weaponId: 'bare_fists',
+      weaponArchetypeId: 'bare_fists',
+      name: 'Traveler Bare Wraps',
+      itemName: 'Traveler Bare Wraps',
+      rarity: 'RAGTAG_WORN',
+      isRagtag: true,
+      isStarterRagtag: true,
+      isBareFistsPlaceholder: true,
+      setTier: 'STARTER',
+      tier: 'STARTER',
+      biomeThemeId: 'ASHENHOLD_RELIQUARY',
+      itemLevel: 1,
+      basePower: 90,
+      atk: 0,
+      atkBonus: 0,
+      def: 0,
+      defBonus: 0
+    };
+  }
+
+  function isRealNonRagtagWeapon(w) {
+    if (!w || typeof w !== 'object') return false;
+    if (w.isBareFistsPlaceholder) return false;
+    var wid = String(w.weaponId || w.weaponArchetypeId || '');
+    if (!wid || wid === 'bare_fists') return false;
+    if (w.isRagtag || w.isStarterRagtag || w.rarity === 'RAGTAG_WORN') return false;
+    return true;
+  }
+
+  /* Self-heal any previously saved localStorage profile that had equippedWeapons[cid] deleted */
+  function repairStoredLocalStorageWeaponKeys() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.toLowerCase().indexOf('lfg') === -1) continue;
+        var raw = localStorage.getItem(k);
+        if (!raw || raw.charAt(0) !== '{' || raw.indexOf('equippedWeapons') === -1) continue;
+        var parsed = JSON.parse(raw);
+        var prof = (parsed && parsed.profile && typeof parsed.profile === 'object') ? parsed.profile : parsed;
+        if (!prof || typeof prof !== 'object' || !prof.activeClassId) continue;
+        if (!prof.equippedWeapons || typeof prof.equippedWeapons !== 'object') {
+          prof.equippedWeapons = {};
+        }
+        var dirty = false;
+        for (var c = 0; c < ALL_CLASSES.length; c++) {
+          var cid = ALL_CLASSES[c];
+          if (!prof.equippedWeapons[cid] || typeof prof.equippedWeapons[cid] !== 'object') {
+            var byCls = prof.equippedWeaponByClass && prof.equippedWeaponByClass[cid];
+            prof.equippedWeapons[cid] = (byCls && typeof byCls === 'object')
+              ? byCls
+              : makeBareFistsPlaceholder(cid);
+            dirty = true;
+          } else {
+            var ew = prof.equippedWeapons[cid];
+            if (!ew.itemName && ew.name) { ew.itemName = ew.name; dirty = true; }
+            if (!ew.name && ew.itemName) { ew.name = ew.itemName; dirty = true; }
+            if (!ew.weaponId && ew.weaponArchetypeId) { ew.weaponId = ew.weaponArchetypeId; dirty = true; }
+          }
+        }
+        if (dirty) {
+          localStorage.setItem(k, JSON.stringify(parsed));
+        }
+      }
+    } catch (_) {}
   }
 
   /* ==========================================================================
@@ -143,7 +229,7 @@
   }
 
   /* ==========================================================================
-   * 2. ITEM, 5-PIECE SET ID & EQUIPPED WEAPON SCHEMA NORMALIZER (BUG-90-03)
+   * 2. ITEM, TITLE MIRROR, 5-PC SET & EQUIPPED WEAPON NORMALIZER (BUG-VF4-01)
    * ========================================================================== */
   function resolveCanonicalClassSetMeta(classId, setTier) {
     var Eng = root.LFGEngine;
@@ -209,14 +295,18 @@
       var wArch = it.weaponId || it.weaponArchetypeId || 'sword_shield';
       it.weaponId = wArch;
       it.weaponArchetypeId = wArch;
-      var wAtk = (it.atkBonus !== undefined) ? toFinInt(it.atkBonus) : ((it.atk !== undefined) ? toFinInt(it.atk) : (16 + lv * 3));
-      var wDef = (it.defBonus !== undefined) ? toFinInt(it.defBonus) : ((it.def !== undefined) ? toFinInt(it.def) : (8 + lv * 2));
-      /* Enforce DEC-007: Sanctum Cleric weapons carry 0 offensive enemy damage, scaling restorative power safely */
+      var isBare = (wArch === 'bare_fists' || !!it.isBareFistsPlaceholder);
+      var wAtk = isBare ? 0 : ((it.atkBonus !== undefined) ? toFinInt(it.atkBonus) : ((it.atk !== undefined) ? toFinInt(it.atk) : (16 + lv * 3)));
+      var wDef = isBare ? 0 : ((it.defBonus !== undefined) ? toFinInt(it.defBonus) : ((it.def !== undefined) ? toFinInt(it.def) : (8 + lv * 2)));
+      /* Enforce DEC-007: Sanctum Cleric weapons deal strictly 0.0 offensive enemy damage */
+      if (cid === 'sanctum_cleric' && it.enemyDmg !== undefined) {
+        it.enemyDmg = 0;
+      }
       it.atkBonus = wAtk;
       it.atk = wAtk;
       it.defBonus = wDef;
       it.def = wDef;
-      if (!it.basePower) it.basePower = 112 + lv * 8;
+      if (!it.basePower) it.basePower = isBare ? 90 : (112 + lv * 8);
       if (!it.biomeThemeId) it.biomeThemeId = 'ASHENHOLD_RELIQUARY';
       if (!it.setTier) it.setTier = isRag ? 'STARTER' : 'OVERLAND';
       it.tier = it.setTier;
@@ -229,7 +319,7 @@
 
       var aAtk = (it.atkBonus !== undefined) ? toFinInt(it.atkBonus) : ((it.atk !== undefined) ? toFinInt(it.atk) : (isRag ? 1 : (10 + lv * 2)));
       var aDef = (it.defBonus !== undefined) ? toFinInt(it.defBonus) : ((it.def !== undefined) ? toFinInt(it.def) : (isRag ? 1 : (16 + lv * 3)));
-      var aHp  = (it.hpBonus !== undefined) ? toFinInt(it.hpBonus) : (isRag ? 10 : (45 + lv * 16));
+      var aHp  = (it.hpBonus !== undefined)  ? toFinInt(it.hpBonus)  : (isRag ? 10 : (45 + lv * 16));
       it.atkBonus = aAtk;
       it.atk = aAtk;
       it.defBonus = aDef;
@@ -247,96 +337,178 @@
       }
       if (!it.biomeThemeId) it.biomeThemeId = 'ASHENHOLD_RELIQUARY';
     }
+
+    /* BUG-VF4-01 FIX: Bidirectionally mirror item.name <-> item.itemName so HUD & Bag never render blank! */
+    var cleanTitle = String(it.itemName || it.name || it.displayName || '').trim();
+    if (!cleanTitle) {
+      if (it.slot === 'WEAPON' && it.weaponId && it.weaponId !== 'bare_fists') {
+        cleanTitle = 'Ashenhold ' + String(it.weaponId).replace(/_/g, ' ');
+      } else {
+        cleanTitle = SLOT_FALLBACK_TITLES[it.slot] || 'Six Lands Relic';
+      }
+    }
+    it.name = cleanTitle;
+    it.itemName = cleanTitle;
+
     return it;
   }
 
   function normalizeAllProfileItemsAndMounts(saveStore) {
-    if (!saveStore || !saveStore.profile) return;
-    var p = saveStore.profile;
-    var activeCid = p.activeClassId || 'ironclad_vanguard';
+    if (!saveStore || !saveStore.profile || qfState.inNormalize) return;
+    qfState.inNormalize = true;
+    try {
+      var p = saveStore.profile;
+      var activeCid = p.activeClassId || 'ironclad_vanguard';
 
-    /* 1. Sync Resources Bidirectionally */
-    syncAllProfileResources(p);
+      /* 1. Sync Resources Bidirectionally */
+      syncAllProfileResources(p);
 
-    /* 2. Mirror equippedWeaponByClass <-> equippedWeapons & Normalize All Weapons */
-    if (!p.equippedWeapons || typeof p.equippedWeapons !== 'object') p.equippedWeapons = {};
-    if (!p.equippedWeaponByClass || typeof p.equippedWeaponByClass !== 'object') p.equippedWeaponByClass = {};
+      /* 2. Mirror equippedWeaponByClass <-> equippedWeapons & Guarantee Non-Null Weapon Objects */
+      if (!p.equippedWeapons || typeof p.equippedWeapons !== 'object') p.equippedWeapons = {};
+      if (!p.equippedWeaponByClass || typeof p.equippedWeaponByClass !== 'object') p.equippedWeaponByClass = {};
 
-    for (var ci = 0; ci < ALL_CLASSES.length; ci++) {
-      var cid = ALL_CLASSES[ci];
-      var wA = p.equippedWeaponByClass[cid];
-      var wB = p.equippedWeapons[cid];
-      var chosen = null;
-
-      /* If v0.9.0 Fresh Start explicitly deleted equippedWeaponByClass[cid] while Lv.1 Outskirts is active, respect bare_fists! */
-      var cp = saveStore.getClassProgress ? saveStore.getClassProgress(cid) : { level: 1 };
       var msq01Done = !!(p.v090Quests && p.v090Quests.completed && p.v090Quests.completed['MSQ-01']);
-      if (((cp && cp.level) || 1) <= 1 && !msq01Done && !wA && (!wB || wB.isRagtag || wB.rarity === 'RAGTAG_WORN')) {
-        delete p.equippedWeapons[cid];
-        delete p.equippedWeaponByClass[cid];
-      } else {
-        if (wA && (!wB || wB.isRagtag || wB.rarity === 'RAGTAG_WORN' || (wA.id !== wB.id && String(wA.itemId || '').indexOf('q_wpn_') === 0))) {
-          chosen = normalizeSingleRelicItem(wA, cid);
-        } else if (wB) {
-          chosen = normalizeSingleRelicItem(wB, cid);
-        }
-        if (chosen) {
+
+      for (var ci = 0; ci < ALL_CLASSES.length; ci++) {
+        var cid = ALL_CLASSES[ci];
+        var wA = p.equippedWeaponByClass[cid];
+        var wB = p.equippedWeapons[cid];
+        var cp = saveStore.getClassProgress ? saveStore.getClassProgress(cid) : { level: 1 };
+        var lvNum = (cp && cp.level) || 1;
+
+        /* Fresh Lv.1 Outskirts No-Gear state: keep hero bare-fisted in 3D without ever deleting equippedWeapons[cid]! */
+        if (lvNum <= 1 && !msq01Done && !isRealNonRagtagWeapon(wA) && !isRealNonRagtagWeapon(wB)) {
+          p.equippedWeapons[cid] = makeBareFistsPlaceholder(cid);
+          /* Leave equippedWeaponByClass[cid] unset so completeQuestTurnIn(MSQ-01) auto-equips Vane's Watch weapon */
+          delete p.equippedWeaponByClass[cid];
+        } else {
+          var chosen = null;
+          if (wA && !wA.isBareFistsPlaceholder && (!wB || wB.isRagtag || wB.isBareFistsPlaceholder || wB.rarity === 'RAGTAG_WORN' || (wA.id !== wB.id && String(wA.itemId || '').indexOf('q_wpn_') === 0))) {
+            chosen = normalizeSingleRelicItem(wA, cid);
+          } else if (wB && !wB.isBareFistsPlaceholder) {
+            chosen = normalizeSingleRelicItem(wB, cid);
+          } else if (wA) {
+            chosen = normalizeSingleRelicItem(wA, cid);
+          }
+
+          /* If MSQ-01 is done and hero still has bare fists while a quest/real weapon sits in Carry Bag, auto-equip it */
+          if ((!chosen || chosen.isBareFistsPlaceholder || chosen.weaponId === 'bare_fists') && msq01Done && Array.isArray(p.inventory)) {
+            for (var qbi = 0; qbi < p.inventory.length; qbi++) {
+              var candW = p.inventory[qbi];
+              if (candW && (candW.slot === 'WEAPON' || candW.kind === 'WEAPON' || candW.weaponArchetypeId) && (candW.classId === cid || candW.requiredClassId === cid)) {
+                chosen = normalizeSingleRelicItem(candW, cid);
+                p.inventory.splice(qbi, 1);
+                break;
+              }
+            }
+          }
+
+          if (!chosen) {
+            chosen = makeBareFistsPlaceholder(cid);
+          }
           p.equippedWeapons[cid] = chosen;
-          p.equippedWeaponByClass[cid] = chosen;
+          if (!chosen.isBareFistsPlaceholder) {
+            p.equippedWeaponByClass[cid] = chosen;
+          }
+        }
+
+        /* Normalize Equipped 5-Slot Armor */
+        var eqArm = p.equippedArmor && p.equippedArmor[cid];
+        if (eqArm && typeof eqArm === 'object') {
+          for (var si = 0; si < ARMOR_SLOTS.length; si++) {
+            var sl = ARMOR_SLOTS[si];
+            if (eqArm[sl]) normalizeSingleRelicItem(eqArm[sl], cid);
+          }
+        }
+
+        /* Normalize AI Companion Equipped Armor */
+        var aiComp = p.aiCompanions && p.aiCompanions[cid];
+        if (aiComp && aiComp.equippedArmor) {
+          for (var asi = 0; asi < ARMOR_SLOTS.length; asi++) {
+            var asl = ARMOR_SLOTS[asi];
+            if (aiComp.equippedArmor[asl]) normalizeSingleRelicItem(aiComp.equippedArmor[asl], cid);
+          }
         }
       }
 
-      /* Normalize Equipped 5-Slot Armor */
-      var eqArm = p.equippedArmor && p.equippedArmor[cid];
-      if (eqArm && typeof eqArm === 'object') {
-        for (var si = 0; si < ARMOR_SLOTS.length; si++) {
-          var sl = ARMOR_SLOTS[si];
-          if (eqArm[sl]) normalizeSingleRelicItem(eqArm[sl], cid);
+      /* 3. Normalize Unlimited Carry Bag & Primary Estate House Vault */
+      if (Array.isArray(p.inventory)) {
+        for (var bi = 0; bi < p.inventory.length; bi++) {
+          normalizeSingleRelicItem(p.inventory[bi], activeCid);
+        }
+      }
+      if (Array.isArray(p.houseVault)) {
+        for (var vi = 0; vi < p.houseVault.length; vi++) {
+          normalizeSingleRelicItem(p.houseVault[vi], activeCid);
         }
       }
 
-      /* Normalize AI Companion Equipped Armor */
-      var aiComp = p.aiCompanions && p.aiCompanions[cid];
-      if (aiComp && aiComp.equippedArmor) {
-        for (var asi = 0; asi < ARMOR_SLOTS.length; asi++) {
-          var asl = ARMOR_SLOTS[asi];
-          if (aiComp.equippedArmor[asl]) normalizeSingleRelicItem(aiComp.equippedArmor[asl], cid);
+      /* 4. Deterministic Lv.2-50 Mount Collection Ladder across All 6 Regions */
+      var maxHeroLv = 1;
+      for (var mci = 0; mci < ALL_CLASSES.length; mci++) {
+        var mcp = saveStore.getClassProgress ? saveStore.getClassProgress(ALL_CLASSES[mci]) : { level: 1 };
+        if (mcp && mcp.level > maxHeroLv) maxHeroLv = mcp.level;
+      }
+      var discRegs = (p.estates && p.estates.discoveredRegions) || {};
+      if (!Array.isArray(p.unlockedMounts)) p.unlockedMounts = [];
+      for (var mi = 0; mi < REGIONAL_MOUNT_LADDER.length; mi++) {
+        var mRule = REGIONAL_MOUNT_LADDER[mi];
+        var lvOk = (maxHeroLv >= mRule.minLv) || (mRule.mountId === 'MNT_00_OUTRIDER_STEED' && p.worldFlags && p.worldFlags.FLAG_OUTRIDER_HORSE_GRANTED);
+        var regOk = !mRule.regionId || !!discRegs[mRule.regionId] || (mRule.regionId === 'REG_01_ASHENHOLD_BASIN');
+        if (lvOk && regOk && p.unlockedMounts.indexOf(mRule.mountId) === -1) {
+          p.unlockedMounts.push(mRule.mountId);
         }
       }
-    }
-
-    /* 3. Normalize Unlimited Carry Bag & Primary Estate House Vault */
-    if (Array.isArray(p.inventory)) {
-      for (var bi = 0; bi < p.inventory.length; bi++) {
-        normalizeSingleRelicItem(p.inventory[bi], activeCid);
-      }
-    }
-    if (Array.isArray(p.houseVault)) {
-      for (var vi = 0; vi < p.houseVault.length; vi++) {
-        normalizeSingleRelicItem(p.houseVault[vi], activeCid);
-      }
-    }
-
-    /* 4. Deterministic Lv.2-50 Mount Collection Ladder across All 6 Regions */
-    var maxHeroLv = 1;
-    for (var mci = 0; mci < ALL_CLASSES.length; mci++) {
-      var mcp = saveStore.getClassProgress ? saveStore.getClassProgress(ALL_CLASSES[mci]) : { level: 1 };
-      if (mcp && mcp.level > maxHeroLv) maxHeroLv = mcp.level;
-    }
-    var discRegs = (p.estates && p.estates.discoveredRegions) || {};
-    if (!Array.isArray(p.unlockedMounts)) p.unlockedMounts = [];
-    for (var mi = 0; mi < REGIONAL_MOUNT_LADDER.length; mi++) {
-      var mRule = REGIONAL_MOUNT_LADDER[mi];
-      var lvOk = (maxHeroLv >= mRule.minLv) || (mRule.mountId === 'MNT_00_OUTRIDER_STEED' && p.worldFlags && p.worldFlags.FLAG_OUTRIDER_HORSE_GRANTED);
-      var regOk = !mRule.regionId || !!discRegs[mRule.regionId] || (mRule.regionId === 'REG_01_ASHENHOLD_BASIN');
-      if (lvOk && regOk && p.unlockedMounts.indexOf(mRule.mountId) === -1) {
-        p.unlockedMounts.push(mRule.mountId);
-      }
+    } finally {
+      qfState.inNormalize = false;
     }
   }
 
   /* ==========================================================================
-   * 3. INSTALL HOOKS ON SaveStore, CombatWorld, GothicWorldManager & DOM
+   * 3. ESTATE HEARTH 4-CHARGE RESTED VIGOR HELPER (BUG-VF4-04)
+   * ========================================================================== */
+  function tryHandleEstateHearthContextAction(ev) {
+    var w = qfState.world;
+    var s = qfState.saveStore || (w && w.saveStore);
+    if (!w || w.zone !== 'HOME' || w.inCombat || typeof w.getNearestContextInteractable !== 'function') {
+      return false;
+    }
+    var act = w.getNearestContextInteractable();
+    if (!act || act.id !== 'REST_HEARTH' || !s || !s.profile) {
+      return false;
+    }
+    if (ev) {
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+    }
+    var p = s.profile;
+    var rank = Math.max(
+      toFinInt(p.astralCrucible && p.astralCrucible.rank),
+      toFinInt(p.astralRank)
+    );
+    var maxCharges = rank >= 20 ? 4 : 3;
+    if (typeof w.interactWithPlacedFurniture === 'function') {
+      w.interactWithPlacedFurniture('HEARTH_VIGOR_BRAZIER');
+    }
+    p.restedVigorCharges = Math.max(toFinInt(p.restedVigorCharges), maxCharges);
+    s.save();
+
+    if (typeof document !== 'undefined') {
+      var toast = document.getElementById('combat-toast') || document.getElementById('toast-banner');
+      if (toast) {
+        toast.textContent =
+          'Estate Hearth Rested Vigor: +25% Bonus XP active across your next ' +
+          p.restedVigorCharges + ' Boss/Dungeon Clears!' +
+          (rank >= 20 ? ' (Wayfarer\'s Stride)' : '');
+        toast.style.display = 'block';
+        toast.classList.add('active');
+      }
+    }
+    return true;
+  }
+
+  /* ==========================================================================
+   * 4. INSTALL HOOKS ON SaveStore, CombatWorld, GothicWorldManager & DOM
    * ========================================================================== */
   function installGrindFixPatches() {
     var Eng = root.LFGEngine;
@@ -356,6 +528,20 @@
         };
       }
 
+      /* Normalize immediately on first getClassProgress read (runs before Start Menu / HUD reads equippedWeapons!) */
+      var origGetCp = SSP.getClassProgress;
+      if (typeof origGetCp === 'function') {
+        SSP.getClassProgress = function () {
+          qfState.saveStore = this;
+          var res = origGetCp.apply(this, arguments);
+          if (!this.__v092BootNormalized && !qfState.inNormalize) {
+            this.__v092BootNormalized = true;
+            normalizeAllProfileItemsAndMounts(this);
+          }
+          return res;
+        };
+      }
+
       ['equipItem', 'sendItemToHouseVault', 'withdrawItemFromHouseVault', 'forgeMissingClassSetPiece', 'autoSalvageDuplicates'].forEach(function (fnName) {
         var origFn = SSP[fnName];
         if (typeof origFn === 'function') {
@@ -370,17 +556,44 @@
       });
     }
 
+    /* Normalize any already-captured SaveStore reference immediately */
+    var existingSS = qfState.saveStore ||
+      (root.LFGQuestsNpcs && root.LFGQuestsNpcs.state && root.LFGQuestsNpcs.state.saveStore) ||
+      (root.LFGPatchV086_Core && root.LFGPatchV086_Core.state && root.LFGPatchV086_Core.state.saveStore) ||
+      (root.LFGPatchV085_HUD && root.LFGPatchV085_HUD.state && root.LFGPatchV085_HUD.state.saveStore);
+    if (existingSS) {
+      qfState.saveStore = existingSS;
+      normalizeAllProfileItemsAndMounts(existingSS);
+    }
+
     /* ---- B. Open-World 123.5m AI Companion Follow & HOME Exit Archway (BUG-90-04 & BUG-90-05) ---- */
     if (Eng && Eng.CombatWorld && Eng.CombatWorld.prototype && !Eng.CombatWorld.prototype.__v091StepPatched) {
       var CWP = Eng.CombatWorld.prototype;
       CWP.__v091StepPatched = true;
+
+      /* Ensure frame-1 getLocalHero() while paused on Start Menu normalizes saveStore before HUD reads it */
+      if (typeof CWP.getLocalHero === 'function' && !CWP.__v092LocalHeroGuard) {
+        CWP.__v092LocalHeroGuard = true;
+        var origGetHero = CWP.getLocalHero;
+        CWP.getLocalHero = function () {
+          qfState.world = this;
+          if (this.saveStore) {
+            qfState.saveStore = this.saveStore;
+            if (!this.saveStore.__v092BootNormalized && !qfState.inNormalize) {
+              this.saveStore.__v092BootNormalized = true;
+              normalizeAllProfileItemsAndMounts(this.saveStore);
+            }
+          }
+          return origGetHero.apply(this, arguments);
+        };
+      }
 
       var prevStep = CWP.step;
       CWP.step = function (dt) {
         qfState.world = this;
         if (this.saveStore) qfState.saveStore = this.saveStore;
 
-        /* Normalize onLoot payloads before HUD toast inspects item.id / atkBonus */
+        /* Normalize onLoot payloads (including item.name <-> item.itemName) before HUD toast inspects them */
         if (this.callbacks && !this.callbacks.__v091LootWrapped && typeof this.callbacks.onLoot === 'function') {
           this.callbacks.__v091LootWrapped = true;
           var origOnLoot = this.callbacks.onLoot;
@@ -395,8 +608,6 @@
           };
         }
 
-        /* Save pre-step OOC companion coordinates so if v0.8.5's 19.6m clamp yanks them toward (0,0),
-         * we smoothly steer them in rear-flank formation behind localHero across all 260m x 260m! */
         var lhPre = this.getLocalHero ? this.getLocalHero() : null;
         var savedCompPos = null;
         if (this.zone === 'CAMP' && !this.pausedByStartMenu && !this.inCombat && lhPre && Math.hypot(lhPre.x || 0, lhPre.z || 0) > 16.0 && Array.isArray(this.party)) {
@@ -413,13 +624,21 @@
         if (this.saveStore && now - qfState.lastSyncMs >= 400) {
           qfState.lastSyncMs = now;
           normalizeAllProfileItemsAndMounts(this.saveStore);
-          /* Keep localHero live weapon synced if MSQ-01 or equip updated profile.equippedWeapons */
+          /* Keep localHero live weapon synced with equippedWeapons (respecting bare_fists until MSQ-01 weapon equips) */
           var lhSync = this.getLocalHero ? this.getLocalHero() : null;
           var eqW = lhSync && this.saveStore.profile && this.saveStore.profile.equippedWeapons && this.saveStore.profile.equippedWeapons[lhSync.classId];
-          if (lhSync && eqW && (!lhSync.weaponId || lhSync.weaponId === 'bare_fists')) {
-            lhSync.weaponId = eqW.weaponId;
-            lhSync.weaponRarity = eqW.rarity || 'RARE_BLUE';
-            lhSync.weaponItem = eqW;
+          if (lhSync && eqW) {
+            if (eqW.isBareFistsPlaceholder || eqW.weaponId === 'bare_fists') {
+              if (lhSync.weaponId !== 'bare_fists') {
+                lhSync.weaponId = 'bare_fists';
+                lhSync.weaponRarity = 'RAGTAG_WORN';
+                lhSync.weaponItem = eqW;
+              }
+            } else if (!lhSync.weaponId || lhSync.weaponId === 'bare_fists') {
+              lhSync.weaponId = eqW.weaponId;
+              lhSync.weaponRarity = eqW.rarity || 'RARE_BLUE';
+              lhSync.weaponItem = eqW;
+            }
           }
         }
 
@@ -454,7 +673,6 @@
             var dGoal = Math.hypot(goalX - (m.x || 0), goalZ - (m.z || 0));
 
             if (dGoal > 24.0) {
-              /* Instant catch-up if companion fell far behind during horse gallop */
               m.x = goalX;
               m.z = goalZ;
               m.prevX = goalX;
@@ -521,7 +739,6 @@
                 var mat = mats[i];
                 if (!mat || (mat.userData && mat.userData.lfgShared)) continue;
                 if (mat.map && !(mat.map.userData && mat.map.userData.lfgShared)) {
-                  /* Keep cached regional splat & archKit textures intact */
                   if (mat.map.image && mat.map.image.width === 256 && mat.map.image.height === 80) {
                     try { mat.map.dispose(); } catch (_) {}
                   }
@@ -535,12 +752,17 @@
       }
     }
 
-    /* ---- D. Bind HOME South Exit Click & [F] Key ---- */
+    /* ---- D. Bind HOME South Exit & Estate Hearth 4-Charge Rested Vigor Click / [F] Key (BUG-VF4-04) ---- */
     if (typeof document !== 'undefined') {
       var ctxBtn = document.getElementById('context-action-pill');
       if (ctxBtn && !ctxBtn.__v091HomeExitBound) {
         ctxBtn.__v091HomeExitBound = true;
         ctxBtn.addEventListener('click', function (e) {
+          /* 1. Estate Hearth Rested Vigor (Rank 20+ Wayfarer's Stride 4-Charge Upgrade) */
+          if (tryHandleEstateHearthContextAction(e)) {
+            return;
+          }
+          /* 2. HOME South Courtyard Exit Archway */
           if (qfState.homeExitNear && qfState.world && qfState.world.zone === 'HOME') {
             e.stopImmediatePropagation();
             qfState.homeExitNear = false;
@@ -562,13 +784,18 @@
       if (!root.__v091HomeKeyBound) {
         root.__v091HomeKeyBound = true;
         root.addEventListener('keydown', function (e) {
-          if (!e || !e.key) return;
+          if (!e || !e.key || e.repeat) return;
           if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
           var k = e.key.toLowerCase();
-          if ((k === 'f' || k === 'e') && qfState.homeExitNear && qfState.world && qfState.world.zone === 'HOME') {
-            e.stopImmediatePropagation();
-            var cb = document.getElementById('context-action-pill');
-            if (cb) cb.click();
+          if ((k === 'f' || k === 'e') && qfState.world && qfState.world.zone === 'HOME' && !qfState.world.inCombat) {
+            if (tryHandleEstateHearthContextAction(e)) {
+              return;
+            }
+            if (qfState.homeExitNear) {
+              e.stopImmediatePropagation();
+              var cb = document.getElementById('context-action-pill');
+              if (cb) cb.click();
+            }
           }
         }, true);
       }
@@ -576,13 +803,15 @@
   }
 
   root.LFGQaGrindFixV091 = {
-    version: '0.9.1',
+    version: '0.9.2',
     REGIONAL_MOUNT_LADDER: REGIONAL_MOUNT_LADDER,
+    makeBareFistsPlaceholder: makeBareFistsPlaceholder,
     syncAllProfileResources: syncAllProfileResources,
     normalizeSingleRelicItem: normalizeSingleRelicItem,
     normalizeAllProfileItemsAndMounts: normalizeAllProfileItemsAndMounts
   };
 
+  repairStoredLocalStorageWeaponKeys();
   installGrindFixPatches();
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
