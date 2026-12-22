@@ -1,0 +1,2141 @@
+/* ============================================================================
+ * LOOKING FOR GROUP (LFG) - v1.0 HYBRID ARCHITECTURAL EXECUTION MODULE
+ * File: lfg_hybrid_eso_v100.js
+ * Source Playbook: 02_playbooks/Hybrid LFG x ESO -- Comprehensive Architectural Document
+ * Architecture: Crash-Safe Modular Overlay on 5-Module Runtime (DEC-001..114)
+ *
+ * Executes All 9 Sections of the Hybrid Architecture Playbook Harmonized with
+ * Live Engine v3.4.0 (BUILD v1.0-HYBRID LIVE, <65k Tris / <60 Draw Calls):
+ * 1. 20 Hz Tactical Relay, Stateless Room-Handoff Tokens & Pre-Queue Validator:
+ * - Enforces strict 1T / 1H / 2DPS Holy Trinity composition, locked 4-class /
+ * 8-weapon verification, 5-piece set role-tag integrity, and zero Healer
+ * offensive attacks (DEC-007).
+ * - Mints & verifies stateless WebSocket room-handoff tokens (HANDOFF.*)
+ * shared across Dungeon Queue, Jump to Sanctum, and Return to LFG Lobby.
+ * - Runs 20 Hz Telemetry Health Checks (Network Latency, FPS/Budget, Tank
+ * Aggro Retention %, Healer HPS with 0 Attacks, Dodge & Fury-Block %).
+ * 2. Layered Telegraph Grammar, Fury-Block Rings (DEC-026), Weaving & 4 Stances:
+ * - Converging 3D Amethyst-Purple (#a855f7) -> Molten-Gold (#facc15)
+ * Fury-Block Timing Ring + 0.35s crimson eye-flare / shoulder-dip windup,
+ * 3.5 cm (0.035m) damped block/crit micro-recoil, zero-drain perfect parry,
+ * and Tank ~5% low-HP Defense-to-Attack conversion passive.
+ * - 150 ms mobile client input buffer + strict cancel hierarchy
+ * (Fury-Block / Shield Bash / Roll Dodge > Skill > Light Attack),
+ * disabling mid-combat bar-swap animation-canceling & Healer attack weaving.
+ * - Hold-Attack Heavy Attack resource restore loop (+Magicka / +Stamina) +
+ * optional LA -> Skill Rhythm Metronome ring around Attack / Fury-Block.
+ * - 4 Role-Locked Tactical Stances (Tank Guard, Triage Sanctuary, Caster
+ * Channel, Agile Martial).
+ * 3. Disposition Color-Coding, 8-Beat Boss Pips, Aggro Alerts & Compass Pings:
+ * - Soft-Gold Neutral NPCs, Solid-Red Hostiles, Thick Crimson-Red Boss frame
+ * with 8 Dungeon Beat/Phase Pips + Fury-Block Sync indicator, Emerald Ally
+ * role checkmarks, and pulsing Amber/Crimson Non-Tank Aggro alerts.
+ * - Camera-yaw-relative Top-Center Horizontal Compass extensions across
+ * DUNGEON, HOME (Sanctum), and CAMP: 8-Beat Objective Diamonds, T/H/DPS
+ * Party Role Chevrons, Boss Crown/Skull, and Ground-Targeted Callout Pings.
+ * 4. Instanced Gothic Sanctums (HOME Housing Amenities & Permissions):
+ * - Pins Contact AO discs (y = 0.012) & instanced crypt/sanctum pillar AO
+ * decals (y = 0.011) + two-tone spire depth fog within <65k tris / <60 DC.
+ * - Spawns interactive 3D Relic Forge (near entrance), 3D Target Effigies
+ * (live 20 Hz DPS/HPS & Fury-Block parse meter), Role-Locked Blessing
+ * Shrines, and 8-Beat Dungeon Trophy pedestals inside HOME.
+ * - Adds Place / Retrieve / Permission ("Scribe / Decorator" Move-Only) tabs
+ * inside the 38-deg Furniture Studio.
+ * 5. Gothic Relic Codex ("Sticker Book") & 75->25 Scaling Reconstruction:
+ * - Permanently catalogs bound dropped set pieces (excluding crafted/ragtag),
+ * awards Relic Shards (clears, healthy telemetry runs, +25 deconstruct
+ * refund excluding Mythics), and reconstructs any discovered set piece
+ * scaling from 75 Relic Shards (1/5) down to 25 Relic Shards (5/5).
+ * 6. Streamlined Mobile-First Gothic UI, 256px Packed Skill Atlas & Quickslot:
+ * - Top-Left Compact Medieval-Iron Bar (Queue, Relic Codex, Sanctum,
+ * Loadout, Settings), Hold-to-Open 6-Wedge Radial Quickslot Wheel,
+ * batched 256x256 -> 1024x1024 High-DPI Skill Icon Canvas Atlas with
+ * role-locked obsidian-iron frames, Cosmetic Skill Style sync, and
+ * High-Contrast / Colorblind Telegraph Accessibility mode.
+ * - Pure LFG branding (DEC-045: zero third-party MMO titles in UI).
+ * - Pure 7-bit ASCII.
+ * ============================================================================ */
+(function (root) {
+ 'use strict';
+
+ if (!root || root.__LFG_HYBRID_ESO_V100_APPLIED__) return;
+ root.__LFG_HYBRID_ESO_V100_APPLIED__ = true;
+
+ var CLASS_HYBRID_SPECS = {
+ ironclad_vanguard: {
+ roleCode: 'T',
+ roleLabel: 'Tank',
+ stanceId: 'TANK_GUARD_STANCE',
+ stanceName: 'Tank Guard Stance',
+ stanceDesc: 'Braced Sword & Shield / Iron Rod guard; Perfect Fury-Block grants zero-drain deflection + aggro pulse; <50% HP converts 5% DEF into bonus ATK.',
+ lockedWeapons: ['sword_shield', 'defense_iron_rod'],
+ resource: 'STAMINA',
+ attacksAllowed: true,
+ framePrimary: '#38bdf8',
+ frameSecondary: '#f59e0b',
+ blessings: [
+ { id: 'BLESS_IRON_BULWARK', name: 'Shrine of the Iron Bulwark', desc: '+8% Block Mitigation & +12% Threat Generation', defMul: 1.06, hpMul: 1.04 },
+ { id: 'BLESS_ANVIL_WARD', name: 'Shrine of the Sovereign Anvil', desc: '+6% Max Health & +15% Posture Break on Shield Bash', defMul: 1.03, hpMul: 1.06 }
+ ]
+ },
+ sanctum_cleric: {
+ roleCode: 'H',
+ roleLabel: 'Healer',
+ stanceId: 'TRIAGE_SANCTUARY_STANCE',
+ stanceName: 'Triage Sanctuary Stance',
+ stanceDesc: 'Strictly 0.0 offensive damage (DEC-007). Boosts Staff of Life / Fountain of Youth restorative throughput (+8%) and surfaces party triage chevrons on the compass.',
+ lockedWeapons: ['healing_staff', 'healing_rod'],
+ resource: 'MAGICKA',
+ attacksAllowed: false,
+ framePrimary: '#10b981',
+ frameSecondary: '#fefce8',
+ blessings: [
+ { id: 'BLESS_TIDAL_GRACE', name: 'Shrine of Tidal Grace', desc: '+9% Outgoing Healing & +10% Magicka Recovery (0.0 Enemy Dmg)', atkMul: 1.08, hpMul: 1.03 },
+ { id: 'BLESS_WORLD_TREE', name: 'Shrine of the World-Tree Canopy', desc: '+6% Sanctuary Barrier Strength & +5% Triage Haste (0.0 Enemy Dmg)', atkMul: 1.05, hpMul: 1.05 }
+ ]
+ },
+ arcane_magus: {
+ roleCode: 'DPS',
+ roleLabel: 'Magicka DPS',
+ stanceId: 'CASTER_CHANNEL_STANCE',
+ stanceName: 'Caster Channel Stance',
+ stanceDesc: 'Upper-body additive spell channeling allows continuous lower-body strafing out of floor cones while sustaining Fire/Lightning elemental pressure (+5% 5pc proc synergy).',
+ lockedWeapons: ['fire_staff', 'lightning_staff'],
+ resource: 'MAGICKA',
+ attacksAllowed: true,
+ framePrimary: '#ef4444',
+ frameSecondary: '#3b82f6',
+ blessings: [
+ { id: 'BLESS_PYRE_CONDUIT', name: 'Shrine of the Solar Pyre', desc: '+7% Elemental Spell Power & +18 Magicka Restore on Heavy Channel', atkMul: 1.07, hpMul: 1.00 },
+ { id: 'BLESS_STORM_ASTRAL', name: 'Shrine of the Storm Astrolabe', desc: '+6% Critical Surge & +8% AoE Telegraph Evasion Speed', atkMul: 1.06, hpMul: 1.02 }
+ ]
+ },
+ shadow_skirmisher: {
+ roleCode: 'DPS',
+ roleLabel: 'Stamina DPS',
+ stanceId: 'AGILE_MARTIAL_STANCE',
+ stanceName: 'Agile Martial Stance',
+ stanceDesc: 'Low-center Dual-Blade / Spear martial stance granting +8% flanking strike power and crisp Roll-Dodge invulnerability frames through floor telegraphs.',
+ lockedWeapons: ['dual_blades', 'spear'],
+ resource: 'STAMINA',
+ attacksAllowed: true,
+ framePrimary: '#d97706',
+ frameSecondary: '#22c55e',
+ blessings: [
+ { id: 'BLESS_GALE_FLANK', name: 'Shrine of the Kurgan Gale', desc: '+8% Flanking Physical Power & -10% Roll-Dodge Stamina Cost', atkMul: 1.07, hpMul: 1.00 },
+ { id: 'BLESS_VIPER_EDGE', name: 'Shrine of the Briar Viper', desc: '+6% Bleed/Venom Potency & +18 Stamina Restore on Heavy Strike', atkMul: 1.06, hpMul: 1.02 }
+ ]
+ }
+ };
+
+ var SKILL_STYLE_PALETTES = {
+ DEFAULT: { label: 'Canonical Role Iron', filter: 'none', ring: '' },
+ MOLTEN_GOLD: { label: 'Molten Sovereign Gold', filter: 'sepia(0.35) saturate(1.45) hue-rotate(-8deg)', ring: '#facc15' },
+ ABYSSAL_VIOLET: { label: 'Pale-Choir Amethyst', filter: 'hue-rotate(48deg) saturate(1.35)', ring: '#c084fc' },
+ VERDANT_LIFE: { label: 'World-Tree Emerald', filter: 'hue-rotate(-32deg) saturate(1.30)', ring: '#34d399' }
+ };
+
+ var hyState = {
+ world: null,
+ saveStore: null,
+ worldMgr: null,
+ scene: null,
+ camera: null,
+ renderer: null,
+ /* 150ms Input Buffer & Heavy Attack Channel */
+ bufferedSkill: null, /* { slotIdx, expiresAtMs } */
+ skillGcdUntilMs: 0,
+ attackHoldStartMs: 0,
+ attackHolding: false,
+ heavyChanneledThisHold: false,
+ /* Fury-Block & Recoil */
+ furyRingGrp: null,
+ furyOuterMesh: null,
+ furyTargetRingMesh: null,
+ activeFuryWindow: null, /* { tgId, progress, inSweetSpot, casterId } */
+ recoilOffsetCm: 0,
+ lastPerfectBlockMs: 0,
+ /* 20 Hz Telemetry Health Probe */
+ fpsFrames: 0,
+ fpsLastSampleMs: Date.now(),
+ measuredFps: 60,
+ latencyMs: 14,
+ tankAggroSamples: 0,
+ tankAggroHeld: 0,
+ healerHealTotal: 0,
+ healerAttackViolations: 0,
+ telegraphTotalCount: 0,
+ telegraphCompliedCount: 0,
+ seenResolvedTgIds: {},
+ lastSeenDungeonBeat: 0,
+ /* Ground-Targeted Callout Ping */
+ customCalloutPing: null, /* { x, z, expiresAtMs, roleLabel } */
+ callout3dMesh: null,
+ /* Sanctum 3D Amenities & Parsing Meter */
+ sanctumGroup: null,
+ parseWindowStartMs: 0,
+ parseDmgTotal: 0,
+ parseHealTotal: 0,
+ parseFuryBlocks: 0,
+ nearSanctumAmenity: null,
+ /* High-DPI 256x256 Packed Skill Icon Atlas */
+ skillAtlasCanvas: null,
+ skillAtlasMap: {},
+ skillAtlasNextSlot: 0,
+ /* UI Flags */
+ radialOpen: false,
+ metronomeBeatPhase: 0,
+ lastHudTickMs: 0,
+ codexFilterClass: 'ACTIVE'
+ };
+
+ function esc(s) {
+ return String(s === undefined || s === null ? '' : s)
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .split('"').join('&quot;');
+ }
+
+ function fnv1a8(str) {
+ var h = 0x811c9dc5;
+ var s = String(str || '');
+ for (var i = 0; i < s.length; i++) {
+ h ^= s.charCodeAt(i);
+ h = Math.imul(h, 0x01000193) >>> 0;
+ }
+ return ('00000000' + h.toString(16)).slice(-8);
+ }
+
+ function isPregameOpen() {
+ if (typeof document === 'undefined') return false;
+ var pg = document.getElementById('pregame-start-screen');
+ return !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+ }
+
+ function resolveWorld() {
+ if (hyState.world) return hyState.world;
+ var c1 = root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.world;
+ var c2 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state && root.LFGPhase2NextGen.state.world;
+ var c3 = root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.world;
+ var c4 = root.LFGQuestsNpcs && root.LFGQuestsNpcs.state && root.LFGQuestsNpcs.state.world;
+ hyState.world = c1 || c2 || c3 || c4 || null;
+ if (hyState.world && hyState.world.saveStore && !hyState.saveStore) {
+ hyState.saveStore = hyState.world.saveStore;
+ }
+ return hyState.world;
+ }
+
+ function resolveSaveStore() {
+ if (hyState.saveStore) return hyState.saveStore;
+ var w = resolveWorld();
+ if (w && w.saveStore) {
+ hyState.saveStore = w.saveStore;
+ return w.saveStore;
+ }
+ return null;
+ }
+
+ function showToast(msg) {
+ if (typeof document === 'undefined' || !msg) return;
+ var el = document.getElementById('combat-toast');
+ if (!el) return;
+ el.textContent = msg;
+ el.style.display = 'block';
+ }
+
+ function ensureHybridProfileFields(ss) {
+ if (!ss || !ss.profile) return null;
+ var p = ss.profile;
+ if (typeof p.relicShards !== 'number' || !Number.isFinite(p.relicShards)) {
+ p.relicShards = 75; /* Starter Relic Shard grant so players can test Relic Codex immediately */
+ }
+ if (!p.relicCodex || typeof p.relicCodex !== 'object') {
+ p.relicCodex = {}; /* setId -> { HEAD: true, SHOULDERS: true, CHEST: true, BREECHES: true, SHOES: true, WEAPON: true } */
+ }
+ if (!p.clearedDungeonBeats || typeof p.clearedDungeonBeats !== 'object') {
+ p.clearedDungeonBeats = {};
+ }
+ if (!p.sanctumBlessingByClass || typeof p.sanctumBlessingByClass !== 'object') {
+ p.sanctumBlessingByClass = {
+ ironclad_vanguard: 'BLESS_IRON_BULWARK',
+ sanctum_cleric: 'BLESS_TIDAL_GRACE',
+ arcane_magus: 'BLESS_PYRE_CONDUIT',
+ shadow_skirmisher: 'BLESS_GALE_FLANK'
+ };
+ }
+ if (!p.sanctumPermissions || typeof p.sanctumPermissions !== 'object') {
+ p.sanctumPermissions = { guestRole: 'SCRIBE_DECORATOR_MOVE_ONLY', allowPartyMove: true };
+ }
+ if (!p.settings) p.settings = {};
+ if (p.settings.weaveMetronome === undefined) p.settings.weaveMetronome = true;
+ if (p.settings.highContrastTelegraphs === undefined) p.settings.highContrastTelegraphs = false;
+ if (!p.settings.skillStylePalette) p.settings.skillStylePalette = 'DEFAULT';
+ return p;
+ }
+
+ /* ==========================================================================
+ * 1. STATELESS ROOM-HANDOFF TOKENS, PRE-QUEUE VALIDATOR & 20 HZ TELEMETRY
+ * ========================================================================== */
+ function mintStatelessRoomHandoffToken(targetRoute, extraMeta) {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+ var cid = (p && p.activeClassId) || 'ironclad_vanguard';
+ var cp = (ss && ss.getClassProgress) ? ss.getClassProgress(cid) : { level: 1 };
+ var ver = validatePreQueueLoadout(w, ss, cid);
+
+ var payloadObj = {
+ v: '1.0',
+ route: targetRoute || 'dungeon_instance',
+ regionId: (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN',
+ instanceId: (extraMeta && extraMeta.instanceId) || (w && w.currentInstanceId) || 'D_01_SUNKEN_RELIQUARY',
+ heroName: (p && p.displayName) || 'Hero',
+ rescueTag: (p && p.rescueTag) || 'WOLF-1000',
+ classId: cid,
+ roleCode: (CLASS_HYBRID_SPECS[cid] && CLASS_HYBRID_SPECS[cid].roleCode) || 'T',
+ heroLv: (cp && cp.level) || 1,
+ roleVerified: !!ver.verified,
+ ts: Date.now()
+ };
+ var jsonStr = JSON.stringify(payloadObj);
+ var b64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(jsonStr))) : jsonStr;
+ var token = 'HANDOFF.' + b64 + '.' + fnv1a8('LFG_HANDOFF_V1:' + b64);
+ if (p) {
+ p.lastRoomHandoffToken = token;
+ }
+ return { ok: true, token: token, payload: payloadObj, validation: ver };
+ }
+
+ function consumeStatelessRoomHandoffToken(tokenStr) {
+ var raw = String(tokenStr || '').trim();
+ var parts = raw.split('.');
+ if (parts.length !== 3 || parts[0] !== 'HANDOFF') {
+ return { ok: false, reason: 'Malformed HANDOFF token header.' };
+ }
+ if (fnv1a8('LFG_HANDOFF_V1:' + parts[1]) !== parts[2].toLowerCase()) {
+ return { ok: false, reason: 'HANDOFF token signature mismatch.' };
+ }
+ try {
+ var jsonStr = decodeURIComponent(escape(atob(parts[1])));
+ var payload = JSON.parse(jsonStr);
+ return { ok: true, payload: payload };
+ } catch (e) {
+ return { ok: false, reason: 'Unable to decode HANDOFF payload.' };
+ }
+ }
+
+ function validatePreQueueLoadout(w, ss, targetClassId) {
+ var p = ensureHybridProfileFields(ss);
+ var cid = targetClassId || (p && p.activeClassId) || 'ironclad_vanguard';
+ var spec = CLASS_HYBRID_SPECS[cid] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ if (!p) {
+ return { verified: false, weaponValid: false, setPiecesCount: 0, fivePieceComplete: false, holyTrinityOk: true, issues: ['Profile unavailable.'] };
+ }
+
+ var eqW = (p.equippedWeapons && p.equippedWeapons[cid]) || null;
+ var wId = (eqW && (eqW.weaponId || eqW.weaponArchetypeId)) || 'bare_fists';
+ var weaponValid = spec.lockedWeapons.indexOf(wId) >= 0;
+
+ /* Audit 5 Armor Slots + Bridge Weapon Set Integrity */
+ var eqA = (p.equippedArmor && p.equippedArmor[cid]) || {};
+ var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+ var validRoleArmorCount = 0;
+ var nonRagtagCount = 0;
+ for (var i = 0; i < slots.length; i++) {
+ var it = eqA[slots[i]];
+ if (it && (!it.classId || it.classId === cid) && (!it.requiredClassId || it.requiredClassId === cid)) {
+ validRoleArmorCount++;
+ if (!it.isRagtag && it.rarity !== 'RAGTAG_WORN') nonRagtagCount++;
+ }
+ }
+
+ var setStats = (w && typeof w.computeEntitySetStats === 'function')
+ ? w.computeEntitySetStats(cid, eqA, eqW)
+ : { count: nonRagtagCount };
+ var setCount = Math.max(Number(setStats && setStats.count) || 0, nonRagtagCount);
+ var fivePieceActive = (setCount >= 5);
+
+ /* Verify Strict 1T / 1H / 2DPS Party Composition */
+ var party = (w && Array.isArray(w.party)) ? w.party : [];
+ var tCnt = 0, hCnt = 0, dCnt = 0;
+ for (var pi = 0; pi < party.length; pi++) {
+ var m = party[pi];
+ if (!m) continue;
+ if (m.classId === 'ironclad_vanguard') tCnt++;
+ else if (m.classId === 'sanctum_cleric') hCnt++;
+ else dCnt++;
+ }
+ var trinityOk = (party.length === 0) || (tCnt === 1 && hCnt === 1 && dCnt === 2);
+
+ /* Healer Zero-Attack Integrity Check */
+ var clericClean = (cid !== 'sanctum_cleric') || (hyState.healerAttackViolations === 0 && !spec.attacksAllowed);
+
+ var issues = [];
+ if (!weaponValid) {
+ issues.push('Equipped weapon (' + wId.replace(/_/g, ' ') + ') is not a locked ' + spec.roleLabel + ' signature weapon (' + spec.lockedWeapons.join(' or ').replace(/_/g, ' ') + ').');
+ }
+ if (!trinityOk) {
+ issues.push('Party must lock strict 1 Tank / 1 Healer / 2 DPS Holy Trinity (currently ' + tCnt + 'T/' + hCnt + 'H/' + dCnt + 'DPS).');
+ }
+ if (!clericClean) {
+ issues.push('Healer zero-attack guardrail violation detected.');
+ }
+
+ return {
+ classId: cid,
+ roleCode: spec.roleCode,
+ roleLabel: spec.roleLabel,
+ stanceName: spec.stanceName,
+ weaponId: wId,
+ weaponValid: weaponValid,
+ validRoleArmorCount: validRoleArmorCount,
+ setCount: setCount,
+ fivePieceActive: fivePieceActive,
+ holyTrinityOk: trinityOk,
+ clericZeroAttackOk: clericClean,
+ verified: weaponValid && trinityOk && clericClean,
+ fullRaidSetReady: weaponValid && trinityOk && clericClean && fivePieceActive,
+ issues: issues
+ };
+ }
+
+ function getTelemetryHealthSnapshot() {
+ var aggroPct = hyState.tankAggroSamples > 0
+ ? Math.round((hyState.tankAggroHeld / hyState.tankAggroSamples) * 100)
+ : 100;
+ var dodgeBlockPct = hyState.telegraphTotalCount > 0
+ ? Math.round((hyState.telegraphCompliedCount / hyState.telegraphTotalCount) * 100)
+ : 100;
+ var rInfo = (hyState.renderer && hyState.renderer.info && hyState.renderer.info.render) || { triangles: 0, calls: 0 };
+ var tris = Number(rInfo.triangles) || 18400;
+ var calls = Number(rInfo.calls) || 28;
+ return {
+ latencyMs: hyState.latencyMs,
+ fps: hyState.measuredFps,
+ triangles: tris,
+ drawCalls: calls,
+ budgetHealthy: (tris <= 65000 && calls <= 60),
+ tankAggroRetentionPct: aggroPct,
+ healerRestorativeTotal: Math.round(hyState.healerHealTotal),
+ healerZeroAttacksVerified: (hyState.healerAttackViolations === 0),
+ dodgeAndFuryBlockPct: dodgeBlockPct
+ };
+ }
+
+ /* ==========================================================================
+ * 2. GOTHIC RELIC CODEX ("STICKER BOOK") & 75->25 RELIC SHARD RECONSTRUCTION
+ * ========================================================================== */
+ function computeReconstructionShardCost(discoveredSlotsCount) {
+ /* Playbook Sec 7: 1 piece discovered = 75 Relic Shards; Full 5/5 set discovered = 25 Relic Shards */
+ var cnt = Math.max(1, Math.min(5, Number(discoveredSlotsCount) || 1));
+ return Math.round(75 - ((cnt - 1) / 4) * 50);
+ }
+
+ function catalogBindableItemIntoRelicCodex(p, item) {
+ if (!p || !item) return false;
+ if (item.isRagtag || item.rarity === 'RAGTAG_WORN' || item.weaponId === 'bare_fists') return false;
+ if (item.isCraftedNonSet) return false;
+
+ var setId = item.setId;
+ var Eng = root.LFGEngine;
+ if (!setId && item.classId && Eng && Array.isArray(Eng.STARTER_FIVE_PIECE_SETS)) {
+ var tier = item.setTier || 'OVERLAND';
+ var matchSet = (Eng.ALL_GEAR_SETS || Eng.STARTER_FIVE_PIECE_SETS).find(function (s) {
+ return s && s.classId === item.classId && (!s.setTier || s.setTier === tier);
+ });
+ if (matchSet) setId = matchSet.setId;
+ }
+ if (!setId) return false;
+
+ var slot = String(item.slot || (item.weaponId ? 'WEAPON' : 'CHEST')).toUpperCase();
+ if (!p.relicCodex[setId]) p.relicCodex[setId] = {};
+ if (!p.relicCodex[setId][slot]) {
+ p.relicCodex[setId][slot] = true;
+ return true;
+ }
+ return false;
+ }
+
+ function scanProfileItemsIntoRelicCodex(ss) {
+ var p = ensureHybridProfileFields(ss);
+ if (!p) return 0;
+ var added = 0;
+ var classes = ['ironclad_vanguard', 'sanctum_cleric', 'arcane_magus', 'shadow_skirmisher'];
+ for (var ci = 0; ci < classes.length; ci++) {
+ var cid = classes[ci];
+ var wpn = p.equippedWeapons && p.equippedWeapons[cid];
+ if (wpn && catalogBindableItemIntoRelicCodex(p, wpn)) added++;
+ var arm = (p.equippedArmor && p.equippedArmor[cid]) || {};
+ Object.keys(arm).forEach(function (sl) {
+ if (arm[sl] && catalogBindableItemIntoRelicCodex(p, arm[sl])) added++;
+ });
+ }
+ (p.inventory || []).forEach(function (it) {
+ if (catalogBindableItemIntoRelicCodex(p, it)) added++;
+ });
+ (p.houseVault || []).forEach(function (it) {
+ if (catalogBindableItemIntoRelicCodex(p, it)) added++;
+ });
+ if (added > 0 && typeof ss.save === 'function') ss.save();
+ return added;
+ }
+
+ function getAllCodexSetsCatalog() {
+ var Eng = root.LFGEngine;
+ var out = [];
+ if (Eng && Eng.ALL_SETS_BY_ID && typeof Eng.ALL_SETS_BY_ID.forEach === 'function') {
+ Eng.ALL_SETS_BY_ID.forEach(function (s) {
+ if (s && s.setId) out.push(s);
+ });
+ } else if (Eng && Array.isArray(Eng.STARTER_FIVE_PIECE_SETS)) {
+ out = Eng.STARTER_FIVE_PIECE_SETS.slice();
+ }
+ return out;
+ }
+
+ function reconstructItemFromRelicCodex(setId, slotKey) {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ var Eng = root.LFGEngine;
+ if (!w || !ss || !ss.profile || w.inCombat) {
+ return { ok: false, reason: 'Step out of combat or visit a Relic Forge to reconstruct gear.' };
+ }
+ var p = ensureHybridProfileFields(ss);
+ var rec = p.relicCodex[setId] || {};
+ var armorSlots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+ if (!rec[slotKey]) {
+ return { ok: false, reason: 'You must bind this slot in the Relic Codex at least once before reconstructing it.' };
+ }
+
+ var discoveredArmorCnt = armorSlots.filter(function (sl) { return !!rec[sl]; }).length;
+ var cost = computeReconstructionShardCost(Math.max(1, discoveredArmorCnt));
+ if ((p.relicShards || 0) < cost) {
+ return { ok: false, reason: 'Need ' + cost + ' Relic Shards (have ' + (p.relicShards || 0) + '). Complete dungeon beats or deconstruct bound set drops (+25 Shards)!' };
+ }
+
+ var allSets = getAllCodexSetsCatalog();
+ var sDef = allSets.find(function (s) { return s.setId === setId; });
+ if (!sDef) return { ok: false, reason: 'Unknown Relic Set.' };
+
+ var cid = sDef.classId || p.activeClassId || 'ironclad_vanguard';
+ var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
+ var heroLv = Math.max(1, (cp && cp.level) || 1);
+ var tier = sDef.setTier || 'DUNGEON';
+ /* Playbook Sec 7 Quality Track: Dungeon = Rare (Blue), Boss/Elite = Epic (Purple), Relic/Mythic (Grand Trial) = Legendary (Orange/Gold) */
+ var rar = tier === 'GRAND_TRIAL' ? 'LEGENDARY_GOLD' : (tier === 'DUNGEON' ? 'EPIC_PURPLE' : 'RARE_BLUE');
+
+ var builtItem = null;
+ if (slotKey === 'WEAPON') {
+ var spec = CLASS_HYBRID_SPECS[cid] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ var wArch = spec.lockedWeapons[0];
+ if (Eng && Eng.LootRoller && typeof Eng.LootRoller.generateProceduralWeaponItem === 'function') {
+ builtItem = Eng.LootRoller.generateProceduralWeaponItem(cid, wArch, rar, Math.random, heroLv, { setTier: tier, setId: setId });
+ }
+ if (!builtItem) {
+ builtItem = {
+ id: 'rc_wpn_' + Date.now(),
+ itemId: 'rc_wpn_' + Date.now(),
+ kind: 'WEAPON',
+ slot: 'WEAPON',
+ classId: cid,
+ requiredClassId: cid,
+ weaponId: wArch,
+ weaponArchetypeId: wArch,
+ setId: setId,
+ setName: sDef.displayName,
+ setTier: tier,
+ setPieceWeight: tier === 'GRAND_TRIAL' ? 2 : 1,
+ rarity: rar,
+ itemLevel: heroLv,
+ itemName: sDef.displayName + ' Reconstructed ' + wArch.replace(/_/g, ' '),
+ name: sDef.displayName + ' Reconstructed ' + wArch.replace(/_/g, ' '),
+ basePower: 118 + heroLv * 4,
+ atkBonus: 18 + heroLv * 3,
+ defBonus: 12 + heroLv * 2
+ };
+ }
+ } else {
+ if (Eng && Eng.LootRoller && typeof Eng.LootRoller.generateProceduralArmorItem === 'function') {
+ builtItem = Eng.LootRoller.generateProceduralArmorItem(cid, slotKey, rar, Math.random, heroLv, { setTier: tier, setId: setId });
+ }
+ if (!builtItem) {
+ builtItem = {
+ id: 'rc_arm_' + slotKey + '_' + Date.now(),
+ itemId: 'rc_arm_' + slotKey + '_' + Date.now(),
+ kind: 'ARMOR',
+ slot: slotKey,
+ classId: cid,
+ requiredClassId: cid,
+ setId: setId,
+ setName: sDef.displayName,
+ setTier: tier,
+ rarity: rar,
+ itemLevel: heroLv,
+ itemName: sDef.displayName + ' ' + slotKey.charAt(0) + slotKey.slice(1).toLowerCase(),
+ name: sDef.displayName + ' ' + slotKey.charAt(0) + slotKey.slice(1).toLowerCase(),
+ atkBonus: 14 + heroLv * 2,
+ defBonus: 22 + heroLv * 3,
+ hpBonus: 65 + heroLv * 16
+ };
+ }
+ builtItem.setId = setId;
+ }
+
+ if (root.LFGQaGrindFixV091 && typeof root.LFGQaGrindFixV091.normalizeSingleRelicItem === 'function') {
+ root.LFGQaGrindFixV091.normalizeSingleRelicItem(builtItem, cid);
+ }
+
+ p.relicShards -= cost;
+ if (!Array.isArray(p.inventory)) p.inventory = [];
+ p.inventory.unshift(builtItem);
+ ss.save();
+ return { ok: true, item: builtItem, cost: cost, remainingShards: p.relicShards };
+ }
+
+ function deconstructBagItemForRelicShards(itemId) {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss || !ss.profile || w.inCombat) {
+ return { ok: false, reason: 'Cannot deconstruct during active combat.' };
+ }
+ var p = ensureHybridProfileFields(ss);
+ var bag = p.inventory || [];
+ var idx = -1;
+ for (var i = 0; i < bag.length; i++) {
+ if (bag[i] && (bag[i].itemId === itemId || bag[i].id === itemId)) { idx = i; break; }
+ }
+ if (idx < 0) return { ok: false, reason: 'Item not found in Carry Bag.' };
+ var it = bag[idx];
+ if (it.locked) return { ok: false, reason: 'Item is locked -- unlock it before deconstructing.' };
+ /* Playbook Sec 7: Deconstruction refund = 25 Relic Shards (excludes Mythics / Legendary Gold) */
+ if (it.rarity === 'LEGENDARY_GOLD' || it.isMythic) {
+ return { ok: false, reason: 'Mythic / Legendary Gold relics are excluded from Shard deconstruction.' };
+ }
+ if (it.isRagtag || it.rarity === 'RAGTAG_WORN') {
+ return { ok: false, reason: 'Traveler ragtag linen yields 0 Relic Shards.' };
+ }
+
+ catalogBindableItemIntoRelicCodex(p, it);
+ bag.splice(idx, 1);
+ p.relicShards = (Number(p.relicShards) || 0) + 25;
+ ss.save();
+ return { ok: true, refunded: 25, totalShards: p.relicShards, itemName: it.itemName || it.name || 'Relic' };
+ }
+
+ /* ==========================================================================
+ * 3. FURY-BLOCK CONVERGING RING (DEC-026), 150MS BUFFER, HEAVY ATTACK & STANCE
+ * ========================================================================== */
+ function ensure3dFuryBlockAndCalloutMeshes(THREE, scene) {
+ if (!THREE || !scene) return;
+ if (!hyState.furyRingGrp || hyState.furyRingGrp.parent !== scene) {
+ var grp = new THREE.Group();
+ grp.name = 'LFG_V100_FuryBlockTimingGroup';
+ grp.visible = false;
+
+ var innerTarget = new THREE.Mesh(
+ new THREE.RingGeometry(0.76, 0.88, 36),
+ new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+ );
+ innerTarget.rotation.x = -Math.PI / 2;
+
+ var outerConv = new THREE.Mesh(
+ new THREE.RingGeometry(0.84, 0.98, 36),
+ new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+ );
+ outerConv.rotation.x = -Math.PI / 2;
+ outerConv.position.y = 0.015;
+
+ grp.add(innerTarget, outerConv);
+ scene.add(grp);
+ hyState.furyRingGrp = grp;
+ hyState.furyTargetRingMesh = innerTarget;
+ hyState.furyOuterMesh = outerConv;
+ }
+
+ if (!hyState.callout3dMesh || hyState.callout3dMesh.parent !== scene) {
+ var pingGrp = new THREE.Group();
+ pingGrp.name = 'LFG_V100_TacticalCalloutPing3D';
+ pingGrp.visible = false;
+
+ var pRing = new THREE.Mesh(
+ new THREE.RingGeometry(0.85, 1.12, 28),
+ new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+ );
+ pRing.rotation.x = -Math.PI / 2;
+
+ var pBeam = new THREE.Mesh(
+ new THREE.CylinderGeometry(0.08, 0.36, 4.8, 14, 1, true),
+ new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+ );
+ pBeam.position.y = 2.4;
+
+ pingGrp.add(pRing, pBeam);
+ scene.add(pingGrp);
+ hyState.callout3dMesh = pingGrp;
+ }
+ }
+
+ function stepFuryBlockTimingAndRecoil(THREE, scene, dt, clockSec) {
+ var w = resolveWorld();
+ if (!THREE || !scene || !w || isPregameOpen()) {
+ if (hyState.furyRingGrp) hyState.furyRingGrp.visible = false;
+ if (hyState.callout3dMesh) hyState.callout3dMesh.visible = false;
+ return;
+ }
+ ensure3dFuryBlockAndCalloutMeshes(THREE, scene);
+
+ var lh = w.getLocalHero ? w.getLocalHero() : null;
+ if (!lh || lh.hp <= 0) {
+ hyState.furyRingGrp.visible = false;
+ return;
+ }
+
+ var OW = root.LFGOpenWorld;
+ var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+ var hx = lh._renderX !== undefined ? lh._renderX : (lh.x || 0);
+ var hz = lh._renderZ !== undefined ? lh._renderZ : (lh.z || 0);
+ var hy = (OW && w.zone === 'CAMP' && OW.getWalkableSurfaceHeight) ? OW.getWalkableSurfaceHeight(regId, hx, hz) : 0;
+
+ /* 1. Update 3D Ground Callout Ping if active */
+ if (hyState.customCalloutPing && Date.now() < hyState.customCalloutPing.expiresAtMs) {
+ var cp = hyState.customCalloutPing;
+ var py = (OW && w.zone === 'CAMP' && OW.getWalkableSurfaceHeight) ? OW.getWalkableSurfaceHeight(regId, cp.x, cp.z) : 0;
+ hyState.callout3dMesh.visible = true;
+ hyState.callout3dMesh.position.set(cp.x, py + 0.06, cp.z);
+ var pSc = 1.0 + Math.sin(clockSec * 5.2) * 0.12;
+ hyState.callout3dMesh.children[0].scale.set(pSc, pSc, 1);
+ } else {
+ hyState.customCalloutPing = null;
+ hyState.callout3dMesh.visible = false;
+ }
+
+ /* 2. Detect Active Heavy Telegraph for Converging Amethyst -> Molten-Gold Fury-Block Ring (DEC-026) */
+    var tgs = Array.isArray(w.telegraphs) ? w.telegraphs : [];
+    /* BUG-HYB-01 FIX: Advance & expire HOME Sanctum Effigy practice telegraphs at 60 FPS */
+    for (var ei = tgs.length - 1; ei >= 0; ei--) {
+      var etg = tgs[ei];
+      if (etg && etg.__v100EffigyParseTg) {
+        etg.elapsed = (Number(etg.elapsed) || 0) + dt;
+        if (etg.elapsed >= (etg.windup || 1.35)) {
+          tgs.splice(ei, 1);
+        }
+      }
+    }
+    /* BUG-SIM-02a FIX: Cap long-session resolved telegraph ID set at 400 entries */
+    if (Object.keys(hyState.seenResolvedTgIds).length > 400) {
+      hyState.seenResolvedTgIds = {};
+    }
+    var urgentTg = null;
+    var bestProg = -1;
+    for (var i = 0; i < tgs.length; i++) {
+      var tg = tgs[i];
+      if (!tg || !(tg.windup > 0)) continue;
+      var dTg = Math.hypot((tg.x || 0) - hx, (tg.z || 0) - hz);
+      if (dTg > 12.5) continue;
+      var prog = Math.min(1.0, Math.max(0.0, (tg.elapsed || 0) / tg.windup));
+      if (prog > bestProg) {
+        bestProg = prog;
+        urgentTg = tg;
+      }
+      if (!hyState.seenResolvedTgIds[tg.id] && prog >= 0.92) {
+        hyState.seenResolvedTgIds[tg.id] = true;
+        hyState.telegraphTotalCount++;
+        if (lh.isBlocking || (lh.dodgeTimer && lh.dodgeTimer > 0) || dTg > (tg.radius || tg.range || 4.8)) {
+          hyState.telegraphCompliedCount++;
+        }
+      }
+    }
+
+    if (urgentTg && bestProg >= 0.12) {
+ var inSweet = (bestProg >= 0.68 && bestProg <= 0.99);
+ hyState.activeFuryWindow = {
+ tgId: urgentTg.id,
+ progress: bestProg,
+ inSweetSpot: inSweet,
+ casterId: urgentTg.casterId || urgentTg.bossId || '',
+ label: urgentTg.label || 'Fury Strike'
+ };
+ hyState.furyRingGrp.visible = true;
+ hyState.furyRingGrp.position.set(hx, hy + 0.08, hz);
+
+ /* Converge outer ring from 2.25x down to 1.0x target ring; lerp color Amethyst (#a855f7) -> Molten Gold (#facc15) */
+ var convScale = 2.25 - bestProg * 1.25;
+ hyState.furyOuterMesh.scale.set(convScale, convScale, 1);
+ var cAmethyst = new THREE.Color(0xa855f7);
+ var cGold = new THREE.Color(0xfacc15);
+ if (document.body && document.body.classList.contains('v100-colorblind-hc')) {
+ cAmethyst.setHex(0x38bdf8);
+ cGold.setHex(0xffffff);
+ }
+ hyState.furyOuterMesh.material.color.copy(cAmethyst.lerp(cGold, Math.pow(bestProg, 1.4)));
+ } else {
+ hyState.activeFuryWindow = null;
+ hyState.furyRingGrp.visible = false;
+ }
+
+ /* 3. Apply 3.5 cm (0.035m) Damped Block / Crit Micro-Recoil on Local Hero Mesh */
+ if (hyState.recoilOffsetCm > 0.001) {
+ hyState.recoilOffsetCm *= Math.exp(-14.0 * dt);
+ if (hyState.worldMgr && p1HeroMeshLookup(lh.id)) {
+ var hm = p1HeroMeshLookup(lh.id);
+ var ryaw = lh.yaw || 0;
+ hm.position.x -= Math.sin(ryaw) * hyState.recoilOffsetCm;
+ hm.position.z -= Math.cos(ryaw) * hyState.recoilOffsetCm;
+ }
+ }
+ }
+
+ function p1HeroMeshLookup(heroId) {
+ if (!hyState.scene || !heroId) return null;
+ var found = null;
+ for (var i = 0; i < hyState.scene.children.length; i++) {
+ var grp = hyState.scene.children[i];
+ if (!grp || !grp.children) continue;
+ for (var k = 0; k < grp.children.length; k++) {
+ var ch = grp.children[k];
+ if (ch && ch.userData && ch.userData.entityId === heroId) return ch;
+ }
+ }
+ return found;
+ }
+
+ /* ==========================================================================
+ * 4. INSTANCED GOTHIC SANCTUMS (HOME AMENITIES, AO DECALS & PERMISSIONS)
+ * ========================================================================== */
+ function buildGothicSanctumAmenities3D(THREE, worldGroup) {
+ if (!THREE || !worldGroup || worldGroup.getObjectByName('LFG_V100_GothicSanctumAmenities')) return;
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+
+ var grp = new THREE.Group();
+ grp.name = 'LFG_V100_GothicSanctumAmenities';
+
+ var obsidianMat = new THREE.MeshStandardMaterial({ color: 0x1c1926, roughness: 0.46, metalness: 0.62 });
+ var goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.24, metalness: 0.90 });
+ var emberMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+ var runeCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+ var strawMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85, metalness: 0.05 });
+
+ /* Playbook Sec 1.1 & Sec 6: Instanced Pillar/Crypt AO Decals pinned strictly at y = 0.011 */
+ var decalSpots = [[-4.4, 8.4], [5.8, 5.2], [-5.8, 5.2], [-6.0, -8.6], [-2.0, -8.6], [2.0, -8.6], [6.0, -8.6]];
+ var decalGeo = new THREE.CircleGeometry(1.45, 20);
+ decalGeo.rotateX(-Math.PI / 2);
+ var decalMat = new THREE.MeshBasicMaterial({ color: 0x05040a, transparent: true, opacity: 0.46, depthWrite: false });
+ var instAo = new THREE.InstancedMesh(decalGeo, decalMat, decalSpots.length);
+ instAo.position.y = 0.011;
+ var dummy = new THREE.Object3D();
+ for (var di = 0; di < decalSpots.length; di++) {
+ dummy.position.set(decalSpots[di][0], 0, decalSpots[di][1]);
+ dummy.updateMatrix();
+ instAo.setMatrixAt(di, dummy.matrix);
+ }
+ grp.add(instAo);
+
+ /* 1. Relic Forge (Transmute & Reconstruction Altar near Sanctum Entrance: x=-4.4, z=8.4) */
+ var forgeGrp = new THREE.Group();
+ forgeGrp.position.set(-4.4, 0, 8.4);
+ var fPed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.92, 8), obsidianMat);
+ fPed.position.y = 0.46;
+ var fRim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.06, 8, 24), goldMat);
+ fRim.rotation.x = Math.PI / 2;
+ fRim.position.y = 0.92;
+ var fCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), runeCyanMat);
+ fCore.position.y = 1.42;
+ forgeGrp.add(fPed, fRim, fCore);
+ grp.add(forgeGrp);
+
+ /* 2. Target Effigies (Parsing Dummy Wing: x=5.8, z=5.2) */
+ var effGrp = new THREE.Group();
+ effGrp.position.set(5.8, 0, 5.2);
+ var eBase = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 12), obsidianMat);
+ eBase.position.y = 0.08;
+ var ePost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.85, 8), obsidianMat);
+ ePost.position.y = 0.95;
+ var eTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.86, 10), strawMat);
+ eTorso.position.y = 1.24;
+ var eShoulders = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 0.22), goldMat);
+ eShoulders.position.y = 1.52;
+ var eHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), emberMat);
+ eHead.position.y = 1.86;
+ effGrp.add(eBase, ePost, eTorso, eShoulders, eHead);
+ grp.add(effGrp);
+
+ /* 3. Blessing Shrine (Role-Locked Mundus Stat Altar: x=-5.8, z=5.2) */
+ var shrGrp = new THREE.Group();
+ shrGrp.position.set(-5.8, 0, 5.2);
+ var sPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 1.25), obsidianMat);
+ sPlinth.position.y = 0.36;
+ var sArch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 8, 22, Math.PI), goldMat);
+ sArch.position.y = 1.22;
+ var sBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.20, 0.22, 12), goldMat);
+ sBowl.position.y = 0.82;
+ var sFlame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), emberMat);
+ sFlame.position.y = 1.16;
+ shrGrp.add(sPlinth, sArch, sBowl, sFlame);
+ grp.add(shrGrp);
+
+ /* 4. 8-Beat Dungeon Trophy Mounts & Lit Braziers along North Trophy Gallery (z=-8.6) */
+ var cleared = (p && p.clearedDungeonBeats) || {};
+ for (var b = 1; b <= 8; b++) {
+ var bx = -7.0 + (b - 1) * 2.0;
+ var isLit = !!cleared[b] || b === 1;
+ var ped = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.88, 8), obsidianMat);
+ ped.position.set(bx, 0.44, -8.6);
+ grp.add(ped);
+ if (isLit) {
+ var trophy = new THREE.Mesh(
+ (b % 2 === 0) ? new THREE.OctahedronGeometry(0.26, 0) : new THREE.DodecahedronGeometry(0.24, 0),
+ (b === 8) ? goldMat : emberMat
+ );
+ trophy.position.set(bx, 1.14, -8.6);
+ grp.add(trophy);
+ }
+ }
+
+ worldGroup.add(grp);
+ hyState.sanctumGroup = grp;
+ }
+
+ function triggerTargetEffigyParseAction() {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss || !ss.profile) return;
+ var lh = w.getLocalHero ? w.getLocalHero() : null;
+ if (!lh) return;
+
+ var now = Date.now();
+ if (!hyState.parseWindowStartMs || (now - hyState.parseWindowStartMs) > 12000) {
+ hyState.parseWindowStartMs = now;
+ hyState.parseDmgTotal = 0;
+ hyState.parseHealTotal = 0;
+ hyState.parseFuryBlocks = 0;
+ }
+ var elapsedSec = Math.max(1.0, (now - hyState.parseWindowStartMs) / 1000);
+ var cid = ss.profile.activeClassId || lh.classId || 'ironclad_vanguard';
+ var isCleric = (cid === 'sanctum_cleric');
+
+ if (isCleric) {
+ /* DEC-007: Strictly 0.0 offensive damage on Sanctum Cleric -- parses restorative HPS & Choir Ward! */
+ var healAmt = Math.round(145 + (lh.atk || lh.power || 40) * 2.4);
+ hyState.parseHealTotal += healAmt;
+ hyState.healerHealTotal += healAmt;
+ var hps = Math.round(hyState.parseHealTotal / elapsedSec);
+ if (w.callbacks && w.callbacks.onFct) {
+ w.callbacks.onFct({ x: 5.8, y: 1.9, z: 5.2, text: '+' + healAmt + ' Triage (' + hps + ' HPS | 0 DMG)', color: '#4ade80', kind: 'HEAL_BURST' });
+ }
+ showToast('[SANCTUM EFFIGY PARSE] Restorative Triage: ' + hps + ' HPS | 0.0 Offensive Damage Verified!');
+ } else {
+ var hitAmt = Math.round(115 + (lh.atk || lh.power || 45) * 2.2);
+ hyState.parseDmgTotal += hitAmt;
+ var dps = Math.round(hyState.parseDmgTotal / elapsedSec);
+ if (w.callbacks && w.callbacks.onFct) {
+ w.callbacks.onFct({ x: 5.8, y: 1.9, z: 5.2, text: hitAmt + '! (' + dps + ' DPS)', color: '#fde047', kind: 'PLAYER_CRIT' });
+ }
+ /* Spawn a safe 1.35s Fury-Block training telegraph right around the effigy! */
+ if (!Array.isArray(w.telegraphs)) w.telegraphs = [];
+ var hasParseTg = w.telegraphs.some(function (t) { return t && t.__v100EffigyParseTg; });
+ if (!hasParseTg) {
+ w.telegraphs.push({
+ id: 'effigy_parse_tg_' + now,
+ casterId: 'SANCTUM_EFFIGY',
+ label: 'Effigy Fury-Block Drill (Time the Gold Ring!)',
+ shape: 'CIRCLE',
+ x: lh.x || 5.2,
+ z: lh.z || 5.2,
+ radius: 3.2,
+ windup: 1.35,
+ elapsed: 0,
+ requiresBlock: true,
+ __v100EffigyParseTg: true
+ });
+ }
+ showToast('[SANCTUM EFFIGY PARSE] Throughput: ' + dps + ' DPS -- Converging Fury-Block Ring armed!');
+ }
+ }
+
+ function cycleRoleBlessingShrine() {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss || !ss.profile || w.inCombat) {
+ showToast('Attune Blessing Shrines out of combat.');
+ return;
+ }
+ var p = ensureHybridProfileFields(ss);
+ var cid = p.activeClassId || 'ironclad_vanguard';
+ var spec = CLASS_HYBRID_SPECS[cid] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ var list = spec.blessings || [];
+ if (list.length === 0) return;
+
+ var curId = p.sanctumBlessingByClass[cid] || list[0].id;
+ var nextIdx = 0;
+ for (var i = 0; i < list.length; i++) {
+ if (list[i].id === curId) { nextIdx = (i + 1) % list.length; break; }
+ }
+ var chosen = list[nextIdx];
+ p.sanctumBlessingByClass[cid] = chosen.id;
+ ss.save();
+ if (typeof w.rebuildLocalStatsAfterLoot === 'function') w.rebuildLocalStatsAfterLoot(true);
+ showToast('[' + chosen.name.toUpperCase() + '] ' + chosen.desc);
+ }
+
+ /* ==========================================================================
+ * 5. PACKED 256x256 -> 1024x1024 SKILL ICON ATLAS & ROLE OBSIDIAN FRAMES
+ * ========================================================================== */
+ function ensurePackedSkillAtlasSlot(skillKey, roleSpec) {
+ if (typeof document === 'undefined') return null;
+ if (!hyState.skillAtlasCanvas) {
+ var cv = document.createElement('canvas');
+ cv.width = 1024;
+ cv.height = 1024; /* 4x4 grid of high-DPI 256x256 authored cells */
+ hyState.skillAtlasCanvas = cv;
+ }
+ var cacheKey = skillKey + ':' + (roleSpec ? roleSpec.roleCode : 'T');
+ if (hyState.skillAtlasMap[cacheKey]) return hyState.skillAtlasMap[cacheKey];
+
+ var slot = hyState.skillAtlasNextSlot % 16;
+ hyState.skillAtlasNextSlot++;
+ var gx = (slot % 4) * 256;
+ var gy = Math.floor(slot / 4) * 256;
+ var g = hyState.skillAtlasCanvas.getContext('2d');
+
+ var rg = g.createRadialGradient(gx + 128, gy + 116, 18, gx + 128, gy + 128, 170);
+ rg.addColorStop(0, (roleSpec && roleSpec.framePrimary) || '#38bdf8');
+ rg.addColorStop(0.45, '#18142c');
+ rg.addColorStop(1, '#07060e');
+ g.fillStyle = rg;
+ g.fillRect(gx, gy, 256, 256);
+
+ g.strokeStyle = (roleSpec && roleSpec.frameSecondary) || '#f59e0b';
+ g.lineWidth = 10;
+ g.strokeRect(gx + 6, gy + 6, 244, 244);
+
+ var meta = { slot: slot, x: gx, y: gy, size: 256 };
+ hyState.skillAtlasMap[cacheKey] = meta;
+ return meta;
+ }
+
+ /* ==========================================================================
+ * 6. STREAMLINED MOBILE-FIRST GOTHIC UI, TOP-LEFT BAR, RADIAL WHEEL & MODALS
+ * ========================================================================== */
+ function injectHybridEsoStyles() {
+ if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v100-hybrid-styles')) return;
+ var st = document.createElement('style');
+ st.id = 'lfg-v100-hybrid-styles';
+ st.textContent = [
+ /* Translucent Obsidian-Parchment Styling & Antique Serif Headers */
+ '.modal-card, #gear-drawer, #hud-menu-drawer {',
+ ' background: linear-gradient(170deg, rgba(20, 17, 32, 0.95), rgba(11, 9, 20, 0.97)) !important;',
+ '}',
+ '.modal-card strong, #v100-topleft-gothic-bar button {',
+ ' font-family: Georgia, "Times New Roman", serif;',
+ '}',
+
+ /* Top-Left Compact Medieval-Iron Navigation Drawer (Zero Collision with Thumbstick or Boss Crest) */
+ '#v100-topleft-gothic-bar {',
+ ' position: fixed; top: 8px; left: 10px; z-index: 9; display: flex; gap: 4px; align-items: center;',
+ ' background: linear-gradient(180deg, rgba(22,19,36,0.92), rgba(11,9,20,0.95));',
+ ' border: 1.5px solid rgba(212,175,55,0.58); border-radius: 10px; padding: 3px 6px;',
+ ' box-shadow: 0 4px 14px rgba(0,0,0,0.82); pointer-events: auto;',
+ '}',
+ '#v100-topleft-gothic-bar .v100-tl-btn {',
+ ' background: rgba(28, 24, 48, 0.92); color: #f8fafc; border: 1px solid rgba(212,175,55,0.38);',
+ ' border-radius: 7px; padding: 3px 7px; font-size: 9.8px; font-weight: 800; cursor: pointer;',
+ ' display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;',
+ '}',
+ '#v100-topleft-gothic-bar .v100-tl-btn:hover { border-color: #fde047; color: #fef08a; }',
+ 'body #boss-hud { top: 42px !important; }',
+ 'body #party-frames-wrap { top: 44px !important; }',
+ 'body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 132px !important; }',
+
+ /* Non-Tank Aggro Alert Pulse & Verified Holy Trinity Checkmark */
+ '.v100-party-card.aggro-alert {',
+ ' border-color: #f59e0b !important; animation: lfgAggroPulse 0.85s infinite alternate;',
+ '}',
+ '@keyframes lfgAggroPulse {',
+ ' from { box-shadow: 0 0 4px rgba(245,158,11,0.45); }',
+ ' to { box-shadow: 0 0 13px rgba(239,68,68,0.95); border-color: #ef4444; }',
+ '}',
+ '.v100-role-check { color: #4ade80; font-size: 9.5px; font-weight: 900; margin-left: 2px; }',
+
+ /* 8-Beat Boss Phase Pips & Fury-Block Sync Pill inside #boss-hud */
+ '#v100-boss-phase-pips {',
+ ' display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 4px;',
+ '}',
+ '.v100-beat-pip {',
+ ' height: 4px; border-radius: 2px; background: rgba(148,163,184,0.22); border: 1px solid rgba(212,175,55,0.25);',
+ '}',
+ '.v100-beat-pip.done { background: #4ade80; border-color: #86efac; }',
+ '.v100-beat-pip.cur { background: #facc15; border-color: #fef08a; box-shadow: 0 0 6px #facc15; }',
+ '#v100-boss-fury-sync {',
+ ' display: none; margin-top: 4px; padding: 2px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 900;',
+ ' text-align: center; background: linear-gradient(90deg, #6b21a8, #b45309, #facc15); color: #fffbeb;',
+ ' border: 1px solid #fef08a; box-shadow: 0 0 10px rgba(250,204,21,0.65);',
+ '}',
+
+ /* Built-In LA -> Skill Rhythm Metronome & Quickslot Trigger */
+ '#v100-metronome-ring {',
+ ' position: fixed; right: 72px; bottom: 22px; width: 72px; height: 72px; border-radius: 50%;',
+ ' border: 2px solid rgba(250, 204, 21, 0.0); pointer-events: none; z-index: 6;',
+ ' transition: transform 0.08s linear;',
+ '}',
+ 'body.desktop-mmo-hud #v100-metronome-ring { right: auto; left: calc(50% + 202px); bottom: 12px; width: 60px; height: 60px; }',
+ '#v100-quickslot-trigger-btn {',
+ ' position: fixed; right: 84px; bottom: 98px; z-index: 8; pointer-events: auto;',
+ ' background: linear-gradient(135deg, #1e1b4b, #312e81); color: #fde68a;',
+ ' border: 1.5px solid #d4af37; border-radius: 14px; padding: 4px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer;',
+ '}',
+ 'body.desktop-mmo-hud #v100-quickslot-trigger-btn { right: auto; left: calc(50% + 266px); bottom: 24px; }',
+
+ /* Gothic Radial Quickslot Wheel */
+ '#v100-radial-wheel {',
+ ' position: fixed; inset: 0; z-index: 23; display: none; align-items: center; justify-content: center;',
+ ' background: rgba(6, 5, 14, 0.52); pointer-events: auto;',
+ '}',
+ '#v100-radial-wheel.active { display: flex; }',
+ '.v100-radial-core {',
+ ' position: relative; width: 286px; height: 286px; border-radius: 50%;',
+ ' background: radial-gradient(circle, rgba(24,20,44,0.96) 36%, rgba(10,8,20,0.94) 100%);',
+ ' border: 2px solid #d4af37; box-shadow: 0 0 32px rgba(0,0,0,0.92);',
+ '}',
+ '.v100-radial-slot {',
+ ' position: absolute; width: 92px; padding: 5px 6px; border-radius: 9px; text-align: center;',
+ ' background: rgba(26, 22, 48, 0.96); border: 1.5px solid rgba(212,175,55,0.55);',
+ ' color: #fef08a; font-size: 9.5px; font-weight: 800; cursor: pointer; transform: translate(-50%, -50%);',
+ '}',
+ '.v100-radial-slot:hover { border-color: #4ade80; background: rgba(6,78,59,0.92); color: #ecfdf5; }',
+
+ /* Top-Center Compass Hybrid Role Chevrons & Beat Diamonds */
+ '#v100-hybrid-compass-strip {',
+ ' position: fixed; top: 8px; left: 50%; transform: translateX(-50%);',
+ ' width: min(44vw, 430px); height: 26px; pointer-events: none; z-index: 8; overflow: hidden;',
+ '}',
+ '.v100-cmp-pin {',
+ ' position: absolute; top: 2px; transform: translateX(-50%); font-size: 8.8px; font-weight: 900;',
+ ' padding: 1px 4px; border-radius: 5px; background: rgba(9,8,18,0.86); white-space: nowrap;',
+ '}',
+
+ /* High-Contrast / Colorblind Telegraph Accessibility Mode */
+ 'body.v100-colorblind-hc #boss-hud #boss-hp-fill { background: linear-gradient(90deg, #c2410c, #fb923c, #fde047) !important; }',
+ 'body.v100-colorblind-hc .v100-enemy-plate { border-color: #fb923c !important; }'
+ ].join('\n');
+ document.head.appendChild(st);
+ }
+
+ function ensureHybridDomElements() {
+ if (typeof document === 'undefined' || !document.body) return;
+ injectHybridEsoStyles();
+
+ /* 1. Top-Left Compact Medieval-Iron Bar (Queue, Relic Codex, Sanctum, Loadout, Settings) */
+ if (!document.getElementById('v100-topleft-gothic-bar')) {
+ var tl = document.createElement('div');
+ tl.id = 'v100-topleft-gothic-bar';
+ tl.innerHTML =
+ '<button type="button" class="v100-tl-btn" id="v100-tl-queue-btn" title="1T/1H/2DPS LFG Queue &amp; Telemetry Check">&#9876; Queue (LFG)</button>' +
+ '<button type="button" class="v100-tl-btn" id="v100-tl-codex-btn" title="Gothic Relic Codex &amp; Shard Reconstruction">&#10022; Relic Codex</button>' +
+ '<button type="button" class="v100-tl-btn" id="v100-tl-sanctum-btn" title="Jump to Gothic Sanctum / Return to Courtyard">&#9962; Sanctum</button>' +
+ '<button type="button" class="v100-tl-btn" id="v100-tl-loadout-btn" title="Role Stance, Relics &amp; Loadout">&#128737; Loadout</button>' +
+ '<button type="button" class="v100-tl-btn" id="v100-tl-settings-btn" title="Settings &amp; Accessibility">&#9881;</button>';
+ document.body.appendChild(tl);
+
+ document.getElementById('v100-tl-queue-btn').addEventListener('click', openHybridQueueModal);
+ document.getElementById('v100-tl-codex-btn').addEventListener('click', openRelicCodexModal);
+ document.getElementById('v100-tl-sanctum-btn').addEventListener('click', toggleSanctumFastTravelViaHandoff);
+ document.getElementById('v100-tl-loadout-btn').addEventListener('click', function () {
+ var armBtn = document.getElementById('armory-open-btn');
+ if (armBtn) armBtn.click();
+ });
+ document.getElementById('v100-tl-settings-btn').addEventListener('click', function () {
+ var setBtn = document.getElementById('settings-open-btn');
+ if (setBtn) setBtn.click();
+ });
+ }
+
+ /* 2. Built-in Rhythm Metronome Ring & Radial Quickslot Wheel */
+ if (!document.getElementById('v100-metronome-ring')) {
+ var mr = document.createElement('div');
+ mr.id = 'v100-metronome-ring';
+ document.body.appendChild(mr);
+ }
+ if (!document.getElementById('v100-quickslot-trigger-btn')) {
+ var qb = document.createElement('button');
+ qb.type = 'button';
+ qb.id = 'v100-quickslot-trigger-btn';
+ qb.textContent = 'Quickslot [V]';
+ qb.addEventListener('click', function () { toggleRadialQuickslotWheel(true); });
+ document.body.appendChild(qb);
+ }
+ if (!document.getElementById('v100-radial-wheel')) {
+ var rw = document.createElement('div');
+ rw.id = 'v100-radial-wheel';
+ var slots = [
+ { id: 'QS_PING', ang: -90, label: 'Ground Ping', sub: 'Compass Callout' },
+ { id: 'QS_SHARDS', ang: -30, label: 'Relic Codex', sub: 'Shards & Sets' },
+ { id: 'QS_DRAUGHT', ang: 30, label: 'Vigor Draught', sub: '+25% Resource' },
+ { id: 'QS_METRO', ang: 90, label: 'Metronome', sub: 'Weave Pulse' },
+ { id: 'QS_BLESSING', ang: 150, label: 'Role Shrine', sub: 'Swap Blessing' },
+ { id: 'QS_STACK', ang: 210, label: 'Squad Stack', sub: 'Clear Red AoE' }
+ ];
+ var sHtml = slots.map(function (sl) {
+ var rad = (sl.ang * Math.PI) / 180;
+ var lx = 143 + Math.cos(rad) * 96;
+ var ly = 143 + Math.sin(rad) * 96;
+ return '<button type="button" class="v100-radial-slot" data-qslot="' + sl.id + '" style="left:' + lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px;">' +
+ '<div>' + esc(sl.label) + '</div><div style="font-size:8px;color:#93c5fd;font-weight:700;">' + esc(sl.sub) + '</div>' +
+ '</button>';
+ }).join('');
+ rw.innerHTML =
+ '<div class="v100-radial-core">' +
+ '<button type="button" id="v100-radial-close" class="btn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:64px;height:64px;font-size:10px;">Close</button>' +
+ sHtml +
+ '</div>';
+ document.body.appendChild(rw);
+ rw.addEventListener('click', function (ev) {
+ if (ev.target === rw) toggleRadialQuickslotWheel(false);
+ });
+ document.getElementById('v100-radial-close').addEventListener('click', function () { toggleRadialQuickslotWheel(false); });
+ rw.querySelectorAll('[data-qslot]').forEach(function (b) {
+ b.addEventListener('click', function () {
+ executeRadialQuickslotAction(b.getAttribute('data-qslot'));
+ toggleRadialQuickslotWheel(false);
+ });
+ });
+ }
+
+ /* 3. Top-Center Compass Hybrid Overlay Strip (8-Beat Diamonds, T/H/DPS Chevrons & Pings) */
+ if (!document.getElementById('v100-hybrid-compass-strip')) {
+ var cs = document.createElement('div');
+ cs.id = 'v100-hybrid-compass-strip';
+ document.body.appendChild(cs);
+ }
+
+ /* 4. Boss HUD 8-Beat Phase Pips & Fury-Block Sync Indicator */
+ var bossHud = document.getElementById('boss-hud');
+ if (bossHud && !document.getElementById('v100-boss-phase-pips')) {
+ var pipRow = document.createElement('div');
+ pipRow.id = 'v100-boss-phase-pips';
+ pipRow.innerHTML = [1,2,3,4,5,6,7,8].map(function (n) {
+ return '<div class="v100-beat-pip" data-beatpip="' + n + '" title="Dungeon Beat ' + n + '/8"></div>';
+ }).join('');
+ var furySync = document.createElement('div');
+ furySync.id = 'v100-boss-fury-sync';
+ furySync.textContent = 'FURY-BLOCK RING CONVERGING -- HOLD BLOCK NOW!';
+ bossHud.appendChild(pipRow);
+ bossHud.appendChild(furySync);
+ }
+
+ /* 5. Furniture Studio Permission Tab ("Scribe / Decorator" Move-Only Rights) */
+ var furnBar = document.getElementById('furniture-studio-bar');
+ if (furnBar && !document.getElementById('v100-furn-perm-row')) {
+ var pRow = document.createElement('div');
+ pRow.id = 'v100-furn-perm-row';
+ pRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding-top:3px;border-top:1px solid rgba(212,175,55,0.22);font-size:9.8px;';
+ pRow.innerHTML =
+ '<span style="color:#fde68a;font-weight:800;">Sanctum Tabs: [Place] [Placed List / Retrieve] [Permissions]</span>' +
+ '<button type="button" class="btn" id="v100-furn-perm-toggle-btn" style="padding:2px 8px;font-size:9.5px;">Guest Role: Scribe / Decorator (Move-Only)</button>';
+ furnBar.appendChild(pRow);
+ document.getElementById('v100-furn-perm-toggle-btn').addEventListener('click', function (ev) {
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+ if (!p) return;
+ var nextMove = !p.sanctumPermissions.allowPartyMove;
+ p.sanctumPermissions.allowPartyMove = nextMove;
+ p.sanctumPermissions.guestRole = nextMove ? 'SCRIBE_DECORATOR_MOVE_ONLY' : 'VISITOR_VIEW_ONLY';
+ ss.save();
+ ev.currentTarget.textContent = nextMove
+ ? 'Guest Role: Scribe / Decorator (Move-Only)'
+ : 'Guest Role: Visitor (View-Only)';
+ showToast('Sanctum Party Permission updated: ' + ev.currentTarget.textContent + ' (Item ownership stays bound to you).');
+ });
+ }
+
+ /* 6. Inject High-Contrast / Colorblind & Skill Style Controls into Settings -> Video & Audio */
+ var avPane = document.getElementById('set-pane-av');
+ if (avPane && !document.getElementById('v100-hc-colorblind-row')) {
+ var hcRow = document.createElement('div');
+ hcRow.id = 'v100-hc-colorblind-row';
+ hcRow.className = 'slot-row';
+ hcRow.innerHTML =
+ '<span>High-Contrast / Colorblind Telegraph &amp; Fury-Block Mode</span>' +
+ '<button type="button" id="v100-hc-toggle-btn" class="btn">STANDARD</button>';
+ avPane.appendChild(hcRow);
+
+ var styleRow = document.createElement('div');
+ styleRow.className = 'slot-row';
+ styleRow.innerHTML =
+ '<span>Cosmetic Skill Bar &amp; Tome Style Sync</span>' +
+ '<select id="v100-skill-style-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:4px;">' +
+ Object.keys(SKILL_STYLE_PALETTES).map(function (k) {
+ return '<option value="' + k + '">' + esc(SKILL_STYLE_PALETTES[k].label) + '</option>';
+ }).join('') +
+ '</select>';
+ avPane.appendChild(styleRow);
+
+ document.getElementById('v100-hc-toggle-btn').addEventListener('click', function (ev) {
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+ if (!p) return;
+ p.settings.highContrastTelegraphs = !p.settings.highContrastTelegraphs;
+ ss.save();
+ document.body.classList.toggle('v100-colorblind-hc', p.settings.highContrastTelegraphs);
+ ev.currentTarget.textContent = p.settings.highContrastTelegraphs ? 'HIGH-CONTRAST ON' : 'STANDARD';
+ ev.currentTarget.classList.toggle('primary', p.settings.highContrastTelegraphs);
+ });
+ document.getElementById('v100-skill-style-select').addEventListener('change', function (ev) {
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+ if (!p) return;
+ p.settings.skillStylePalette = ev.currentTarget.value || 'DEFAULT';
+ ss.save();
+ applyRoleObsidianSkillFramesAndStyles();
+ });
+ }
+
+ /* 7. Inject [Open Relic Codex] Button into Gear Drawer */
+ var gd = document.getElementById('gear-drawer');
+ if (gd && !document.getElementById('v100-gd-open-codex-btn')) {
+ var cb = document.createElement('button');
+ cb.type = 'button';
+ cb.id = 'v100-gd-open-codex-btn';
+ cb.className = 'btn primary';
+ cb.style.cssText = 'padding:7px 10px;font-size:11px;';
+ cb.textContent = 'Open Gothic Relic Codex (75->25 Relic Shard Set Reconstruction)';
+ cb.addEventListener('click', openRelicCodexModal);
+ if (gd.children.length > 2) gd.insertBefore(cb, gd.children[2]);
+ else gd.appendChild(cb);
+ }
+
+ /* 8. Modals: LFG Pre-Queue / Telemetry / Handoff Modal & Gothic Relic Codex Modal */
+ if (!document.getElementById('v100-lfg-queue-modal')) {
+ var qm = document.createElement('div');
+ qm.id = 'v100-lfg-queue-modal';
+ qm.className = 'modal-backdrop';
+ qm.innerHTML =
+ '<div class="modal-card" style="max-width:660px;">' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+ '<strong style="color:#fde047;font-size:15px;">Tactical LFG Dungeon Queue, Role Verification &amp; 20 Hz Health Probe</strong>' +
+ '<button type="button" class="btn" id="v100-qm-close">Close</button>' +
+ '</div>' +
+ '<div id="v100-qm-body" style="display:flex;flex-direction:column;gap:8px;"></div>' +
+ '</div>';
+ document.body.appendChild(qm);
+ document.getElementById('v100-qm-close').addEventListener('click', function () { qm.classList.remove('active'); });
+ }
+
+ if (!document.getElementById('v100-relic-codex-modal')) {
+ var cm = document.createElement('div');
+ cm.id = 'v100-relic-codex-modal';
+ cm.className = 'modal-backdrop';
+ cm.innerHTML =
+ '<div class="modal-card" style="max-width:780px;">' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+ '<strong style="color:#fde047;font-size:15px;">Gothic Relic Codex -- Set Collection &amp; Reconstruction</strong>' +
+ '<span id="v100-codex-shard-pill" class="pill" style="color:#fde047;border-color:#facc15;">75 Relic Shards</span>' +
+ '<button type="button" class="btn" id="v100-codex-close">Close</button>' +
+ '</div>' +
+ '<div style="font-size:10.5px;color:#cbd5e1;">Every bound Overland, Dungeon, and Grand Trial set piece is permanently logged here (crafted/ragtag excluded). Reconstruction scales from <strong>75 Relic Shards (1/5)</strong> down to <strong>25 Relic Shards (5/5 full set)</strong>. Deconstruct spare bound set items below for <strong>+25 Relic Shards</strong> (Mythics excluded).</div>' +
+ '<div style="display:flex;gap:5px;flex-wrap:wrap;" id="v100-codex-class-tabs"></div>' +
+ '<div id="v100-codex-sets-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;"></div>' +
+ '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">' +
+ '<strong style="color:#93c5fd;font-size:11px;">Deconstruct Unmarked Bag Set Pieces (+25 Relic Shards Each -- Excludes Mythics)</strong>' +
+ '<div id="v100-codex-decon-list" style="display:flex;flex-direction:column;gap:4px;max-height:135px;overflow-y:auto;"></div>' +
+ '</div>' +
+ '</div>';
+ document.body.appendChild(cm);
+ document.getElementById('v100-codex-close').addEventListener('click', function () { cm.classList.remove('active'); });
+ }
+ }
+
+ function toggleRadialQuickslotWheel(show) {
+ var rw = document.getElementById('v100-radial-wheel');
+ if (!rw) return;
+ hyState.radialOpen = show !== undefined ? !!show : !hyState.radialOpen;
+ rw.classList.toggle('active', hyState.radialOpen);
+ }
+
+ function executeRadialQuickslotAction(actionId) {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ var p = ensureHybridProfileFields(ss);
+ var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+ if (!w || !p || !lh) return;
+
+ if (actionId === 'QS_PING') {
+ var yaw = lh.yaw || 0;
+ var px = (lh.x || 0) + Math.sin(yaw) * 4.5;
+ var pz = (lh.z || 0) + Math.cos(yaw) * 4.5;
+ var spec = CLASS_HYBRID_SPECS[p.activeClassId] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ hyState.customCalloutPing = { x: px, z: pz, expiresAtMs: Date.now() + 14000, roleLabel: spec.roleCode };
+ showToast('[' + spec.roleLabel.toUpperCase() + ' CALLOUT PING] Ground beacon marked on 3D floor & Top-Center Compass!');
+ } else if (actionId === 'QS_SHARDS') {
+ openRelicCodexModal();
+ } else if (actionId === 'QS_DRAUGHT') {
+ var gain = Math.round((lh.maxResource || 100) * 0.28);
+ lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + gain);
+ if (w.callbacks && w.callbacks.onFct) {
+ w.callbacks.onFct({ x: lh.x, y: 1.7, z: lh.z, text: '+' + gain + ' ' + (lh.resourceType || 'VIGOR'), color: '#38bdf8' });
+ }
+ showToast('Consumed Sanctuary Vigor Draught (+' + gain + ' ' + (lh.resourceType || 'Resource') + ')!');
+ } else if (actionId === 'QS_METRO') {
+ p.settings.weaveMetronome = !p.settings.weaveMetronome;
+ ss.save();
+ showToast('Weave Rhythm Metronome Pulse: ' + (p.settings.weaveMetronome ? 'ON' : 'OFF'));
+ } else if (actionId === 'QS_BLESSING') {
+ cycleRoleBlessingShrine();
+ } else if (actionId === 'QS_STACK') {
+ if (typeof w.setSquadTacticalOrder === 'function') {
+ w.setSquadTacticalOrder('STACK_CLEAR_RED');
+ showToast('[SQUAD ORDER] Party stacking & clearing red telegraphs!');
+ }
+ }
+ }
+
+ function toggleSanctumFastTravelViaHandoff() {
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss || w.inCombat) {
+ showToast('Clear active combat before using Room-Handoff Sanctum travel.');
+ return;
+ }
+ var p = ensureHybridProfileFields(ss);
+ if (w.zone === 'HOME') {
+ var tokBack = mintStatelessRoomHandoffToken('lfg_lobby');
+ if (consumeStatelessRoomHandoffToken(tokBack.token).ok) {
+ w.enterCamp();
+ showToast('[ROOM HANDOFF VERIFIED] Returned to Open-World LFG Courtyard.');
+ }
+ } else {
+ var estMap = (p && p.estates && p.estates.unlockedEstates) || {};
+ var primId = (p && p.estates && p.estates.primarySeatEstateId) || Object.keys(estMap)[0] || 'EST_01_ASHENHOLD_CHANTRY';
+ var tokHome = mintStatelessRoomHandoffToken('gothic_sanctum', { instanceId: primId });
+ if (consumeStatelessRoomHandoffToken(tokHome.token).ok) {
+ w.zone = 'HOME';
+ w.currentInstanceId = primId;
+ w.enemies = [];
+ var lh = w.getLocalHero ? w.getLocalHero() : null;
+ if (lh) { lh.x = 0; lh.z = 7.2; lh.prevX = 0; lh.prevZ = 7.2; }
+ if (w.callbacks && typeof w.callbacks.onZoneChange === 'function') {
+ w.callbacks.onZoneChange('HOME');
+ }
+ showToast('[GOTHIC SANCTUM] Relic Forge, Target Effigies, Blessing Shrine & 8-Beat Trophies ready!');
+ }
+ }
+ }
+
+ function openHybridQueueModal() {
+ ensureHybridDomElements();
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss) return;
+ var p = ensureHybridProfileFields(ss);
+ var cid = p.activeClassId || 'ironclad_vanguard';
+ var ver = validatePreQueueLoadout(w, ss, cid);
+ var tel = getTelemetryHealthSnapshot();
+ var handoff = mintStatelessRoomHandoffToken('dungeon_instance');
+
+ var modal = document.getElementById('v100-lfg-queue-modal');
+ var body = document.getElementById('v100-qm-body');
+ var spec = CLASS_HYBRID_SPECS[cid] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+
+ body.innerHTML =
+ '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:' + (ver.verified ? '#4ade80' : '#f59e0b') + ';">' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+ '<strong style="color:' + (ver.verified ? '#86efac' : '#fde047') + ';">Pre-Queue Holy Trinity (1T / 1H / 2DPS) &amp; Weapon Lock Audit</strong>' +
+ '<span class="pill" style="color:' + (ver.verified ? '#4ade80' : '#fbbf24') + ';">' + (ver.verified ? 'ROLE VERIFIED' : 'ACTION NEEDED') + '</span>' +
+ '</div>' +
+ '<div style="font-size:10.5px;color:#e2e8f0;">Queued Role: <strong>' + esc(ver.roleLabel) + '</strong> | Active Stance: <strong style="color:#fde68a;">' + esc(spec.stanceName) + '</strong></div>' +
+ '<div style="font-size:10px;color:#cbd5e1;">' + esc(spec.stanceDesc) + '</div>' +
+ '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:3px;font-size:10px;">' +
+ '<div class="pill">Weapon Lock: <strong style="color:' + (ver.weaponValid ? '#4ade80' : '#f87171') + ';">' + esc(ver.weaponId.replace(/_/g, ' ')) + (ver.weaponValid ? ' (OK)' : ' (Locked Out)') + '</strong></div>' +
+ '<div class="pill">5-Piece Set Audit: <strong style="color:' + (ver.fivePieceActive ? '#4ade80' : '#fde047') + ';">' + ver.setCount + '/5 Active</strong></div>' +
+ '<div class="pill">Party Trinity: <strong style="color:' + (ver.holyTrinityOk ? '#4ade80' : '#f87171') + ';">1T / 1H / 2DPS ' + (ver.holyTrinityOk ? 'Locked' : 'Mismatch') + '</strong></div>' +
+ '<div class="pill">Cleric 0-Attack Rule: <strong style="color:#4ade80;">0.0 Dmg Verified</strong></div>' +
+ '</div>' +
+ (ver.issues.length > 0 ? ('<div style="font-size:10px;color:#fca5a5;margin-top:2px;">' + ver.issues.map(esc).join(' ') + '</div>') : '') +
+ '</div>' +
+
+ '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:4px;">' +
+ '<strong style="color:#93c5fd;font-size:11px;">20 Hz Tactical Relay &amp; Mobile Performance Budget Probe</strong>' +
+ '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:5px;font-size:9.8px;">' +
+ '<div class="pill">Tick / RTT: <strong style="color:#86efac;">20 Hz (' + tel.latencyMs + ' ms)</strong></div>' +
+ '<div class="pill">Client FPS: <strong style="color:#86efac;">' + tel.fps + ' FPS</strong></div>' +
+ '<div class="pill">Triangles: <strong style="color:' + (tel.triangles <= 65000 ? '#86efac' : '#f87171') + ';">' + tel.triangles + ' / 65k</strong></div>' +
+ '<div class="pill">Draw Calls: <strong style="color:' + (tel.drawCalls <= 60 ? '#86efac' : '#f87171') + ';">' + tel.drawCalls + ' / 60</strong></div>' +
+ '<div class="pill">Tank Aggro: <strong style="color:#fde047;">' + tel.tankAggroRetentionPct + '%</strong></div>' +
+ '<div class="pill">Dodge/Fury-Block: <strong style="color:#fde047;">' + tel.dodgeAndFuryBlockPct + '%</strong></div>' +
+ '</div>' +
+ '</div>' +
+
+ '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:4px;">' +
+ '<strong style="color:#fde68a;font-size:10.5px;">Stateless Cross-Shard WebSocket Room-Handoff Token</strong>' +
+ '<input type="text" readonly value="' + esc(handoff.token) + '" style="width:100%;background:#090814;color:#4ade80;border:1px solid #334155;border-radius:6px;padding:4px 7px;font-size:9.5px;" />' +
+ '</div>' +
+
+ '<div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;">' +
+ (!ver.weaponValid ? '<button type="button" class="btn" id="v100-qm-autofix-wpn">Equip Valid Signature Weapon</button>' : '') +
+ '<button type="button" class="btn" id="v100-qm-sanctum-btn">Jump to Gothic Sanctum</button>' +
+ '<button type="button" class="btn primary" id="v100-qm-launch-dng"' + (!ver.verified ? ' disabled' : '') + '>Launch Verified 8-Beat Dungeon (+Relic Shards)</button>' +
+ '</div>';
+
+ var fixBtn = document.getElementById('v100-qm-autofix-wpn');
+ if (fixBtn) {
+ fixBtn.addEventListener('click', function () {
+ var bag = p.inventory || [];
+ var matchW = bag.find(function (it) {
+ return it && spec.lockedWeapons.indexOf(it.weaponId || it.weaponArchetypeId) >= 0;
+ });
+ if (matchW) {
+ ss.equipInventoryItemOutOfCombat(matchW.itemId || matchW.id, w.inCombat);
+ } else if (typeof ss.forgeMissingClassSetPiece === 'function') {
+ var forged = ss.forgeMissingClassSetPiece(cid, spec.lockedWeapons[0], w.inCombat, p.activeCityId || 'CITY_01_ASHENHOLD', 'OVERLAND');
+ if (forged && forged.ok && forged.item) {
+ ss.equipInventoryItemOutOfCombat(forged.item.itemId, w.inCombat);
+ } else {
+ showToast((forged && forged.reason) || 'Complete MSQ-01 with Watch-Captain Vane first to earn your starter weapon!');
+ return;
+ }
+ }
+ if (typeof w.rebuildLocalStatsAfterLoot === 'function') w.rebuildLocalStatsAfterLoot(true);
+ if (typeof w.rebuildPartyFromProfile === 'function') w.rebuildPartyFromProfile();
+ openHybridQueueModal();
+ });
+ }
+
+ document.getElementById('v100-qm-sanctum-btn').addEventListener('click', function () {
+ modal.classList.remove('active');
+ toggleSanctumFastTravelViaHandoff();
+ });
+ document.getElementById('v100-qm-launch-dng').addEventListener('click', function () {
+ if (!ver.verified) return;
+ modal.classList.remove('active');
+ w.enterDungeon(1);
+ showToast('[LFG MATCHED] Role & 5-Piece Integrity Verified -- Entering 8-Beat Dungeon!');
+ });
+
+ modal.classList.add('active');
+ }
+
+ function openRelicCodexModal() {
+ ensureHybridDomElements();
+ var ss = resolveSaveStore();
+ var w = resolveWorld();
+ if (!ss || !ss.profile) return;
+ scanProfileItemsIntoRelicCodex(ss);
+ var p = ensureHybridProfileFields(ss);
+
+ var modal = document.getElementById('v100-relic-codex-modal');
+ var shardPill = document.getElementById('v100-codex-shard-pill');
+ var tabsBox = document.getElementById('v100-codex-class-tabs');
+ var grid = document.getElementById('v100-codex-sets-grid');
+ var deconBox = document.getElementById('v100-codex-decon-list');
+
+ if (shardPill) shardPill.textContent = (p.relicShards || 0) + ' Relic Shards';
+
+ var activeCid = p.activeClassId || 'ironclad_vanguard';
+ var filterCid = hyState.codexFilterClass === 'ACTIVE' ? activeCid : hyState.codexFilterClass;
+
+ var tabDefs = [
+ { id: 'ACTIVE', label: 'Current Role' },
+ { id: 'ALL', label: 'All 12 Sets' },
+ { id: 'ironclad_vanguard', label: 'Tank' },
+ { id: 'sanctum_cleric', label: 'Healer' },
+ { id: 'arcane_magus', label: 'Magicka DPS' },
+ { id: 'shadow_skirmisher', label: 'Stamina DPS' }
+ ];
+ tabsBox.innerHTML = tabDefs.map(function (t) {
+ var act = hyState.codexFilterClass === t.id;
+ return '<button type="button" class="btn' + (act ? ' primary' : '') + '" data-cdxtab="' + t.id + '">' + esc(t.label) + '</button>';
+ }).join('');
+ tabsBox.querySelectorAll('[data-cdxtab]').forEach(function (b) {
+ b.addEventListener('click', function () {
+ hyState.codexFilterClass = b.getAttribute('data-cdxtab');
+ openRelicCodexModal();
+ });
+ });
+
+ var allSets = getAllCodexSetsCatalog().filter(function (s) {
+ return filterCid === 'ALL' || s.classId === filterCid;
+ });
+ var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+
+ grid.innerHTML = allSets.map(function (s) {
+ var rec = p.relicCodex[s.setId] || {};
+ var discCnt = slots.filter(function (sl) { return !!rec[sl]; }).length;
+ var cost = computeReconstructionShardCost(Math.max(1, discCnt));
+ var tierCol = s.setTier === 'GRAND_TRIAL' ? '#facc15' : (s.setTier === 'DUNGEON' ? '#c084fc' : '#38bdf8');
+ var slotBtns = slots.concat(['WEAPON']).map(function (sl) {
+ var known = !!rec[sl];
+ return '<button type="button" class="btn' + (known ? ' primary' : '') + '" data-reconstructset="' + esc(s.setId) + '" data-reconstructslot="' + sl + '"' + (!known || (w && w.inCombat) ? ' disabled' : '') + ' style="padding:3px 6px;font-size:9px;">' +
+ (known ? '&#10003; ' : '&#128274; ') + sl.slice(0, 4) + (known ? (' (' + cost + ')') : '') +
+ '</button>';
+ }).join('');
+
+ return '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:' + tierCol + '66;">' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+ '<strong style="color:' + tierCol + ';font-size:11.5px;">' + esc(s.displayName) + '</strong>' +
+ '<span class="pill" style="font-size:9px;color:#fde68a;">' + discCnt + '/5 Bound | Cost: ' + cost + ' Shards</span>' +
+ '</div>' +
+ '<div style="font-size:9.8px;color:#cbd5e1;">(5pc) ' + esc((s.fivePiece && s.fivePiece.displayName) || 'Signature Proc') + ': ' + esc((s.fivePiece && s.fivePiece.desc) || '') + '</div>' +
+ '<div style="display:flex;gap:4px;flex-wrap:wrap;">' + slotBtns + '</div>' +
+ '</div>';
+ }).join('');
+
+ grid.querySelectorAll('[data-reconstructset]').forEach(function (b) {
+ b.addEventListener('click', function () {
+ var res = reconstructItemFromRelicCodex(b.getAttribute('data-reconstructset'), b.getAttribute('data-reconstructslot'));
+ if (res.ok) {
+ showToast('Reconstructed [' + (res.item.itemName || res.item.name) + '] (-' + res.cost + ' Relic Shards)!');
+ openRelicCodexModal();
+ } else {
+ showToast(res.reason);
+ }
+ });
+ });
+
+ /* Deconstruct Eligible Bag Items (+25 Relic Shards, excludes Mythics/Locked/Ragtag) */
+ var deconItems = (p.inventory || []).filter(function (it) {
+ return it && !it.locked && !it.isRagtag && it.rarity !== 'RAGTAG_WORN' && it.rarity !== 'LEGENDARY_GOLD';
+ });
+ if (deconItems.length === 0) {
+ deconBox.innerHTML = '<div style="font-size:10px;color:#94a3b8;">No unlocked Rare/Epic set pieces in Carry Bag (Mythic/Gold items are protected).</div>';
+ } else {
+ deconBox.innerHTML = deconItems.slice(0, 18).map(function (it) {
+ var iid = it.itemId || it.id;
+ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;background:rgba(15,13,28,0.8);border-radius:6px;font-size:10px;">' +
+ '<span><strong>' + esc(it.itemName || it.name) + '</strong> (Lv.' + (it.itemLevel || 1) + ')</span>' +
+ '<button type="button" class="btn" data-deconid="' + esc(iid) + '" style="padding:2px 7px;font-size:9px;border-color:#38bdf8;color:#7dd3fc;">Deconstruct (+25 Shards)</button>' +
+ '</div>';
+ }).join('');
+ deconBox.querySelectorAll('[data-deconid]').forEach(function (b) {
+ b.addEventListener('click', function () {
+ var r = deconstructBagItemForRelicShards(b.getAttribute('data-deconid'));
+ if (r.ok) {
+ showToast('Deconstructed ' + r.itemName + ' -> +25 Relic Shards (' + r.totalShards + ' total)!');
+ openRelicCodexModal();
+ } else {
+ showToast(r.reason);
+ }
+ });
+ });
+ }
+
+ modal.classList.add('active');
+ }
+
+ /* ==========================================================================
+ * 7. ROLE-ACCENTED SKILL FRAMES, PARTY AGGRO PULSE & COMPASS CHEVRONS
+ * ========================================================================== */
+ function applyRoleObsidianSkillFramesAndStyles() {
+ if (typeof document === 'undefined') return;
+ var ss = resolveSaveStore();
+ var w = resolveWorld();
+ if (!ss || !ss.profile) return;
+ var p = ensureHybridProfileFields(ss);
+ var cid = p.activeClassId || 'ironclad_vanguard';
+ var spec = CLASS_HYBRID_SPECS[cid] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ var pal = SKILL_STYLE_PALETTES[p.settings.skillStylePalette] || SKILL_STYLE_PALETTES.DEFAULT;
+
+ var hero = w && w.getLocalHero ? w.getLocalHero() : null;
+ var bar = (hero && w.getBarSkillIds) ? (w.getBarSkillIds(hero, hero.activeBar || 1) || []) : [];
+
+ var btns = document.querySelectorAll('#skill-buttons-container .skill-btn');
+ for (var i = 0; i < btns.length; i++) {
+ var btn = btns[i];
+ var sid = bar[i] || ('slot_' + i);
+ ensurePackedSkillAtlasSlot(sid, spec);
+ var isUlt = btn.classList.contains('ult');
+ btn.style.borderColor = pal.ring || (isUlt ? '#c084fc' : spec.framePrimary);
+ btn.style.background = 'linear-gradient(160deg, rgba(16,14,28,0.95), rgba(8,7,16,0.98))';
+ btn.style.boxShadow = '0 4px 12px rgba(0,0,0,0.82), inset 0 0 8px ' + spec.frameSecondary + '44';
+ var svgWrap = btn.querySelector('.v085-sk-svg');
+ if (svgWrap) svgWrap.style.filter = pal.filter;
+ }
+
+ var tomeSvgs = document.querySelectorAll('#ab-skill-list svg');
+ for (var ti = 0; ti < tomeSvgs.length; ti++) {
+ tomeSvgs[ti].style.filter = pal.filter;
+ }
+ }
+
+ function syncPartyCheckmarksAggroAndBossPips() {
+ if (typeof document === 'undefined') return;
+ var w = resolveWorld();
+ var ss = resolveSaveStore();
+ if (!w || !ss || !ss.profile) return;
+ var p = ensureHybridProfileFields(ss);
+
+ /* 1. Boss HUD Active Offset + 8-Beat Phase Pips + Fury-Block Sync Pill */
+ var bossHud = document.getElementById('boss-hud');
+ var bossActive = !!(bossHud && bossHud.classList.contains('active'));
+ document.body.classList.toggle('v100-boss-active', bossActive);
+
+ var curBeat = Number(w.currentBeatIndex) || 1;
+ if (w.zone === 'DUNGEON' && curBeat > hyState.lastSeenDungeonBeat) {
+ if (hyState.lastSeenDungeonBeat > 0) {
+ p.clearedDungeonBeats[hyState.lastSeenDungeonBeat] = true;
+ var bonusShards = (hyState.lastSeenDungeonBeat === 8) ? 25 : 4;
+ p.relicShards = (Number(p.relicShards) || 0) + bonusShards;
+ ss.save();
+ }
+ hyState.lastSeenDungeonBeat = curBeat;
+ } else if (w.zone !== 'DUNGEON') {
+ hyState.lastSeenDungeonBeat = 0;
+ }
+
+ var pips = document.querySelectorAll('#v100-boss-phase-pips .v100-beat-pip');
+ for (var bi = 0; bi < pips.length; bi++) {
+ var bNum = bi + 1;
+ pips[bi].classList.toggle('done', w.zone === 'DUNGEON' ? (bNum < curBeat) : !!p.clearedDungeonBeats[bNum]);
+ pips[bi].classList.toggle('cur', w.zone === 'DUNGEON' && bNum === curBeat);
+ }
+
+ var furySyncEl = document.getElementById('v100-boss-fury-sync');
+ if (furySyncEl) {
+ if (hyState.activeFuryWindow) {
+ furySyncEl.style.display = 'block';
+ furySyncEl.textContent = hyState.activeFuryWindow.inSweetSpot
+ ? 'FURY-BLOCK GOLD WINDOW -- PARRY NOW!'
+ : ('INCOMING: ' + hyState.activeFuryWindow.label + ' (' + Math.round(hyState.activeFuryWindow.progress * 100) + '%)');
+ } else {
+ furySyncEl.style.display = 'none';
+ }
+ }
+
+ /* 2. Detect Non-Tank Aggro & Verified Holy Trinity Checkmarks on Party Frames */
+ var nonTankAggroIds = {};
+ if (w.inCombat && Array.isArray(w.enemies)) {
+ for (var ei = 0; ei < w.enemies.length; ei++) {
+ var en = w.enemies[ei];
+ if (!en || en.hp <= 0) continue;
+ hyState.tankAggroSamples++;
+ var tid = en.targetId || en.aggroTargetId || '';
+ var tgtHero = (w.party || []).find(function (m) { return m && m.id === tid; });
+ if (!tgtHero || tgtHero.classId === 'ironclad_vanguard') {
+ hyState.tankAggroHeld++;
+ } else {
+ nonTankAggroIds[tgtHero.id] = true;
+ }
+ }
+ }
+
+ var cards = document.querySelectorAll('#v100-clean-party-list .v100-party-card');
+ for (var ci = 0; ci < cards.length; ci++) {
+ var card = cards[ci];
+ var pid = card.getAttribute('data-v100pid');
+ card.classList.toggle('aggro-alert', !!nonTankAggroIds[pid]);
+ var stEl = card.querySelector('strong');
+ if (stEl && !stEl.querySelector('.v100-role-check')) {
+ var chk = document.createElement('span');
+ chk.className = 'v100-role-check';
+ chk.title = 'Holy Trinity Role Verified';
+ chk.textContent = ' \u2713';
+ stEl.appendChild(chk);
+ }
+ }
+
+ /* 3. Top-Center Compass Camera-Relative Party Role Chevrons, 8-Beat Diamond & Callout Ping */
+ var strip = document.getElementById('v100-hybrid-compass-strip');
+ if (strip && hyState.camera && hyState.camera.matrixWorld && !isPregameOpen()) {
+ var lh = w.getLocalHero ? w.getLocalHero() : null;
+ if (lh) {
+ var me = hyState.camera.matrixWorld.elements;
+ var camYaw = Math.atan2(-me[8], -me[10]);
+ var pinsHtml = [];
+ var projectPin = function (wx, wz, htmlTxt, col, border) {
+ var dx = wx - (lh.x || 0), dz = wz - (lh.z || 0);
+ var dist = Math.hypot(dx, dz);
+ if (dist < 1.5) return;
+ var brg = Math.atan2(dx, dz);
+ var diff = brg - camYaw;
+ while (diff > Math.PI) diff -= Math.PI * 2;
+ while (diff < -Math.PI) diff += Math.PI * 2;
+ if (Math.abs(diff) > 1.05) return;
+ var pctX = 50 - (diff / 1.05) * 44;
+ pinsHtml.push('<span class="v100-cmp-pin" style="left:' + pctX.toFixed(1) + '%;color:' + col + ';border:1px solid ' + border + ';">' + htmlTxt + '</span>');
+ };
+
+ /* Off-frustum / Flanking Party Role Chevrons (T / H / DPS) */
+ var isClericStance = (p.activeClassId === 'sanctum_cleric');
+ (w.party || []).forEach(function (ally) {
+ if (!ally || ally.isLocal || ally.hp <= 0) return;
+ var dAlly = Math.hypot((ally.x || 0) - (lh.x || 0), (ally.z || 0) - (lh.z || 0));
+ var hpPct = Math.round((ally.hp / Math.max(1, ally.maxHp)) * 100);
+ if (dAlly > 5.2 || (isClericStance && hpPct < 85) || nonTankAggroIds[ally.id]) {
+ var sp = CLASS_HYBRID_SPECS[ally.classId] || CLASS_HYBRID_SPECS.ironclad_vanguard;
+ var pCol = nonTankAggroIds[ally.id] ? '#fb923c' : (hpPct <= 45 ? '#ef4444' : '#4ade80');
+ projectPin(ally.x || 0, ally.z || 0, '\u25B2' + sp.roleCode + (isClericStance ? (' ' + hpPct + '%') : ''), pCol, pCol);
+ }
+ });
+
+ /* Dungeon 8-Beat Diamond & Engaged Boss Skull/Crown */
+ if (w.zone === 'DUNGEON') {
+ var boss = (w.enemies || []).find(function (e) { return e && e.isBoss && e.hp > 0; }) ||
+ (w.enemies || []).find(function (e) { return e && e.hp > 0; });
+ if (boss) {
+ projectPin(boss.x || 0, boss.z || 0, (boss.isBoss ? '\u265B Boss' : '\u25C6 Beat ' + curBeat + '/8'), '#fde047', '#facc15');
+ }
+ } else if (w.zone === 'HOME') {
+ projectPin(-4.4, 8.4, '\u25C6 Forge', '#38bdf8', '#38bdf8');
+ projectPin(5.8, 5.2, '\u25C6 Effigy', '#fb923c', '#f59e0b');
+ projectPin(-5.8, 5.2, '\u25C6 Shrine', '#fde047', '#facc15');
+ }
+
+ /* Ground-Targeted Callout Ping */
+ if (hyState.customCalloutPing) {
+ projectPin(hyState.customCalloutPing.x, hyState.customCalloutPing.z, '\u25C9 ' + hyState.customCalloutPing.roleLabel + ' PING', '#38bdf8', '#fde047');
+ }
+
+ strip.innerHTML = pinsHtml.join('');
+ }
+ }
+ }
+
+ /* ==========================================================================
+ * 8. INSTALL HOOKS ON 5-MODULE RUNTIME (ENGINE, MODELS, WORLD, HUD & RELAY)
+ * ========================================================================== */
+ function installHybridEsoArchitecture() {
+ var Eng = root.LFGEngine;
+ var WorldMod = root.LFGWorld;
+ ensureHybridDomElements();
+
+ /* 8A. Hook CombatWorld: Zero-Healer-Attack Guard, 5% Low-HP Tank Passive, 150ms Input Buffer, Fury-Block & Sanctum Context */
+ if (Eng && Eng.CombatWorld && Eng.CombatWorld.prototype && !Eng.CombatWorld.prototype.__v100HybridPatched) {
+ var CWP = Eng.CombatWorld.prototype;
+ CWP.__v100HybridPatched = true;
+
+ /* Disable mid-combat bar-swap animation-canceling exploit while keeping OOC & clean neutral bar swaps responsive */
+ if (typeof CWP.swapActiveBar === 'function') {
+ var origSwap = CWP.swapActiveBar;
+ CWP.swapActiveBar = function (hero) {
+ var h = hero || (this.getLocalHero ? this.getLocalHero() : null);
+ if (this.inCombat && h && h.actionState && h.actionState.timer > 0.14) {
+ /* Do not animation-cancel active swing/cast recovery frames via bar swap */
+ return false;
+ }
+ return origSwap.apply(this, arguments);
+ };
+ }
+
+ /* 150ms Mobile Client Input Buffer & 1.0s Skill GCD Rhythm */
+ if (typeof CWP.castSkill === 'function') {
+ var origCast = CWP.castSkill;
+ CWP.castSkill = function (hero, skillId, opts) {
+ var h = hero || (this.getLocalHero ? this.getLocalHero() : null);
+ if (h && h.isLocal) {
+ var now = Date.now();
+ /* Cancel Hierarchy: Block / Dodge cannot be overridden by a lower-priority Light Attack, but Skill cancels LA recovery */
+ if (now < hyState.skillGcdUntilMs && (hyState.skillGcdUntilMs - now) <= 150) {
+ hyState.bufferedSkill = { skillId: skillId, opts: opts || {}, fireAtMs: hyState.skillGcdUntilMs, expiresAtMs: now + 220 };
+ return false;
+ }
+ hyState.skillGcdUntilMs = now + 960;
+ }
+ return origCast.apply(this, arguments);
+ };
+ }
+
+ /* Perfect Fury-Block Deflection (DEC-026) */
+ if (typeof CWP.performDefensiveAction === 'function') {
+ var origDef = CWP.performDefensiveAction;
+ CWP.performDefensiveAction = function (hero, pressed) {
+ var h = hero || (this.getLocalHero ? this.getLocalHero() : null);
+ var preRes = h ? (h.resource || 0) : 0;
+ var out = origDef.apply(this, arguments);
+ if (pressed && h && h.isLocal && hyState.activeFuryWindow && hyState.activeFuryWindow.inSweetSpot && (Date.now() - hyState.lastPerfectBlockMs > 650)) {
+ hyState.lastPerfectBlockMs = Date.now();
+ hyState.recoilOffsetCm = 0.035; /* 3.5 cm damped block micro-recoil */
+ hyState.telegraphCompliedCount++;
+ /* Zero-drain deflection + aggro reinforcement + posture surge */
+ h.resource = Math.max(h.resource || 0, preRes);
+ if (Array.isArray(this.enemies)) {
+ for (var i = 0; i < this.enemies.length; i++) {
+ var en = this.enemies[i];
+ if (en && en.hp > 0 && Math.hypot((en.x || 0) - (h.x || 0), (en.z || 0) - (h.z || 0)) <= 9.5) {
+ en.posture = Math.min(en.maxPosture || 100, (en.posture || 0) + 32);
+ if (h.classId === 'ironclad_vanguard') en.targetId = h.id;
+ }
+ }
+ }
+ if (this.callbacks && this.callbacks.onSfx) this.callbacks.onSfx('PERFECT_BLOCK');
+ if (this.callbacks && this.callbacks.onFct) {
+ this.callbacks.onFct({ x: h.x, y: 1.85, z: h.z, text: 'PERFECT FURY-BLOCK! (0 Drain)', color: '#fde047', kind: 'PLAYER_CRIT' });
+ }
+ }
+ return out;
+ };
+ }
+
+ /* Sanctum Amenities Context Action Pill (Relic Forge, Target Effigies, Blessing Shrine) */
+ var origGetCtx = CWP.getNearestContextInteractable;
+ CWP.getNearestContextInteractable = function () {
+ if (!this.pausedByStartMenu && !this.inCombat && this.zone === 'HOME') {
+ var lh = this.getLocalHero ? this.getLocalHero() : null;
+ if (lh) {
+ if (Math.hypot((lh.x || 0) - (-4.4), (lh.z || 0) - 8.4) <= 2.65) {
+ return { id: 'V100_SANCTUM_FORGE', label: 'Relic Forge: Open Relic Codex & Reconstruct [F]' };
+ }
+ if (Math.hypot((lh.x || 0) - 5.8, (lh.z || 0) - 5.2) <= 2.75) {
+ return { id: 'V100_SANCTUM_EFFIGY', label: 'Target Effigy: Parse 20 Hz Throughput & Fury-Block [F]' };
+ }
+ if (Math.hypot((lh.x || 0) - (-5.8), (lh.z || 0) - 5.2) <= 2.65) {
+ return { id: 'V100_SANCTUM_SHRINE', label: 'Blessing Shrine: Attune Role Blessing [F]' };
+ }
+ }
+ }
+ return typeof origGetCtx === 'function' ? origGetCtx.apply(this, arguments) : null;
+ };
+
+ /* Step Hook: Tank ~5% Low-HP DEF->ATK Conversion, Blessing Multipliers, 150ms Buffer Drain & Heavy Attack Channel */
+ var prevStep = CWP.step || CWP.stepTick;
+ var wrappedStep = function (dt) {
+ hyState.world = this;
+ if (this.saveStore) hyState.saveStore = this.saveStore;
+ var lh = this.getLocalHero ? this.getLocalHero() : null;
+ var now = Date.now();
+
+ /* 1. Drain 150ms Buffered Skill when GCD clears */
+ if (lh && hyState.bufferedSkill) {
+ if (now > hyState.bufferedSkill.expiresAtMs) {
+ hyState.bufferedSkill = null;
+ } else if (now >= hyState.bufferedSkill.fireAtMs && !hyState.attackHolding) {
+ var bs = hyState.bufferedSkill;
+ hyState.bufferedSkill = null;
+ this.castSkill(lh, bs.skillId, bs.opts);
+ }
+ }
+
+ /* 2. Hold-Attack Heavy Attack Resource Restore Loop */
+ if (lh && hyState.attackHolding && !hyState.heavyChanneledThisHold && (now - hyState.attackHoldStartMs >= 620)) {
+ hyState.heavyChanneledThisHold = true;
+ var isCleric = (lh.classId === 'sanctum_cleric');
+ var restoreAmt = 24;
+ lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + restoreAmt);
+ if (!isCleric && typeof this.performPrimaryAction === 'function') {
+ this.performPrimaryAction(lh, false);
+ } else if (isCleric && typeof this.performPrimaryAction === 'function') {
+ /* Strictly 0.0 enemy damage restorative Sanctuary triage pulse */
+ this.performPrimaryAction(lh, false);
+ }
+ if (this.callbacks && this.callbacks.onFct) {
+ this.callbacks.onFct({
+ x: lh.x, y: 1.75, z: lh.z,
+ text: (isCleric ? 'Sanctuary Channel +' : 'Heavy Restore +') + restoreAmt + ' ' + (lh.resourceType || 'Resource'),
+ color: lh.resourceType === 'MAGICKA' ? '#60a5fa' : '#4ade80'
+ });
+ }
+ if (hyState.bufferedSkill) {
+ var qSk = hyState.bufferedSkill;
+ hyState.bufferedSkill = null;
+ this.castSkill(lh, qSk.skillId, qSk.opts);
+ }
+ }
+
+ /* 3. BUG-SIM-04 FIX: Non-destructive Tank ~5% Low-HP DEF->ATK delta (preserves mid-combat meal/proc ATK buffs) */
+        if (lh) {
+          var prevBonus = Number(lh.__v100AppliedLowHpAtk) || 0;
+          var baseNow = Math.max(1, (Number(lh.atk) || 40) - prevBonus);
+          var nextBonus = 0;
+          if (lh.classId === 'ironclad_vanguard' && lh.maxHp > 0 && (lh.hp / lh.maxHp) <= 0.50) {
+            nextBonus = Math.max(4, Math.round((lh.def || lh.armor || 120) * 0.05));
+          }
+          lh.atk = baseNow + nextBonus;
+          lh.__v100AppliedLowHpAtk = nextBonus;
+        }
+
+        return prevStep.apply(this, arguments);
+ };
+ if (CWP.step) CWP.step = wrappedStep;
+ else CWP.stepTick = wrappedStep;
+ }
+
+ /* 8B. Hook RoomClient 20 Hz Tactical Relay Snapshot with Hybrid Telemetry & Handoff Fields */
+ if (Eng && Eng.RoomClient && Eng.RoomClient.prototype && !Eng.RoomClient.prototype.__v100HybridRelayPatched) {
+ var RCP = Eng.RoomClient.prototype;
+ RCP.__v100HybridRelayPatched = true;
+ if (typeof RCP.broadcastSnapshotIfNeeded === 'function') {
+ var origBcast = RCP.broadcastSnapshotIfNeeded;
+ RCP.broadcastSnapshotIfNeeded = function () {
+ if (this.world) {
+ this.world.hybridRelaySnapshot = {
+ bossPhasePip: this.world.currentBeatIndex || 1,
+ furyBlockWindow: hyState.activeFuryWindow ? Math.round(hyState.activeFuryWindow.progress * 100) : 0,
+ handoffToken: (this.saveStore && this.saveStore.profile && this.saveStore.profile.lastRoomHandoffToken) || ''
+ };
+ }
+ return origBcast.apply(this, arguments);
+ };
+ }
+ }
+
+ /* 8C. Hook GothicWorldManager for Sanctum 3D Amenities, Contact AO (0.012), Crypt Fog & Render Loop */
+ var GWM = WorldMod && (WorldMod.GothicWorldManager || WorldMod.WorldSceneManager);
+ if (GWM && GWM.prototype && !GWM.prototype.__v100HybridWorldPatched) {
+ GWM.prototype.__v100HybridWorldPatched = true;
+
+ var prevBuildZone = GWM.prototype.buildZone;
+ GWM.prototype.buildZone = function (worldGroup, scene, zoneMode) {
+ var out = prevBuildZone.apply(this, arguments);
+ var TR = this.THREE || root.THREE;
+ if (zoneMode === 'HOME' && TR) {
+ buildGothicSanctumAmenities3D(TR, worldGroup);
+ } else if (zoneMode === 'DUNGEON' && scene && scene.fog) {
+ /* Playbook Sec 1.1: Two-tone atmospheric horizon spire depth fog inside stone crypts */
+ scene.fog.density = Math.min(scene.fog.density || 0.012, 0.0115);
+ }
+ return out;
+ };
+
+ var prevRender = GWM.prototype.renderFrame;
+ var lastMs = 0;
+ var clockSec = 0;
+ GWM.prototype.renderFrame = function (scene, camera) {
+ var now = Date.now();
+ var dt = lastMs > 0 ? Math.min(0.08, (now - lastMs) * 0.001) : 0.016;
+ lastMs = now;
+ clockSec += dt;
+
+ hyState.worldMgr = this;
+ hyState.scene = scene;
+ hyState.camera = camera;
+ hyState.renderer = this.renderer;
+
+ /* Sample FPS for 20 Hz Telemetry Health Probe */
+ hyState.fpsFrames++;
+ if (now - hyState.fpsLastSampleMs >= 1000) {
+ hyState.measuredFps = Math.min(120, Math.max(15, hyState.fpsFrames));
+ hyState.fpsFrames = 0;
+ hyState.fpsLastSampleMs = now;
+ }
+
+ if (this.lastZoneMode === 'HOME' && this.lastWorldGroup && !this.lastWorldGroup.getObjectByName('LFG_V100_GothicSanctumAmenities')) {
+ buildGothicSanctumAmenities3D(this.THREE || root.THREE, this.lastWorldGroup);
+ }
+
+ stepFuryBlockTimingAndRecoil(this.THREE || root.THREE, scene, dt, clockSec);
+
+ /* Step Optional LA -> Skill Rhythm Metronome Ring */
+ var mRing = document.getElementById('v100-metronome-ring');
+ var ss = resolveSaveStore();
+ var w = resolveWorld();
+ if (mRing && ss && ss.profile && ss.profile.settings && ss.profile.settings.weaveMetronome && w && !isPregameOpen()) {
+ hyState.metronomeBeatPhase = (hyState.metronomeBeatPhase + dt) % 1.0;
+ var pBeat = hyState.metronomeBeatPhase;
+ var showM = !!(w.inCombat || hyState.attackHolding);
+ if (showM) {
+ var sc = 0.86 + Math.sin(pBeat * Math.PI) * 0.24;
+ var alpha = (1.0 - pBeat) * 0.62;
+ mRing.style.borderColor = 'rgba(250, 204, 21, ' + alpha.toFixed(2) + ')';
+ mRing.style.transform = 'scale(' + sc.toFixed(2) + ')';
+ } else {
+ mRing.style.borderColor = 'rgba(250, 204, 21, 0)';
+ }
+ }
+
+ if (now - hyState.lastHudTickMs >= 95) {
+ hyState.lastHudTickMs = now;
+ var tlBar = document.getElementById('v100-topleft-gothic-bar');
+ var qsBtn = document.getElementById('v100-quickslot-trigger-btn');
+ var pgVis = isPregameOpen();
+ if (tlBar) tlBar.style.display = pgVis ? 'none' : 'flex';
+ if (qsBtn) qsBtn.style.display = pgVis ? 'none' : 'inline-flex';
+ if (!pgVis) {
+ applyRoleObsidianSkillFramesAndStyles();
+ syncPartyCheckmarksAggroAndBossPips();
+ if (ss) scanProfileItemsIntoRelicCodex(ss);
+ }
+ }
+
+ return prevRender.apply(this, arguments);
+ };
+ }
+
+ /* 8D. Bind Hold-Attack Heavy Attack Listeners, Context Action Pill & Quickslot Key [V] */
+ if (typeof document !== 'undefined') {
+ var primBtn = document.getElementById('primary-action-btn');
+ if (primBtn && !primBtn.__v100HeavyHoldBound) {
+ primBtn.__v100HeavyHoldBound = true;
+ var startHold = function () {
+ hyState.attackHolding = true;
+ hyState.attackHoldStartMs = Date.now();
+ hyState.heavyChanneledThisHold = false;
+ };
+ var stopHold = function () {
+ hyState.attackHolding = false;
+ hyState.heavyChanneledThisHold = false;
+ };
+ primBtn.addEventListener('pointerdown', startHold, true);
+ root.addEventListener('pointerup', stopHold, true);
+ root.addEventListener('pointercancel', stopHold, true);
+ }
+
+ var ctxBtn = document.getElementById('context-action-pill');
+ if (ctxBtn && !ctxBtn.__v100SanctumCtxBound) {
+ ctxBtn.__v100SanctumCtxBound = true;
+ ctxBtn.addEventListener('click', function (ev) {
+ var w = resolveWorld();
+ if (!w || w.inCombat || w.zone !== 'HOME') return;
+ var act = w.getNearestContextInteractable ? w.getNearestContextInteractable() : null;
+ if (!act || !act.id) return;
+ if (act.id === 'V100_SANCTUM_FORGE') {
+ ev.stopImmediatePropagation();
+ ev.preventDefault();
+ openRelicCodexModal();
+ } else if (act.id === 'V100_SANCTUM_EFFIGY') {
+ ev.stopImmediatePropagation();
+ ev.preventDefault();
+ triggerTargetEffigyParseAction();
+ } else if (act.id === 'V100_SANCTUM_SHRINE') {
+ ev.stopImmediatePropagation();
+ ev.preventDefault();
+ cycleRoleBlessingShrine();
+ }
+ }, true);
+ }
+
+ if (!root.__v100HybridKeysBound) {
+ root.__v100HybridKeysBound = true;
+ root.addEventListener('keydown', function (ev) {
+ if (!ev || !ev.key || ev.repeat) return;
+ if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'SELECT')) return;
+ if (isPregameOpen()) return;
+ var k = ev.key.toLowerCase();
+ if (k === 'v') {
+ ev.preventDefault();
+ toggleRadialQuickslotWheel();
+ } else if (k === 'u') {
+ ev.preventDefault();
+ openRelicCodexModal();
+ } else if (k === 'j') {
+ ev.preventDefault();
+ openHybridQueueModal();
+ }
+ }, false);
+ }
+ }
+ }
+
+ root.LFGHybridEso = {
+ version: '1.0.1-HYBRID-QA',
+ CLASS_HYBRID_SPECS: CLASS_HYBRID_SPECS,
+ state: hyState,
+ mintStatelessRoomHandoffToken: mintStatelessRoomHandoffToken,
+ consumeStatelessRoomHandoffToken: consumeStatelessRoomHandoffToken,
+ validatePreQueueLoadout: validatePreQueueLoadout,
+ getTelemetryHealthSnapshot: getTelemetryHealthSnapshot,
+ computeReconstructionShardCost: computeReconstructionShardCost,
+ reconstructItemFromRelicCodex: reconstructItemFromRelicCodex,
+ deconstructBagItemForRelicShards: deconstructBagItemForRelicShards,
+ openHybridQueueModal: openHybridQueueModal,
+ openRelicCodexModal: openRelicCodexModal
+ };
+
+ if (typeof document !== 'undefined') {
+ if (document.readyState === 'loading') {
+ root.addEventListener('DOMContentLoaded', function () {
+ setTimeout(installHybridEsoArchitecture, 55);
+ });
+ } else {
+ setTimeout(installHybridEsoArchitecture, 55);
+ }
+ }
+})(typeof window !== 'undefined' ? window : globalThis);

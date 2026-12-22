@@ -1073,7 +1073,18 @@
  if (!p1State.enemyRingsGrp || p1State.enemyRingsGrp.parent !== scene) {
  p1State.enemyRingsGrp = new THREE.Group();
  p1State.enemyRingsGrp.name = 'LFG_V100_EnemyThreatRings';
- p1State.enemyRingPool = {};
+ p1State.enemyRingPool = [];
+ var sharedRingGeo = new THREE.RingGeometry(0.85, 1.0, 28);
+ for (var rpi = 0; rpi < 16; rpi++) {
+  var rMesh = new THREE.Mesh(
+   sharedRingGeo,
+   new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false })
+  );
+  rMesh.rotation.x = -Math.PI / 2;
+  rMesh.visible = false;
+  p1State.enemyRingsGrp.add(rMesh);
+  p1State.enemyRingPool.push(rMesh);
+ }
  scene.add(p1State.enemyRingsGrp);
  }
 
@@ -1087,7 +1098,7 @@
  var lh = w.getLocalHero ? w.getLocalHero() : null;
  var OW = root.LFGOpenWorld;
  var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
- var seenRings = {};
+ var usedRings = 0;
  var plateCandidates = [];
  var proj = new THREE.Vector3();
 
@@ -1099,27 +1110,19 @@
  var dHero = lh ? Math.hypot(ex - (lh.x || 0), ez - (lh.z || 0)) : 0;
  var isTargeted = (w.selectedUnitId === en.id || w.hardLockedEnemyId === en.id);
 
- /* Subtle ground threat ring within 22m (or 28m if targeted/boss) */
+ /* BUG-SIM-01 FIX: Fixed 16-mesh threat ring recycler (zero long-session geometry allocations!) */
  if (dHero <= (isTargeted || en.isBoss ? 28.0 : 22.0)) {
- seenRings[en.id] = true;
- var ring = p1State.enemyRingPool[en.id];
- if (!ring) {
- var rRad = en.isBoss ? 1.32 : 0.72;
- ring = new THREE.Mesh(
- new THREE.RingGeometry(rRad * 0.85, rRad, 28),
- new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false })
- );
- ring.rotation.x = -Math.PI / 2;
- p1State.enemyRingsGrp.add(ring);
- p1State.enemyRingPool[en.id] = ring;
- }
  var gy = (OW && w.zone === 'CAMP' && OW.getWalkableSurfaceHeight) ? OW.getWalkableSurfaceHeight(regId, ex, ez) : 0;
- ring.position.set(ex, gy + 0.05, ez);
- var pulse = 1.0 + Math.sin(clockSec * 3.8 + i) * 0.045;
- ring.scale.set(pulse, pulse, 1);
- ring.material.color.setHex(isTargeted ? 0xfacc15 : 0xef4444);
- ring.material.opacity = isTargeted ? 0.82 : 0.46;
- ring.visible = true;
+ if (usedRings < p1State.enemyRingPool.length) {
+  var ring = p1State.enemyRingPool[usedRings++];
+  var rRad = en.isBoss ? 1.32 : 0.72;
+  ring.position.set(ex, gy + 0.05, ez);
+  var pulse = (1.0 + Math.sin(clockSec * 3.8 + i) * 0.045) * rRad;
+  ring.scale.set(pulse, pulse, 1);
+  ring.material.color.setHex(isTargeted ? 0xfacc15 : 0xef4444);
+  ring.material.opacity = isTargeted ? 0.82 : 0.46;
+  ring.visible = true;
+ }
 
  /* Only show overhead HP bar for: Active Target (<=28m), Boss (<=22m), Damaged enemy (<=18m), or Engaged combat enemy (<=14.5m) */
  var isDamaged = (en.maxHp > 0 && en.hp < en.maxHp * 0.995);
@@ -1184,9 +1187,9 @@
  flDiv.style.width = pctStr;
  }
 
- Object.keys(p1State.enemyRingPool).forEach(function (k) {
- if (!seenRings[k]) p1State.enemyRingPool[k].visible = false;
- });
+ for (var ri = usedRings; ri < p1State.enemyRingPool.length; ri++) {
+ p1State.enemyRingPool[ri].visible = false;
+ }
  for (var u = usedPlates; u < p1State.enemyPlatePool.length; u++) {
  p1State.enemyPlatePool[u].style.display = 'none';
  }
@@ -2695,7 +2698,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.0-S3B',
+  version: '1.0.1-QA',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

@@ -3399,14 +3399,34 @@
       if (res && res.ok && res.prop) spawned = res.prop;
     }
 
-    /* Direct fallback placement in front of hero if engine spawn helper declined a new Stage 4 prop */
+    /* BUG-SIM-03 FIX: Enforce 60/60 per-zone prop cap (DEC-099) & Sanctum keep-out corridors on fallback placement */
+    var existingZoneCnt = (ss.profile.placedFurnishings || []).filter(function (f) {
+      return f && !f.isPreviewGhost && (!f.zonePlaced || f.zonePlaced === w.zone);
+    }).length;
+    if (!spawned && existingZoneCnt >= 60) {
+      var capLbl = document.getElementById('furn-status-lbl');
+      if (capLbl) capLbl.textContent = 'Zone limit reached (60/60 Props). Store an existing prop before placing more!';
+      return;
+    }
     if (!spawned && Eng && Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG)) {
       var def = Eng.ARTISAN_EMPORIUM_CATALOG.find(function (x) { return x && x.furnId === furnId; });
       if (def) {
         var lh = w.getLocalHero ? w.getLocalHero() : null;
         var yaw = (lh && Number(lh.yaw)) || 0;
-        var px = (lh ? (lh.x || 0) : 0) + Math.sin(yaw) * 2.3;
-        var pz = (lh ? (lh.z || 0) : 4.0) + Math.cos(yaw) * 2.3;
+        var px = Math.round(((lh ? (lh.x || 0) : 0) + Math.sin(yaw) * 2.3) * 4) / 4;
+        var pz = Math.round(((lh ? (lh.z || 0) : 4.0) + Math.cos(yaw) * 2.3) * 4) / 4;
+        if (w.zone === 'HOME') {
+          var keepOuts = [[0, 7.2, 2.2], [0, 13.5, 2.6], [-4.4, 8.4, 2.1], [5.8, 5.2, 2.1], [-5.8, 5.2, 2.1]];
+          for (var ki = 0; ki < keepOuts.length; ki++) {
+            var ko = keepOuts[ki];
+            var kd = Math.hypot(px - ko[0], pz - ko[1]);
+            if (kd < ko[2]) {
+              var angK = Math.atan2(px - ko[0], pz - ko[1]) || 0.78;
+              px = ko[0] + Math.sin(angK) * (ko[2] + 0.35);
+              pz = ko[1] + Math.cos(angK) * (ko[2] + 0.35);
+            }
+          }
+        }
         var maxRad = (w.zone === 'HOME') ? 16.8 : 19.0;
         var rNow = Math.hypot(px, pz);
         if (rNow > maxRad) { px *= (maxRad / rNow); pz *= (maxRad / rNow); }
@@ -3849,7 +3869,7 @@
   }
 
   root.LFGPhase2NextGen = {
-    version: '1.0.0-S4',
+    version: '1.0.1-QA',
     STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,

@@ -612,6 +612,16 @@
       qState.lastKnownGold = Number(p.gold) || 0;
     }
 
+    /* BUG-SIM-02c FIX: Prune long-session enemy & inventory tracking maps at 400 entries */
+    if (Object.keys(qState.seenDeadEnemyIds).length > 400) {
+      qState.seenDeadEnemyIds = {};
+      (w.enemies || []).forEach(function (e) { if (e && e.id && e.hp <= 0) qState.seenDeadEnemyIds[e.id] = true; });
+    }
+    if (Object.keys(qState.lastKnownInvIds).length > 1600) {
+      qState.lastKnownInvIds = {};
+      (p.inventory || []).forEach(function (it) { var id = it && (it.itemId || it.id); if (id) qState.lastKnownInvIds[id] = true; });
+    }
+
     /* 2. Detect newly defeated enemies (Overland + Dungeon) */
     if (Array.isArray(w.enemies)) {
       for (var i = 0; i < w.enemies.length; i++) {
@@ -1762,6 +1772,10 @@
         var res = prevStep.apply(this, arguments);
 
         if (this.zone === 'DUNGEON' && Array.isArray(this.enemies)) {
+          if (Object.keys(dngKillSeen).length > 400) {
+            dngKillSeen = {};
+            this.enemies.forEach(function (x) { if (x && x.id && x.hp <= 0) dngKillSeen[x.id] = true; });
+          }
           for (var i = 0; i < this.enemies.length; i++) {
             var e = this.enemies[i];
             if (e && e.hp <= 0 && !dngKillSeen[e.id]) {
@@ -1859,7 +1873,7 @@
   }
 
   root.LFGQuestsNpcs = {
-    version: '1.0.0-S3A',
+    version: '1.0.1-QA',
     REGION_NPCS: REGION_NPCS,
     QUEST_CATALOG: QUEST_CATALOG,
     state: qState,
