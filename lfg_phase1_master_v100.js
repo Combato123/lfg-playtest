@@ -79,7 +79,10 @@
  weaveLblEl: null,
  bossCrestSig: '',
  skillsObserverReady: false,
- inSkillsDecorate: false
+ inSkillsDecorate: false,
+ stickyTargetId: null,
+ stickyTargetUntilMs: 0,
+ plateSmoothYByEid: {}
  };
 
  function esc(s) {
@@ -466,9 +469,11 @@
 
  lh.moveX = rx * nr + fx * nu;
  lh.moveZ = rz * nr + fz * nu;
+ lh.__v100InputMoveMag = clamped;
  } else {
  lh.moveX = 0;
  lh.moveZ = 0;
+ lh.__v100InputMoveMag = 0;
  }
  }
 
@@ -1073,6 +1078,8 @@
  var curW = resolveActiveWorld();
  if (curW && pl.dataset.eid) {
  curW.selectedUnitId = pl.dataset.eid;
+ p1State.stickyTargetId = pl.dataset.eid;
+ p1State.stickyTargetUntilMs = Date.now() + 2600;
  }
  });
  rootDiv.appendChild(pl);
@@ -1148,61 +1155,99 @@
  }
  }
 
- /* Sort by priority and display at most 4 plates with screen-space anti-overlap spacing */
+ /* STEP 8A FIX: Persistent Enemy->Plate Slot Binding + Smoothed Screen-Space Y Separation
+  * Eliminates rapid enemy name swapping and vertical plate jitter in multi-mob packs! */
+ if (Object.keys(p1State.plateSmoothYByEid).length > 160) {
+  p1State.plateSmoothYByEid = {};
+ }
  plateCandidates.sort(function (a, b) { return b.prio - a.prio; });
- var usedPlates = 0;
+ var topShown = [];
  var placedCoords = [];
 
- for (var ci = 0; ci < plateCandidates.length && usedPlates < 4 && usedPlates < p1State.enemyPlatePool.length; ci++) {
- var c = plateCandidates[ci];
- var eObj = c.en;
- var sFactor = Math.max(0.8, Math.min(1.55, Number(eObj.scale) || 1.0));
- var headH = c.gy + (eObj.isBoss ? 2.35 : 1.98) * sFactor;
- proj.set(c.ex, headH, c.ez).project(camera);
- if (proj.z < -1.0 || proj.z > 1.0) continue;
+ for (var ci = 0; ci < plateCandidates.length && topShown.length < 4; ci++) {
+  var c = plateCandidates[ci];
+  var eObj = c.en;
+  var sFactor = Math.max(0.8, Math.min(1.55, Number(eObj.scale) || 1.0));
+  var headH = c.gy + (eObj.isBoss ? 2.35 : 1.98) * sFactor;
+  proj.set(c.ex, headH, c.ez).project(camera);
+  if (proj.z < -1.0 || proj.z > 1.0) continue;
 
- var sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
- var sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
- if (sx < -60 || sx > window.innerWidth + 60 || sy < 16 || sy > window.innerHeight - 16) continue;
+  var sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+  var rawSy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
+  if (sx < -60 || sx > window.innerWidth + 60 || rawSy < 16 || rawSy > window.innerHeight - 16) continue;
 
- /* Prevent stacked red wall: nudge or skip overlapping background plates */
- var skipOverlap = false;
- for (var pk = 0; pk < placedCoords.length; pk++) {
- if (Math.abs(sx - placedCoords[pk].x) < 108 && Math.abs(sy - placedCoords[pk].y) < 28) {
- if (c.isTargeted || eObj.isBoss) {
- sy = placedCoords[pk].y - 30;
- } else {
- skipOverlap = true;
- break;
+  /* Stack overlapping plates cleanly upward by 27px instead of flickering display:none on/off! */
+  var targetSy = rawSy;
+  for (var pk = 0; pk < placedCoords.length; pk++) {
+   if (Math.abs(sx - placedCoords[pk].x) < 104 && Math.abs(targetSy - placedCoords[pk].y) < 26) {
+    targetSy = placedCoords[pk].y - 27;
+   }
+  }
+  targetSy = Math.max(18, targetSy);
+  var prevSmY = p1State.plateSmoothYByEid[eObj.id];
+  var sy = (prevSmY !== undefined && Math.abs(targetSy - prevSmY) < 90)
+   ? (prevSmY + (targetSy - prevSmY) * 0.28)
+   : targetSy;
+  p1State.plateSmoothYByEid[eObj.id] = sy;
+  placedCoords.push({ x: sx, y: sy });
+  topShown.push({ c: c, eObj: eObj, sx: sx, sy: sy });
  }
- }
- }
- if (skipOverlap) continue;
- placedCoords.push({ x: sx, y: sy });
 
- var distScale = c.isTargeted ? 1.0 : Math.max(0.82, Math.min(0.96, 1.04 - c.dHero * 0.01));
- var plEl = p1State.enemyPlatePool[usedPlates++];
- plEl.dataset.eid = eObj.id;
- plEl.classList.toggle('boss', !!eObj.isBoss);
- plEl.classList.toggle('targeted', !!c.isTargeted);
- plEl.style.display = 'block';
- plEl.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) translate(-50%,-100%) scale(' + distScale.toFixed(2) + ')';
- var pct = Math.max(0, Math.round((eObj.hp / Math.max(1, eObj.maxHp)) * 100));
- var nmSpan = plEl.querySelector('.en-nm');
- var pcSpan = plEl.querySelector('.en-pct');
- var flDiv = plEl.querySelector('.v100-en-fill');
- var cleanNm = String(eObj.name || 'Hostile');
- if (nmSpan.textContent !== cleanNm) nmSpan.textContent = cleanNm;
- var pctStr = pct + '%';
- if (pcSpan.textContent !== pctStr) pcSpan.textContent = pctStr;
- flDiv.style.width = pctStr;
+ /* Match existing DOM plate slots by enemy.id first so text nodes never swap across DOM elements */
+ var pool = p1State.enemyPlatePool;
+ var claimedSlot = {};
+ var assignedSlotForIdx = {};
+
+ for (var ti = 0; ti < topShown.length; ti++) {
+  var wantEid = topShown[ti].eObj.id;
+  for (var psi = 0; psi < pool.length; psi++) {
+   if (!claimedSlot[psi] && pool[psi].dataset.eid === wantEid) {
+    claimedSlot[psi] = true;
+    assignedSlotForIdx[ti] = psi;
+    break;
+   }
+  }
+ }
+ for (var ti2 = 0; ti2 < topShown.length; ti2++) {
+  if (assignedSlotForIdx[ti2] !== undefined) continue;
+  for (var psi2 = 0; psi2 < pool.length; psi2++) {
+   if (!claimedSlot[psi2]) {
+    claimedSlot[psi2] = true;
+    assignedSlotForIdx[ti2] = psi2;
+    break;
+   }
+  }
+ }
+
+ for (var ti3 = 0; ti3 < topShown.length; ti3++) {
+  var slotIdx = assignedSlotForIdx[ti3];
+  if (slotIdx === undefined) continue;
+  var item = topShown[ti3];
+  var eRender = item.eObj;
+  var cMeta = item.c;
+  var distScale = cMeta.isTargeted ? 1.0 : Math.max(0.84, Math.min(0.96, 1.04 - cMeta.dHero * 0.01));
+  var plEl = pool[slotIdx];
+  plEl.dataset.eid = eRender.id;
+  plEl.classList.toggle('boss', !!eRender.isBoss);
+  plEl.classList.toggle('targeted', !!cMeta.isTargeted);
+  plEl.style.display = 'block';
+  plEl.style.transform = 'translate3d(' + item.sx.toFixed(1) + 'px,' + item.sy.toFixed(1) + 'px,0) translate(-50%,-100%) scale(' + distScale.toFixed(2) + ')';
+  var pct = Math.max(0, Math.round((eRender.hp / Math.max(1, eRender.maxHp)) * 100));
+  var nmSpan = plEl.querySelector('.en-nm');
+  var pcSpan = plEl.querySelector('.en-pct');
+  var flDiv = plEl.querySelector('.v100-en-fill');
+  var cleanNm = String(eRender.name || 'Hostile');
+  if (nmSpan.textContent !== cleanNm) nmSpan.textContent = cleanNm;
+  var pctStr = pct + '%';
+  if (pcSpan.textContent !== pctStr) pcSpan.textContent = pctStr;
+  flDiv.style.width = pctStr;
  }
 
  for (var ri = usedRings; ri < p1State.enemyRingPool.length; ri++) {
- p1State.enemyRingPool[ri].visible = false;
+  p1State.enemyRingPool[ri].visible = false;
  }
- for (var u = usedPlates; u < p1State.enemyPlatePool.length; u++) {
- p1State.enemyPlatePool[u].style.display = 'none';
+ for (var u = 0; u < pool.length; u++) {
+  if (!claimedSlot[u]) pool[u].style.display = 'none';
  }
  }
 
@@ -1552,6 +1597,19 @@
 
  function pickBestEnemyInDetectionCone(w, lh, maxRange) {
   if (!w || !lh || !Array.isArray(w.enemies)) return null;
+  var nowMs = Date.now();
+  /* 1. Hard-Lock always wins unconditionally while alive & within extended leash */
+  if (w.hardLockedEnemyId) {
+   for (var hi = 0; hi < w.enemies.length; hi++) {
+    var hen = w.enemies[hi];
+    if (hen && hen.id === w.hardLockedEnemyId && hen.hp > 0) {
+     if (Math.hypot((hen.x || 0) - (lh.x || 0), (hen.z || 0) - (lh.z || 0)) <= maxRange + 8.0) {
+      return hen;
+     }
+    }
+   }
+  }
+
   var cam = p1State.camera;
   var fx = Math.sin(lh.yaw || 0), fz = Math.cos(lh.yaw || 0);
   if (cam && cam.matrixWorld && cam.matrixWorld.elements) {
@@ -1560,6 +1618,29 @@
    var cLen = Math.hypot(cfx, cfz);
    if (cLen > 0.001) { fx = cfx / cLen; fz = cfz / cLen; }
   }
+
+  /* 2. STEP 8A FIX: 1.8s Sticky Target Hysteresis!
+   *    If we already have a live sticky/selected target inside range and within a generous
+   *    ~58-deg camera cone (dot >= 0.52) or close 4.5m melee brawl, keep it locked during
+   *    the 1.8s sticky window so target names NEVER flicker back-and-forth! */
+  var curStickId = p1State.stickyTargetId || w.selectedUnitId || null;
+  if (curStickId && nowMs < p1State.stickyTargetUntilMs) {
+   for (var si = 0; si < w.enemies.length; si++) {
+    var sen = w.enemies[si];
+    if (sen && sen.id === curStickId && sen.hp > 0) {
+     var sdx = (sen.x || 0) - (lh.x || 0);
+     var sdz = (sen.z || 0) - (lh.z || 0);
+     var sDist = Math.hypot(sdx, sdz);
+     var sLim = (sen.maxHp > 0 && sen.hp < sen.maxHp * 0.995) ? Math.max(maxRange, 25.0) : maxRange;
+     var sDot = sDist > 0.05 ? ((sdx / sDist) * fx + (sdz / sDist) * fz) : 1.0;
+     if (sDist <= sLim && (sDot >= 0.48 || sDist <= 4.6)) {
+      return sen;
+     }
+     break;
+    }
+   }
+  }
+
   var best = null;
   var bestScore = -1e9;
   for (var i = 0; i < w.enemies.length; i++) {
@@ -1571,13 +1652,19 @@
    var lim = (en.maxHp > 0 && en.hp < en.maxHp * 0.995) ? Math.max(maxRange, 25.0) : maxRange;
    if (dist > lim) continue;
    var dot = dist > 0.05 ? ((dx / dist) * fx + (dz / dist) * fz) : 1.0;
-   /* Reject targets behind camera unless within immediate 5.5m melee threat */
    if (dot < -0.25 && dist > 5.5) continue;
-   var score = dot * 12.0 - dist * 0.65 + (en.isBoss ? 3.5 : 0);
+   /* Strong +7.2 retention bonus for currently selected target prevents borderline oscillations */
+   var retainBonus = (curStickId && en.id === curStickId) ? 7.2 : 0.0;
+   var damagedBonus = (en.maxHp > 0 && en.hp < en.maxHp * 0.995) ? 2.2 : 0.0;
+   var score = dot * 12.0 - dist * 0.65 + (en.isBoss ? 3.5 : 0) + retainBonus + damagedBonus;
    if (score > bestScore) {
     bestScore = score;
     best = en;
    }
+  }
+  if (best && (!curStickId || best.id !== curStickId || nowMs >= p1State.stickyTargetUntilMs)) {
+   p1State.stickyTargetId = best.id;
+   p1State.stickyTargetUntilMs = nowMs + 1800;
   }
   return best;
  }
@@ -1657,7 +1744,18 @@
    var origPrimaryAct = CWP.performPrimaryAction;
    CWP.performPrimaryAction = function (hero, isAuto) {
     var lh = hero || (this.getLocalHero ? this.getLocalHero() : null);
+    /* STEP 8A FIX: Prevent background isAuto melee closing/dashing tugs while player is actively steering!
+     * Manual [ATK] presses always fire; background isAuto only swings if target is already within melee/staff reach,
+     * and never overwrites lh.x / lh.z position when thumbstick/WASD is held (> 0.32). */
+    var isSteering = !!(lh && lh.isLocal && (lh.__v100InputMoveMag || 0) > 0.32);
+    var savedX = lh ? lh.x : 0, savedZ = lh ? lh.z : 0;
+    var savedPrevX = lh ? lh.prevX : 0, savedPrevZ = lh ? lh.prevZ : 0;
+
     if (this.zone === 'CAMP' && lh && lh.isLocal && lh.classId !== 'sanctum_cleric' && Array.isArray(this.enemies)) {
+     if (isAuto && !this.inCombat) {
+      /* Never auto-pull peaceful roadside mobs just from walking past them! */
+      return false;
+     }
      var maxR = getHeroOverlandLockRange(lh);
      var curSel = null;
      for (var i = 0; i < this.enemies.length; i++) {
@@ -1670,15 +1768,24 @@
       if (dCur > allowD) {
        if (this.hardLockedEnemyId === curSel.id && typeof this.clearHardLock === 'function') this.clearHardLock();
        if (this.selectedUnitId === curSel.id) this.selectedUnitId = null;
+       if (p1State.stickyTargetId === curSel.id) p1State.stickyTargetId = null;
        curSel = null;
+      } else {
+       /* Keep sticky lock alive while actively fighting current target */
+       p1State.stickyTargetId = curSel.id;
+       if (p1State.stickyTargetUntilMs < Date.now() + 900) {
+        p1State.stickyTargetUntilMs = Date.now() + 1400;
+       }
       }
      }
      if (!curSel) {
       var conePick = pickBestEnemyInDetectionCone(this, lh, maxR);
       if (conePick) {
        this.selectedUnitId = conePick.id;
+       p1State.stickyTargetId = conePick.id;
+       p1State.stickyTargetUntilMs = Date.now() + 1800;
+       curSel = conePick;
       } else {
-       /* Temporarily hide out-of-range overland mobs so base engine swings cleanly in front without locking 80m away */
        var savedEnemies = this.enemies;
        this.enemies = savedEnemies.filter(function (en) {
         return en && en.hp > 0 && Math.hypot((en.x || 0) - (lh.x || 0), (en.z || 0) - (lh.z || 0)) <= maxR;
@@ -1687,11 +1794,30 @@
         return origPrimaryAct.apply(this, arguments);
        } finally {
         this.enemies = savedEnemies;
+        if (isSteering) { lh.x = savedX; lh.z = savedZ; lh.prevX = savedPrevX; lh.prevZ = savedPrevZ; }
        }
       }
      }
+     /* If isAuto fires while steering out of melee reach, skip auto-swing so engine never lunges/locks feet */
+     if (isAuto && isSteering && curSel) {
+      var wId = String(lh.weaponId || '');
+      var isRng = (wId.indexOf('staff') >= 0 || wId.indexOf('rod') >= 0 || wId.indexOf('bow') >= 0);
+      var reach = isRng ? 17.5 : 3.45;
+      if (Math.hypot((curSel.x || 0) - (lh.x || 0), (curSel.z || 0) - (lh.z || 0)) > reach) {
+       return false;
+      }
+     }
     }
-    return origPrimaryAct.apply(this, arguments);
+
+    var actOut = origPrimaryAct.apply(this, arguments);
+    /* Prevent any subtle melee-assist snap from overriding player steering coordinates! */
+    if (isSteering && lh && Math.hypot((lh.x || 0) - savedX, (lh.z || 0) - savedZ) > 0.08) {
+     lh.x = savedX;
+     lh.z = savedZ;
+     lh.prevX = savedPrevX;
+     lh.prevZ = savedPrevZ;
+    }
+    return actOut;
    };
   }
  }
@@ -2752,7 +2878,7 @@
    }
    var ox = local.x;
    var oz = local.z;
-   if (Math.hypot(ox, oz) <= 10.5) {
+   if (Math.hypot(ox, oz) <= 2.0) {
     return actionFn.apply(world, args);
    }
 
@@ -2858,7 +2984,7 @@
       var preRad = Math.hypot(px0, pz0);
       var postRad = Math.hypot(lhPre.x || 0, lhPre.z || 0);
       var jmp = Math.hypot((lhPre.x || 0) - px0, (lhPre.z || 0) - pz0);
-      if (preRad > 22.0 && jmp > 8.0 && postRad < preRad - 5.0) {
+      if (preRad > 12.0 && jmp > 7.5 && postRad < preRad - 4.5) {
        var regId = this.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
        var rx = px0 + Math.sin(pyaw0) * 3.8;
        var rz = pz0 + Math.cos(pyaw0) * 3.8;
@@ -2921,6 +3047,29 @@
        en.prevZ = en.z;
        en.vx = 0;
        en.vz = 0;
+      } else if (en.__v090Aggroed && lh && (en.toppledTimer || 0) <= 0) {
+       /* STEP 8A COMBAT CHALLENGE TUNING: Tighter overland attack cadence (2.15s Boss / 2.35s Mob),
+        * brisk 3.85 m/s pursuit, and tactical pack-flank spacing so mobs surround rather than clump! */
+       var wantInterval = en.isBoss ? 2.15 : 2.35;
+       if (!en.attackInterval || en.attackInterval > wantInterval) en.attackInterval = wantInterval;
+       var wantSpd = en.isBoss ? 3.45 : 3.88;
+       if (!en.moveSpeed || en.moveSpeed < wantSpd) { en.moveSpeed = wantSpd; en.speed = wantSpd; }
+       if (!en.isBoss) {
+        var stepSec = Math.min(0.08, Math.max(0.016, Number(dt) || 0.05));
+        for (var oi = i + 1; oi < this.enemies.length; oi++) {
+         var oEn = this.enemies[oi];
+         if (!oEn || !oEn.__v090Overland || !oEn.__v090Aggroed || oEn.hp <= 0) continue;
+         var sepX = (en.x || 0) - (oEn.x || 0);
+         var sepZ = (en.z || 0) - (oEn.z || 0);
+         var sepD = Math.hypot(sepX, sepZ);
+         if (sepD > 0.02 && sepD < 1.55) {
+          var push = (1.55 - sepD) * 2.4 * stepSec;
+          var ux = sepX / sepD, uz = sepZ / sepD;
+          en.x += ux * push; en.z += uz * push;
+          oEn.x -= ux * push; oEn.z -= uz * push;
+         }
+        }
+       }
       }
      }
     }
@@ -3007,7 +3156,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.3-VF6.1',
+  version: '1.0.4-STEP8A',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

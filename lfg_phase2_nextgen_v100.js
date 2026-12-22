@@ -69,7 +69,9 @@
     overlandTgSeq: 4000,
     estateAnimNodes: [],
     lastDecorDockSig: '',
-    decorIconCache: {}
+    decorIconCache: {},
+    hitstopUntilMs: 0,
+    hitFlashTargets: []
   };
 
   var DEFAULT_MANIFEST = {
@@ -1364,14 +1366,22 @@
       }
     }
 
+    /* STEP 8A FIX: Natural Slow-Walk Stride Weight & Ground-Matched TimeScale!
+     * Brings walk pose weight to full 1.0 stride by 0.55 m/s (eliminating half-idle
+     * stiff-knee tiptoeing) and scales walk playback down to 0.28x at slow thumbstick speeds. */
     var acts = ud.actions;
     var wIdle = 1.0, wWalk = 0.0, wRun = 0.0;
-    if (!mounted && !pgOpen && spd > 0.12) {
-      if (spd < 3.4) {
-        wWalk = Math.min(1.0, spd / 2.2);
+    if (!mounted && !pgOpen && spd > 0.07) {
+      if (spd < 0.55) {
+        var tSlow = (spd - 0.07) / 0.48;
+        wWalk = tSlow * tSlow * (3.0 - 2.0 * tSlow);
         wIdle = 1.0 - wWalk;
+      } else if (spd < 3.05) {
+        wWalk = 1.0;
+        wIdle = 0.0;
       } else {
-        wRun = Math.min(1.0, (spd - 2.8) / 2.4);
+        var tRun = Math.min(1.0, (spd - 3.05) / 1.95);
+        wRun = tRun * tRun * (3.0 - 2.0 * tRun);
         wWalk = 1.0 - wRun;
         wIdle = 0.0;
       }
@@ -1379,14 +1389,15 @@
     if (acts.idle) acts.idle.setEffectiveWeight(wIdle);
     if (acts.walk && acts.walk !== acts.idle) {
       acts.walk.setEffectiveWeight(wWalk);
-      acts.walk.setEffectiveTimeScale(Math.max(0.65, Math.min(1.45, spd / 2.4)));
+      acts.walk.setEffectiveTimeScale(Math.max(0.28, Math.min(1.34, spd / 2.15)));
     }
     if (acts.run && acts.run !== acts.walk && acts.run !== acts.idle) {
       acts.run.setEffectiveWeight(wRun);
-      acts.run.setEffectiveTimeScale(Math.max(0.75, Math.min(1.38, spd / 5.4)));
+      acts.run.setEffectiveTimeScale(Math.max(0.72, Math.min(1.35, spd / 5.25)));
     }
 
-    ud.mixer.update(stepDt);
+    var inHitstop = !!(hero && hero.isLocal && Date.now() < p2State.hitstopUntilMs);
+    ud.mixer.update(inHitstop ? (stepDt * 0.08) : stepDt);
     verifyLiveRigScaleIfNeeded(THREE, mesh, ud);
 
     var B = ud.boneMap;
@@ -1994,6 +2005,22 @@
     if (clsId === 'shadow_skirmisher') hexMain = (comboStep === 3) ? 0x4ade80 : 0x86efac;
     else if (clsId === 'arcane_magus') hexMain = (String(weaponId).indexOf('lightning') >= 0) ? 0x38bdf8 : 0xf97316;
     else hexMain = (comboStep === 3) ? 0xfacc15 : 0xfde68a;
+
+    /* STEP 8A GAME-FEEL JUICE: 40ms Micro-Hitstop + Crimson/Gold Rim Flash on 3rd-Hit Combo Finishers!
+     * (Strictly non-Cleric branch -- Sanctum Cleric returned above at 0.0 enemy damage per DEC-007.) */
+    if (isLocal && comboStep === 3) {
+      var wHit = resolveLiveWorld();
+      if (wHit && Array.isArray(wHit.enemies)) {
+        for (var hi = 0; hi < wHit.enemies.length; hi++) {
+          var hen = wHit.enemies[hi];
+          if (hen && hen.hp > 0 && Math.hypot((hen.x || 0) - hx, (hen.z || 0) - hz) <= 4.6) {
+            p2State.hitstopUntilMs = Date.now() + 42;
+            hen.__v100HitFlashUntilMs = Date.now() + 135;
+            break;
+          }
+        }
+      }
+    }
 
     var radius = (comboStep === 3) ? 1.58 : 1.28;
     var arcSweep = (comboStep === 3) ? Math.PI * 1.18 : Math.PI * 0.88;
@@ -2614,7 +2641,7 @@
       if ((en.toppledTimer || 0) > 0) continue;
 
       if (en.__v100HeavyCd === undefined) {
-        en.__v100HeavyCd = en.isBoss ? 2.4 : (2.8 + (ei % 4) * 1.15);
+        en.__v100HeavyCd = en.isBoss ? 1.85 : (2.15 + (ei % 3) * 0.95);
       }
       en.__v100HeavyCd -= dt;
       if (en.__v100HeavyCd > 0 || casterHasTg[en.id] || activeOwTgs >= 3) continue;
@@ -2625,7 +2652,7 @@
       var triggerRange = en.isBoss ? 8.8 : 6.6;
       if (dist > triggerRange) continue;
 
-      en.__v100HeavyCd = en.isBoss ? 6.2 : 7.8;
+      en.__v100HeavyCd = en.isBoss ? 5.25 : 6.35;
       var aimYaw = Math.atan2(dx, dz);
       en.yaw = aimYaw;
 
@@ -3768,14 +3795,24 @@
           } else {
             ud.glbCloned.position.y = 0;
             ud.glbCloned.rotation.x = 0;
-            var wWalk = spd > 0.12 ? Math.min(1.0, spd / 2.6) : 0.0;
+            var wWalk = spd > 0.08 ? Math.min(1.0, (spd - 0.08) / 0.52) : 0.0;
             if (acts.idle) acts.idle.setEffectiveWeight(1.0 - wWalk);
             if (acts.walk && acts.walk !== acts.idle) {
               acts.walk.setEffectiveWeight(wWalk);
-              acts.walk.setEffectiveTimeScale(Math.max(0.65, spd / 2.4));
+              acts.walk.setEffectiveTimeScale(Math.max(0.32, Math.min(1.36, spd / 2.15)));
             }
           }
-          ud.mixer.update(stepDt);
+          var monFlashing = !!(enemy && enemy.__v100HitFlashUntilMs && Date.now() < enemy.__v100HitFlashUntilMs);
+          ud.mixer.update(monFlashing ? (stepDt * 0.12) : stepDt);
+          if (ud.glbCloned && ud.glbCloned.scale) {
+            if (monFlashing && !ud.__v100BaseWrapSc) {
+              ud.__v100BaseWrapSc = ud.glbCloned.scale.x || 1.0;
+              ud.glbCloned.scale.setScalar(ud.__v100BaseWrapSc * 1.045);
+            } else if (!monFlashing && ud.__v100BaseWrapSc) {
+              ud.glbCloned.scale.setScalar(ud.__v100BaseWrapSc);
+              ud.__v100BaseWrapSc = 0;
+            }
+          }
           verifyLiveRigScaleIfNeeded(T, mesh, ud);
 
           var castingTg = activeTelegraphs ? activeTelegraphs.find(function (tg) { return tg.bossId === enemy.id; }) : null;
@@ -4174,7 +4211,7 @@
   }
 
   root.LFGPhase2NextGen = {
-    version: '1.0.3-VF6.1',
+    version: '1.0.4-STEP8A',
     STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,

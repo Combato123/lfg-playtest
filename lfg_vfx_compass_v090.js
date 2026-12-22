@@ -85,7 +85,11 @@
     activePins: [],
     filters: { quests: true, shrines: true, delves: true, camps: true, chests: true },
     minimapCollapsed: false,
-    minimapZoomMeters: 62.0
+    minimapZoomMeters: 62.0,
+    lastToastText: '',
+    toastHideAtMs: 0,
+    settingsHoverPin: null,
+    settingsPins: []
   };
 
   function esc(s) {
@@ -649,64 +653,74 @@
     var st = document.createElement('style');
     st.id = 'lfg-v090-compass-styles';
     st.textContent = [
-      /* 1. Scrolling 360-Degree MMORPG Compass Ribbon */
+      /* 1. Slimmed Cardinal MMORPG Compass Ribbon (Zero Numeric Degree Clutter!) */
       '#compass-ribbon {',
       '  position: fixed !important; top: 6px !important; left: 50% !important; transform: translateX(-50%) !important;',
-      '  width: min(50vw, 490px) !important; height: 31px !important;',
-      '  background: linear-gradient(180deg, rgba(16,14,28,0.95), rgba(8,7,16,0.90)) !important;',
-      '  border: 1.5px solid rgba(212,175,55,0.62) !important; border-radius: 15px !important;',
-      '  box-shadow: 0 4px 16px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,248,220,0.18) !important;',
+      '  width: min(42vw, 415px) !important; height: 24px !important;',
+      '  background: linear-gradient(180deg, rgba(16,14,26,0.94), rgba(8,7,15,0.88)) !important;',
+      '  border: 1.5px solid rgba(212,175,55,0.62) !important; border-radius: 12px !important;',
+      '  box-shadow: 0 4px 14px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,248,220,0.16) !important;',
       '  overflow: hidden !important; cursor: pointer; pointer-events: auto !important;',
       '}',
+      '#focused-quest-pill {',
+      '  top: 33px !important; padding: 2.5px 11px !important; font-size: 10.2px !important;',
+      '  box-shadow: 0 3px 10px rgba(0,0,0,0.72) !important; white-space: nowrap; max-width: min(74vw, 520px);',
+      '  overflow: hidden; text-overflow: ellipsis;',
+      '}',
+      /* STEP 8B FIX: Non-Overlapping Top-Center Event Toast & Lowered Upgrade Toast (Never Cut Off by Mini-Map!) */
+      'body #combat-toast {',
+      '  top: 59px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+      '  max-width: min(460px, 68vw) !important; text-align: center !important; z-index: 10 !important;',
+      '  background: linear-gradient(180deg, rgba(20,16,32,0.95), rgba(11,9,20,0.96)) !important;',
+      '  border: 1.5px solid rgba(212,175,55,0.68) !important; border-radius: 9px !important;',
+      '  box-shadow: 0 6px 18px rgba(0,0,0,0.85) !important; padding: 5px 12px !important;',
+      '}',
+      'body #upgrade-equip-toast-btn { top: 188px !important; right: 12px !important; }',
+
+      /* STEP 8B FIX: Combat Top-Right Swap -- Mini-Map Fades Out & Compact Target Crest Docks Top-Right! */
+      'body #boss-hud {',
+      '  top: 44px !important; right: 12px !important; left: auto !important; transform: none !important;',
+      '  width: min(248px, 34vw) !important; z-index: 8 !important;',
+      '}',
+      'body.v100-target-crest-up #v100-minimap-widget {',
+      '  opacity: 0 !important; pointer-events: none !important; transform: translateY(-4px) scale(0.95) !important;',
+      '}',
+
       '#v090-compass-overlay {',
       '  position: absolute; inset: 0; pointer-events: none; overflow: hidden;',
       '}',
       '.v100-cmp-deg-minor {',
-      '  position: absolute; bottom: 0; width: 1px; height: 5px; background: rgba(148,163,184,0.34); transform: translateX(-50%);',
-      '}',
-      '.v100-cmp-deg-num {',
-      '  position: absolute; top: 7px; transform: translateX(-50%);',
-      '  font-size: 8.5px; font-weight: 800; color: rgba(148,163,184,0.76); letter-spacing: 0.3px;',
-      '}',
-      '.v100-cmp-deg-num::after {',
-      '  content: ""; position: absolute; left: 50%; bottom: -6px; width: 1.5px; height: 5px;',
-      '  background: rgba(203,213,225,0.5); transform: translateX(-50%);',
+      '  position: absolute; bottom: 0; width: 1px; height: 4px; background: rgba(148,163,184,0.30); transform: translateX(-50%);',
       '}',
       '.v090-cmp-tick {',
-      '  position: absolute; top: 5px; transform: translateX(-50%);',
-      '  font-size: 10.5px; font-weight: 900; color: #e2e8f0; letter-spacing: 0.5px;',
-      '  text-shadow: 0 1px 3px #000;',
+      '  position: absolute; top: 4px; transform: translateX(-50%);',
+      '  font-size: 9.8px; font-weight: 900; color: #cbd5e1; letter-spacing: 0.5px;',
+      '  font-family: Georgia, serif; text-shadow: 0 1px 3px #000;',
       '}',
-      '.v090-cmp-tick.north { color: #fde047; font-size: 11.5px; text-shadow: 0 0 8px rgba(250,204,21,0.7), 0 1px 3px #000; }',
+      '.v090-cmp-tick.north { color: #fde047; font-size: 11px; text-shadow: 0 0 8px rgba(250,204,21,0.7), 0 1px 3px #000; }',
       '.v090-cmp-pin {',
-      '  position: absolute; top: 3px; transform: translateX(-50%);',
+      '  position: absolute; top: 2px; transform: translateX(-50%);',
       '  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;',
-      '  font-size: 8.8px; font-weight: 900; padding: 1.5px 5px; border-radius: 7px;',
+      '  font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 6px;',
       '  background: rgba(9, 8, 20, 0.90); border: 1px solid currentColor;',
       '  box-shadow: 0 2px 6px rgba(0,0,0,0.85); z-index: 2;',
       '}',
-      '#v100-cmp-bearing-pill {',
-      '  position: absolute; top: 0; left: 50%; transform: translateX(-50%);',
-      '  background: rgba(212,175,55,0.22); border-bottom: 1.5px solid #fde047;',
-      '  border-radius: 0 0 6px 6px; padding: 0 6px; font-size: 7.5px; font-weight: 900;',
-      '  color: #fef08a; line-height: 11px; letter-spacing: 0.5px; z-index: 1;',
-      '}',
       '#v090-cmp-center-notch {',
       '  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);',
-      '  width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;',
-      '  border-bottom: 6px solid #fde047; z-index: 3;',
+      '  width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent;',
+      '  border-bottom: 5px solid #fde047; z-index: 3;',
       '}',
 
       /* 2. ESO Cartographic World Map Interactive Viewport */
       '#v086-world-map-modal .modal-card {',
-      '  max-width: min(940px, 96vw) !important; padding: 10px 12px !important; gap: 8px !important;',
+      '  max-width: min(960px, 96vw) !important; padding: 10px 12px !important; gap: 8px !important;',
       '  background: linear-gradient(180deg, rgba(19,16,28,0.98), rgba(11,9,18,0.99)) !important;',
       '  border: 2px solid rgba(212,175,55,0.68) !important;',
       '}',
       '#v100-carto-stage {',
-      '  position: relative; width: 100%; height: min(58vh, 460px); min-height: 250px;',
+      '  position: relative; width: 100%; height: min(60vh, 480px); min-height: 260px;',
       '  border-radius: 10px; overflow: hidden; background: #0b1420;',
-      '  border: 1.5px solid rgba(212,175,55,0.55); box-shadow: inset 0 0 28px rgba(0,0,0,0.85);',
+      '  border: 1.5px solid rgba(212,175,55,0.58); box-shadow: inset 0 0 28px rgba(0,0,0,0.85);',
       '  touch-action: none; cursor: grab;',
       '}',
       '#v100-carto-stage.dragging { cursor: grabbing; }',
@@ -725,10 +739,10 @@
       '  display: inline-flex; align-items: center; gap: 4px;',
       '}',
       '.v100-leg-chip.off { opacity: 0.42; border-color: rgba(148,163,184,0.25); }',
-      '#v100-carto-tooltip {',
+      '#v100-carto-tooltip, #v100-settings-map-tooltip {',
       '  position: absolute; pointer-events: none; display: none; z-index: 5;',
       '  background: rgba(12,10,24,0.96); border: 1.5px solid #facc15; border-radius: 8px;',
-      '  padding: 5px 8px; font-size: 10.5px; color: #f8fafc; max-width: 240px;',
+      '  padding: 5px 8px; font-size: 10.5px; color: #f8fafc; max-width: 248px;',
       '  box-shadow: 0 6px 18px rgba(0,0,0,0.85);',
       '}',
 
@@ -737,21 +751,22 @@
       '  position: fixed; top: 44px; right: 12px; width: 136px; height: 136px; z-index: 7;',
       '  border-radius: 12px; overflow: hidden; pointer-events: auto;',
       '  background: rgba(10,12,22,0.92); border: 1.5px solid rgba(212,175,55,0.65);',
-      '  box-shadow: 0 6px 18px rgba(0,0,0,0.75); transition: width 0.18s ease, height 0.18s ease, opacity 0.25s ease;',
+      '  box-shadow: 0 6px 18px rgba(0,0,0,0.75);',
+      '  transition: width 0.18s ease, height 0.18s ease, opacity 0.22s ease, transform 0.22s ease;',
       '}',
       '@media (max-height: 460px) {',
-      '  #v100-minimap-widget { width: 112px; height: 112px; top: 42px; right: 74px; }',
+      '  #v100-minimap-widget { width: 112px; height: 112px; top: 42px; right: 12px; }',
       '}',
-      '#v100-minimap-widget.collapsed { width: 78px; height: 24px; border-radius: 8px; }',
+      '#v100-minimap-widget.collapsed { width: 82px; height: 24px; border-radius: 8px; }',
       '#v100-minimap-canvas { width: 100%; height: 100%; display: block; cursor: pointer; }',
       '#v100-minimap-widget.collapsed #v100-minimap-canvas { display: none; }',
       '#v100-minimap-hdr {',
       '  position: absolute; top: 0; left: 0; right: 0; height: 20px;',
       '  display: flex; justify-content: space-between; align-items: center; padding: 0 5px;',
-      '  background: linear-gradient(180deg, rgba(9,8,18,0.86), rgba(9,8,18,0.0)); pointer-events: none;',
+      '  background: linear-gradient(180deg, rgba(9,8,18,0.88), rgba(9,8,18,0.0)); pointer-events: none;',
       '}',
       '#v100-minimap-widget.collapsed #v100-minimap-hdr { height: 24px; background: rgba(12,10,24,0.95); }',
-      '#v100-minimap-coords { font-size: 8.5px; font-weight: 800; color: #fde68a; text-shadow: 0 1px 2px #000; }',
+      '#v100-minimap-coords { font-size: 8.6px; font-weight: 800; color: #fde68a; font-family: Georgia, serif; text-shadow: 0 1px 2px #000; }',
       '#v100-minimap-collapse-btn {',
       '  pointer-events: auto; background: rgba(15,23,42,0.85); color: #fde047;',
       '  border: 1px solid rgba(250,204,21,0.45); border-radius: 4px; font-size: 8.5px;',
@@ -813,7 +828,7 @@
 
         /* Warm Cartographic Parchment + Biome Tint */
         var cr, cg, cb;
-        var underBridge = spec.hasSouthRiver && Math.abs(wx) <= 3.35 && wz >= 20.0 && wz <= 33.6;
+        var underBridge = spec.hasSouthRiver && Math.abs(wx) <= 4.35 && wz >= 19.0 && wz <= 34.6;
 
         if (h < spec.waterLevel && !underBridge) {
           /* Deep & Shallow Cartographic Water + Coastal Ripple Lines */
@@ -1081,7 +1096,7 @@
             id: 'npc_q_' + npc.npcId,
             kind: isTurn ? 'QUEST_TURNIN' : (isMsq ? 'QUEST_MSQ' : 'QUEST_SQ'),
             x: npc.x, z: npc.z,
-            title: (isMsq ? '[MAIN QUEST] ' : '[SIDE QUEST] ') + (qi.quest ? qi.quest.title : npc.name),
+            title: (isMsq ? 'Main Quest: ' : 'Side Quest: ') + String(qi.quest ? qi.quest.title : npc.name).replace(/^(?:MSQ|SQ)-\d+:\s*/i, ''),
             sub: (isTurn ? 'Ready to Complete -- Speak to ' : 'Quest Giver: ') + npc.name + ' (' + npc.title + ')',
             color: isTurn ? '#4ade80' : (isMsq ? '#facc15' : '#38bdf8'),
             prio: isTurn ? 99 : (isMsq ? 96 : 88)
@@ -1366,133 +1381,307 @@
    * 6. UPGRADED 2-TIER ESO WORLD MAP MODAL (CONTINENT ATLAS + TOPOGRAPHIC ZONE)
    * ========================================================================== */
   var CONTINENT_LAYOUT = {
-    REG_01_ASHENHOLD_BASIN:       { x: 315, y: 198, color: '#facc15', short: 'Ashenhold Basin',       sub: 'Ashenhold Sanctuary' },
-    REG_02_QADIRAN_GLASS_WASTES:  { x: 528, y: 292, color: '#fb923c', short: 'Qadiran Glass Wastes',  sub: 'Qadira Sun-Spire' },
-    REG_03_STEPPE_SALT_HIGHLANDS: { x: 492, y: 136, color: '#38bdf8', short: 'Steppe Highlands',      sub: 'Kurgan Ring' },
-    REG_04_REED_FEN_LOWLANDS:     { x: 332, y: 322, color: '#4ade80', short: 'Reed-Fen Lowlands',     sub: 'Reedhaven Foundry' },
-    REG_05_FJORD_SUN_PASS:        { x: 268, y: 78,  color: '#bae6fd', short: 'Fjord & Sun-Pass',      sub: 'Frostbridge' },
-    REG_06_TIDAL_HARBOR_REACH:    { x: 136, y: 264, color: '#2dd4bf', short: 'Tidal Harbor Reach',    sub: 'Thalassa Harbor' }
+    REG_01_ASHENHOLD_BASIN:       { x: 482, y: 318, color: '#facc15', short: 'Ashenhold Basin',       sub: 'Ashenhold Sanctuary' },
+    REG_02_QADIRAN_GLASS_WASTES:  { x: 804, y: 454, color: '#fb923c', short: 'Qadiran Glass Wastes',  sub: 'Qadira Sun-Spire' },
+    REG_03_STEPPE_SALT_HIGHLANDS: { x: 748, y: 214, color: '#38bdf8', short: 'Steppe Highlands',      sub: 'Kurgan Ring' },
+    REG_04_REED_FEN_LOWLANDS:     { x: 508, y: 506, color: '#4ade80', short: 'Reed-Fen Lowlands',     sub: 'Reedhaven Foundry' },
+    REG_05_FJORD_SUN_PASS:        { x: 416, y: 124, color: '#bae6fd', short: 'Fjord & Sun-Pass',      sub: 'Frostbridge' },
+    REG_06_TIDAL_HARBOR_REACH:    { x: 206, y: 412, color: '#2dd4bf', short: 'Tidal Harbor Reach',    sub: 'Thalassa Harbor' }
   };
 
   var CONTINENT_ROADS = [
-    ['REG_01_ASHENHOLD_BASIN', 'REG_05_FJORD_SUN_PASS'],
-    ['REG_01_ASHENHOLD_BASIN', 'REG_03_STEPPE_SALT_HIGHLANDS'],
-    ['REG_01_ASHENHOLD_BASIN', 'REG_04_REED_FEN_LOWLANDS'],
-    ['REG_01_ASHENHOLD_BASIN', 'REG_06_TIDAL_HARBOR_REACH'],
-    ['REG_03_STEPPE_SALT_HIGHLANDS', 'REG_05_FJORD_SUN_PASS'],
-    ['REG_03_STEPPE_SALT_HIGHLANDS', 'REG_02_QADIRAN_GLASS_WASTES'],
-    ['REG_04_REED_FEN_LOWLANDS', 'REG_02_QADIRAN_GLASS_WASTES'],
-    ['REG_04_REED_FEN_LOWLANDS', 'REG_06_TIDAL_HARBOR_REACH']
+    ['REG_01_ASHENHOLD_BASIN', 'REG_05_FJORD_SUN_PASS',       440, 218],
+    ['REG_01_ASHENHOLD_BASIN', 'REG_03_STEPPE_SALT_HIGHLANDS', 612, 248],
+    ['REG_01_ASHENHOLD_BASIN', 'REG_04_REED_FEN_LOWLANDS',     486, 412],
+    ['REG_01_ASHENHOLD_BASIN', 'REG_06_TIDAL_HARBOR_REACH',    336, 356],
+    ['REG_03_STEPPE_SALT_HIGHLANDS', 'REG_05_FJORD_SUN_PASS',  586, 146],
+    ['REG_03_STEPPE_SALT_HIGHLANDS', 'REG_02_QADIRAN_GLASS_WASTES', 794, 334],
+    ['REG_04_REED_FEN_LOWLANDS', 'REG_02_QADIRAN_GLASS_WASTES', 658, 494],
+    ['REG_04_REED_FEN_LOWLANDS', 'REG_06_TIDAL_HARBOR_REACH',  344, 482]
+  ];
+
+  /* Continent-Wide Dungeons, Delves & 4 Pinnacle Grand Trials (LFG-ENV-001) */
+  var CONTINENT_LANDMARKS = [
+    { x: 454, y: 268, kind: 'DUNGEON', color: '#f87171', reg: 'REG_01_ASHENHOLD_BASIN', title: 'The Sunken Reliquary (4-Hero Dungeon)', sub: 'Ashenhold Basin -- Lv.1+ Group Dungeon' },
+    { x: 398, y: 294, kind: 'CAVE',    color: '#c084fc', reg: 'REG_01_ASHENHOLD_BASIN', title: 'Bell-Crypt Grotto (Overland Cave)',     sub: 'Ashenhold Basin -- Lv.3+ Cave Delve' },
+    { x: 548, y: 286, kind: 'DUNGEON', color: '#facc15', reg: 'REG_01_ASHENHOLD_BASIN', title: 'First-Bell Sanctum (Grand Trial I)',    sub: 'Pinnacle 8-Beat Raid -- Ashenhold Heartland' },
+    { x: 742, y: 492, kind: 'CAVE',    color: '#c084fc', reg: 'REG_02_QADIRAN_GLASS_WASTES', title: 'Smoked-Copper Delve (Cave)',       sub: 'Qadiran Glass Wastes -- Lv.14+ Delve' },
+    { x: 866, y: 404, kind: 'DUNGEON', color: '#facc15', reg: 'REG_02_QADIRAN_GLASS_WASTES', title: 'Solar Astrolabe Spire (Grand Trial II)', sub: 'Pinnacle Raid -- Qadiran Glass Wastes' },
+    { x: 822, y: 176, kind: 'DUNGEON', color: '#f87171', reg: 'REG_03_STEPPE_SALT_HIGHLANDS', title: 'Fulgurite Crag Keep (Dungeon)',   sub: 'Steppe & Salt Highlands -- Lv.24+ Dungeon' },
+    { x: 682, y: 184, kind: 'CAVE',    color: '#c084fc', reg: 'REG_03_STEPPE_SALT_HIGHLANDS', title: 'Salt-Wind Cavern (Cave)',         sub: 'Steppe & Salt Highlands -- Lv.20+ Delve' },
+    { x: 576, y: 542, kind: 'DUNGEON', color: '#f87171', reg: 'REG_04_REED_FEN_LOWLANDS', title: 'Songsmith Iron Ziggurat (Dungeon)',   sub: 'Reed-Fen Lowlands -- Lv.28+ Dungeon' },
+    { x: 444, y: 534, kind: 'CAVE',    color: '#c084fc', reg: 'REG_04_REED_FEN_LOWLANDS', title: 'Bog-Lantern Hollow (Cave)',           sub: 'Reed-Fen Lowlands -- Lv.25+ Delve' },
+    { x: 348, y: 92,  kind: 'DUNGEON', color: '#facc15', reg: 'REG_05_FJORD_SUN_PASS', title: 'Rime-Titan Bastion (Grand Trial III)',   sub: 'Pinnacle Raid -- Fjord & Sun-Pass' },
+    { x: 484, y: 106, kind: 'CAVE',    color: '#c084fc', reg: 'REG_05_FJORD_SUN_PASS', title: 'Hrim-Claw Ice Grotto (Cave)',            sub: 'Fjord & Sun-Pass -- Lv.35+ Delve' },
+    { x: 148, y: 356, kind: 'DUNGEON', color: '#facc15', reg: 'REG_06_TIDAL_HARBOR_REACH', title: 'Abyssal Sea-Bell Vault (Grand Trial IV)', sub: 'Pinnacle Raid -- Tidal Harbor Reach' },
+    { x: 224, y: 472, kind: 'CAVE',    color: '#c084fc', reg: 'REG_06_TIDAL_HARBOR_REACH', title: 'Corsair Tide-Cave (Cave)',           sub: 'Tidal Harbor Reach -- Lv.38+ Delve' }
   ];
 
   function ensureContinentBaseCanvas() {
     if (vcState.continentCanvas) return vcState.continentCanvas;
-    var W = 680, H = 400;
+    var W = 1024, H = 640;
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var g = cv.getContext('2d');
 
-    /* Deep Cartographic Sea Parchment */
-    var seaG = g.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.65);
-    seaG.addColorStop(0, '#17344a');
-    seaG.addColorStop(1, '#091522');
+    /* 1. Aged ESO Parchment Ocean & Nautical Rhumb Grid */
+    var seaG = g.createRadialGradient(W * 0.50, H * 0.48, 80, W * 0.50, H * 0.50, W * 0.72);
+    seaG.addColorStop(0.0, '#1f4258');
+    seaG.addColorStop(0.55, '#132b3c');
+    seaG.addColorStop(1.0, '#08131d');
     g.fillStyle = seaG;
     g.fillRect(0, 0, W, H);
 
-    /* Nautical Compass Rhumb Lines */
-    g.strokeStyle = 'rgba(212, 175, 55, 0.10)';
-    g.lineWidth = 1;
-    for (var i = 0; i < 16; i++) {
-      var a = (i / 16) * Math.PI * 2;
+    /* Subtle Nautical Rhumb Rays from Southwest Compass Rose */
+    var roseX = 106, roseY = 548;
+    g.strokeStyle = 'rgba(212, 175, 55, 0.11)';
+    g.lineWidth = 1.0;
+    for (var ri = 0; ri < 24; ri++) {
+      var ra = (ri / 24) * Math.PI * 2;
       g.beginPath();
-      g.moveTo(82, 82);
-      g.lineTo(82 + Math.cos(a) * 700, 82 + Math.sin(a) * 700);
+      g.moveTo(roseX, roseY);
+      g.lineTo(roseX + Math.cos(ra) * 1200, roseY + Math.sin(ra) * 1200);
       g.stroke();
     }
 
-    /* Six Lands Continent Parchment Landmass + Coastal Shallow Shelf */
-    var landPath = function () {
+    /* 2. Detailed Hand-Carved Six Lands Mainland Coastline + Peninsulas, Bays & Fjords */
+    var traceMainland = function () {
       g.beginPath();
-      g.moveTo(64, 260);
-      g.bezierCurveTo(54, 188, 108, 126, 174, 96);
-      g.bezierCurveTo(205, 42, 264, 20, 326, 36);
-      g.bezierCurveTo(395, 44, 474, 60, 542, 106);
-      g.bezierCurveTo(602, 152, 628, 232, 594, 312);
-      g.bezierCurveTo(558, 366, 466, 378, 386, 368);
-      g.bezierCurveTo(310, 382, 232, 374, 164, 340);
-      g.bezierCurveTo(106, 318, 76, 292, 64, 260);
+      g.moveTo(118, 412);
+      g.bezierCurveTo(96, 368, 128, 326, 168, 304);
+      g.bezierCurveTo(148, 254, 178, 198, 236, 172);
+      g.bezierCurveTo(256, 118, 292, 68, 352, 54);
+      g.bezierCurveTo(392, 34, 442, 42, 476, 66);
+      g.bezierCurveTo(518, 46, 578, 52, 628, 78);
+      g.bezierCurveTo(706, 86, 792, 114, 852, 168);
+      g.bezierCurveTo(906, 214, 922, 286, 898, 346);
+      g.bezierCurveTo(936, 398, 944, 468, 898, 522);
+      g.bezierCurveTo(852, 574, 764, 590, 688, 572);
+      g.bezierCurveTo(626, 598, 542, 606, 474, 588);
+      g.bezierCurveTo(408, 602, 328, 584, 274, 544);
+      g.bezierCurveTo(208, 530, 152, 492, 134, 452);
+      g.bezierCurveTo(106, 438, 108, 424, 118, 412);
       g.closePath();
     };
 
+    /* Concentric ESO Shoreline Water-Ripple Rings */
+    [18, 11, 5].forEach(function (lw, idx) {
+      g.save();
+      traceMainland();
+      g.strokeStyle = idx === 0 ? 'rgba(94, 176, 204, 0.14)' : (idx === 1 ? 'rgba(125, 211, 252, 0.22)' : 'rgba(224, 242, 254, 0.34)');
+      g.lineWidth = lw;
+      g.lineJoin = 'round';
+      g.stroke();
+      g.restore();
+    });
+
+    /* Warm ESO Illuminated Parchment Continent Fill */
     g.save();
-    g.shadowColor = 'rgba(56, 189, 248, 0.28)';
-    g.shadowBlur = 18;
-    landPath();
-    var landG = g.createRadialGradient(W * 0.48, H * 0.46, 30, W * 0.48, H * 0.5, 310);
-    landG.addColorStop(0.0, '#c8b288');
-    landG.addColorStop(0.55, '#9e8862');
-    landG.addColorStop(1.0, '#6e5c40');
+    traceMainland();
+    var landG = g.createRadialGradient(W * 0.49, H * 0.47, 40, W * 0.50, H * 0.50, 470);
+    landG.addColorStop(0.0, '#d8c398');
+    landG.addColorStop(0.52, '#bda273');
+    landG.addColorStop(1.0, '#876f49');
     g.fillStyle = landG;
     g.fill();
-    g.restore();
+    g.clip();
 
-    landPath();
-    g.strokeStyle = '#3b2c1a';
-    g.lineWidth = 3.0;
-    g.stroke();
-
-    /* Regional Biome Tint Washes */
+    /* 3. Six Regional Biome Parchment Washes (Clipped Cleanly Inside Coastline!) */
     var washes = [
-      { x: 268, y: 78,  r: 85, col: 'rgba(186, 230, 253, 0.30)' },
-      { x: 315, y: 198, r: 95, col: 'rgba(101, 163, 78, 0.28)' },
-      { x: 492, y: 136, r: 88, col: 'rgba(148, 163, 184, 0.28)' },
-      { x: 528, y: 292, r: 96, col: 'rgba(217, 119, 6, 0.30)' },
-      { x: 332, y: 322, r: 86, col: 'rgba(16, 185, 129, 0.24)' },
-      { x: 136, y: 264, r: 84, col: 'rgba(20, 184, 166, 0.26)' }
+      { x: 416, y: 112, r: 165, col: 'rgba(219, 234, 254, 0.46)' }, /* Fjord Glacier */
+      { x: 482, y: 312, r: 160, col: 'rgba(109, 168, 84, 0.34)' },  /* Ashenhold Green Heartland */
+      { x: 756, y: 204, r: 165, col: 'rgba(148, 163, 184, 0.38)' }, /* Steppe Salt Highlands */
+      { x: 812, y: 462, r: 175, col: 'rgba(217, 119, 6, 0.38)' },   /* Qadiran Golden Wastes */
+      { x: 508, y: 518, r: 155, col: 'rgba(16, 155, 108, 0.34)' },  /* Reed-Fen Marshland */
+      { x: 206, y: 412, r: 150, col: 'rgba(20, 184, 166, 0.30)' }   /* Thalassa Coastal Reach */
     ];
     washes.forEach(function (w) {
-      var wg = g.createRadialGradient(w.x, w.y, 8, w.x, w.y, w.r);
+      var wg = g.createRadialGradient(w.x, w.y, 14, w.x, w.y, w.r);
       wg.addColorStop(0, w.col);
       wg.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = wg;
       g.beginPath(); g.arc(w.x, w.y, w.r, 0, Math.PI * 2); g.fill();
     });
 
-    /* Ashenhold Great River & Delta */
-    g.strokeStyle = 'rgba(24, 98, 134, 0.72)';
-    g.lineWidth = 5.0;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(272, 88);
-    g.quadraticCurveTo(304, 152, 310, 206);
-    g.quadraticCurveTo(318, 266, 326, 362);
+    /* Subtle Parchment Grain Stipple */
+    g.fillStyle = 'rgba(58, 42, 22, 0.045)';
+    for (var gi = 0; gi < 900; gi++) {
+      var gx = (gi * 137) % W;
+      var gy = (gi * 251) % H;
+      g.fillRect(gx, gy, 2, 2);
+    }
+
+    /* 4. Inked ESO Provincial Boundary Borders Dividing the 6 Territories */
+    g.save();
+    g.strokeStyle = 'rgba(66, 46, 26, 0.58)';
+    g.lineWidth = 2.0;
+    g.setLineDash([8, 5]);
+    var borders = [
+      [[240, 206], [372, 212], [534, 198], [620, 82]],     /* Fjord northern border */
+      [[534, 198], [602, 298], [628, 392], [898, 346]],    /* Steppe / Qadira border */
+      [[602, 298], [596, 422], [654, 576]],                /* Qadira / Reed-Fen border */
+      [[346, 302], [392, 420], [362, 568]],                /* Thalassa / Heartland-Fen border */
+      [[392, 420], [492, 418], [596, 422]]                 /* Ashenhold / Reed-Fen border */
+    ];
+    borders.forEach(function (pts) {
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (var bi = 1; bi < pts.length; bi++) g.lineTo(pts[bi][0], pts[bi][1]);
+      g.stroke();
+    });
+    g.restore();
+
+    /* 5. Great Ashenhold River, Highward Reservoir, Qadiran Oasis & Reed-Fen Delta */
+    var drawRiver = function (pts, width) {
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(32, 68, 92, 0.82)';
+      g.lineWidth = width + 2.4;
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.stroke();
+      g.strokeStyle = '#3b8fb3';
+      g.lineWidth = width;
+      g.stroke();
+    };
+    drawRiver([[424, 140], [446, 206], [462, 268], [478, 342], [492, 434], [504, 594]], 5.5);
+    drawRiver([[648, 224], [576, 274], [478, 342]], 3.4); /* Eastern Steppe Tributary */
+    drawRiver([[492, 434], [452, 514], [428, 590]], 3.2); /* West Fen Delta Branch */
+    drawRiver([[492, 434], [546, 520], [568, 594]], 3.0); /* East Fen Delta Branch */
+    /* Qadira Turquoise Oasis Basin */
+    g.fillStyle = '#1d8fa8';
+    g.strokeStyle = '#2c4f5e';
+    g.lineWidth = 2.0;
+    g.beginPath(); g.ellipse(772, 474, 22, 13, -0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+
+    /* 6. Hand-Inked ESO Cartographic Mountain Ridges (Shaded Left Flank + Sunlit Right Flank) */
+    var mountainClusters = [
+      /* Northern Sun-Pass Spine */
+      [312,92,18],[336,80,22],[362,90,17],[468,84,20],[496,74,23],[524,88,18],[554,98,16],
+      /* Eastern Steppe Crags */
+      [646,138,17],[672,126,21],[700,138,16],[822,246,18],[846,262,16],
+      /* Central Highward & Western Cliffs */
+      [352,238,16],[374,226,19],[396,240,15],[606,336,17],[628,324,20],[648,340,15],[254,326,16],[274,340,14]
+    ];
+    mountainClusters.forEach(function (m) {
+      var mx = m[0], my = m[1], mh = m[2];
+      g.beginPath();
+      g.moveTo(mx - mh * 0.95, my + mh * 0.55);
+      g.lineTo(mx, my - mh * 0.65);
+      g.lineTo(mx, my + mh * 0.55);
+      g.closePath();
+      g.fillStyle = 'rgba(72, 54, 36, 0.52)';
+      g.fill();
+
+      g.beginPath();
+      g.moveTo(mx, my - mh * 0.65);
+      g.lineTo(mx + mh * 0.95, my + mh * 0.55);
+      g.lineTo(mx, my + mh * 0.55);
+      g.closePath();
+      g.fillStyle = 'rgba(244, 232, 204, 0.42)';
+      g.fill();
+
+      g.strokeStyle = 'rgba(54, 38, 22, 0.78)';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(mx - mh * 0.95, my + mh * 0.55);
+      g.lineTo(mx, my - mh * 0.65);
+      g.lineTo(mx + mh * 0.95, my + mh * 0.55);
+      g.stroke();
+    });
+
+    /* 7. Double-Cased Imperial Trade Highways Connecting All 6 Cities! */
+    CONTINENT_ROADS.forEach(function (r) {
+      var a = CONTINENT_LAYOUT[r[0]], b = CONTINENT_LAYOUT[r[1]];
+      if (!a || !b) return;
+      var cx = r[2], cy = r[3];
+      /* Outer Dark Sepia Casing */
+      g.strokeStyle = '#382512';
+      g.lineWidth = 6.2;
+      g.lineCap = 'round';
+      g.setLineDash([]);
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(cx, cy, b.x, b.y); g.stroke();
+      /* Inner Golden-Ochre Paved Roadbed */
+      g.strokeStyle = '#e7c582';
+      g.lineWidth = 3.2;
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(cx, cy, b.x, b.y); g.stroke();
+      /* Center Dashed Cartographic Wayfarer Stitch */
+      g.strokeStyle = 'rgba(92, 58, 24, 0.65)';
+      g.lineWidth = 1.2;
+      g.setLineDash([5, 5]);
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(cx, cy, b.x, b.y); g.stroke();
+      g.setLineDash([]);
+      /* Mid-Road Border Gate Pass Stone Icon */
+      var mx = 0.25 * a.x + 0.5 * cx + 0.25 * b.x;
+      var my = 0.25 * a.y + 0.5 * cy + 0.25 * b.y;
+      g.fillStyle = '#291d12';
+      g.strokeStyle = '#fb923c';
+      g.lineWidth = 1.4;
+      g.fillRect(mx - 5, my - 4, 10, 8);
+      g.strokeRect(mx - 5, my - 4, 10, 8);
+    });
+
+    g.restore(); /* Release mainland clip */
+
+    /* Crisp Outer Inked Coastline Stroke */
+    traceMainland();
+    g.strokeStyle = '#332415';
+    g.lineWidth = 3.2;
     g.stroke();
 
-    /* Hand-Drawn Cartographic Mountain Ridges */
-    g.strokeStyle = 'rgba(58, 44, 28, 0.65)';
-    g.lineWidth = 1.8;
-    var peaks = [[218,68],[236,58],[355,95],[375,104],[425,84],[410,206],[430,218],[215,212],[232,226]];
-    peaks.forEach(function (pk) {
-      g.beginPath();
-      g.moveTo(pk[0] - 12, pk[1] + 8);
-      g.lineTo(pk[0], pk[1] - 9);
-      g.lineTo(pk[0] + 12, pk[1] + 8);
-      g.stroke();
+    /* Western Thalassa Offshore Islands & Northern Fjord Sea-Stacks */
+    var islands = [[74, 386, 18, 11], [62, 424, 13, 9], [96, 476, 15, 9], [284, 46, 18, 8], [666, 62, 16, 8]];
+    islands.forEach(function (isl) {
+      g.fillStyle = '#ab9165';
+      g.strokeStyle = '#332415';
+      g.lineWidth = 2.0;
+      g.beginPath(); g.ellipse(isl[0], isl[1], isl[2], isl[3], 0.25, 0, Math.PI * 2); g.fill(); g.stroke();
     });
 
-    /* Connected Overland Trade Highways */
-    g.strokeStyle = '#4a351e';
-    g.lineWidth = 3.2;
-    g.setLineDash([7, 5]);
-    CONTINENT_ROADS.forEach(function (pair) {
-      var a = CONTINENT_LAYOUT[pair[0]], b = CONTINENT_LAYOUT[pair[1]];
-      if (!a || !b) return;
+    /* 8. Ornate Southwest Nautical Compass Rose & Top-Left Gilded Cartouche */
+    g.save();
+    g.translate(roseX, roseY);
+    g.fillStyle = 'rgba(12, 18, 28, 0.84)';
+    g.strokeStyle = '#d4af37';
+    g.lineWidth = 2.0;
+    g.beginPath(); g.arc(0, 0, 34, 0, Math.PI * 2); g.fill(); g.stroke();
+    for (var cp = 0; cp < 8; cp++) {
+      var ca = (cp / 8) * Math.PI * 2 - Math.PI * 0.5;
+      var rTip = (cp % 2 === 0) ? 30 : 19;
+      g.fillStyle = (cp === 0) ? '#fde047' : (cp % 2 === 0 ? '#e2c58a' : '#94a3b8');
       g.beginPath();
-      g.moveTo(a.x, a.y);
-      g.quadraticCurveTo((a.x + b.x) * 0.5 + 8, (a.y + b.y) * 0.5 - 8, b.x, b.y);
-      g.stroke();
-    });
-    g.setLineDash([]);
+      g.moveTo(Math.cos(ca) * rTip, Math.sin(ca) * rTip);
+      g.lineTo(Math.cos(ca + 0.24) * 7, Math.sin(ca + 0.24) * 7);
+      g.lineTo(Math.cos(ca - 0.24) * 7, Math.sin(ca - 0.24) * 7);
+      g.closePath();
+      g.fill();
+    }
+    g.fillStyle = '#fde047';
+    g.font = 'bold 12px Georgia, serif';
+    g.textAlign = 'center';
+    g.fillText('N', 0, -39);
+    g.restore();
+
+    /* Top-Left Parchment Title Cartouche */
+    g.fillStyle = 'rgba(14, 12, 22, 0.86)';
+    g.strokeStyle = '#d4af37';
+    g.lineWidth = 2.0;
+    g.fillRect(22, 18, 236, 48);
+    g.strokeRect(22, 18, 236, 48);
+    g.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+    g.lineWidth = 1.0;
+    g.strokeRect(26, 22, 228, 40);
+    g.fillStyle = '#fde68a';
+    g.font = 'bold 15px Georgia, serif';
+    g.textAlign = 'center';
+    g.fillText('THE SIX LANDS ATLAS', 140, 40);
+    g.fillStyle = '#cbd5e1';
+    g.font = 'italic 10.5px Georgia, serif';
+    g.fillText('Connected Territories & Trade Roads', 140, 55);
+
+    /* Outer Ornate Map Frame Border */
+    g.strokeStyle = '#d4af37';
+    g.lineWidth = 4.0;
+    g.strokeRect(4, 4, W - 8, H - 8);
 
     vcState.continentCanvas = cv;
     return cv;
@@ -1946,6 +2135,23 @@
       var tabHtml = [
         '<button type="button" class="btn' + (allActive ? ' primary' : '') + '" data-v100cityview="CONTINENT" style="font-size:9.5px;padding:3px 7px;border-color:#fde047;">&#127758; All 6 Cities</button>'
       ];
+      /* Draw Secondary Dungeons, Caves & 4 Pinnacle Grand Trials Across the Continent */
+      var ssCont = resolveSaveStore();
+      for (var li = 0; li < CONTINENT_LANDMARKS.length; li++) {
+        var lm = CONTINENT_LANDMARKS[li];
+        var lpx = lm.x * sx, lpy = lm.y * sy;
+        var isHovLm = (vcState.hoverPin && vcState.hoverPin.id === ('cont_lm_' + li));
+        drawMapPinSymbol(ctx, lm.kind, lpx, lpy, lm.color, isHovLm ? 1.08 : 0.84);
+        vcState.activePins.push({
+          id: 'cont_lm_' + li,
+          cx: lpx, cy: lpy, hitR: 15,
+          title: lm.title,
+          sub: lm.sub + ' (Click to Zoom Territory)',
+          color: lm.color,
+          zoomToRegion: lm.reg
+        });
+      }
+
       Object.keys(CONTINENT_LAYOUT).forEach(function (rid) {
         var rg = Eng.WORLD_ATLAS_V070.regions[rid];
         if (!rg) return;
@@ -2139,8 +2345,10 @@
         ctx.fillText(lay.short, px, py + 25);
         ctx.fillStyle = lay.color;
         ctx.font = 'bold 8.8px sans-serif';
-        var lvTxt = rg ? ('Lv.' + rg.levelBand[0] + '-' + rg.levelBand[1]) : '';
-        ctx.fillText(lvTxt + (isHere ? '  * YOU ARE HERE' : ''), px, py + 37);
+        var gateC = checkRegionTravelEligibility(rid, ssCont);
+        var lvTxt = gateC.allowed ? ('Lv.' + (rg ? rg.levelBand[0] + '-' + rg.levelBand[1] : gateC.reqLv + '+')) : ('LOCKED (Lv.' + gateC.reqLv + '+)');
+        ctx.fillStyle = isHere ? '#fde047' : (gateC.allowed ? lay.color : '#fca5a5');
+        ctx.fillText(lvTxt + (isHere ? '  * HERE' : ''), px, py + 37);
 
         vcState.activePins.push({
           cx: px, cy: py + 10, hitR: 38,
@@ -2381,10 +2589,10 @@
 
     var coordsEl = document.getElementById('v100-minimap-coords');
     if (coordsEl) {
-      var degNow = Math.round(((getCameraForwardYawRad() * 180 / Math.PI) + 360) % 360);
-      coordsEl.textContent = vcState.minimapCollapsed
-        ? ('Map ' + degNow + ' deg')
-        : (Math.round(lh.x || 0) + ', ' + Math.round(lh.z || 0) + '  |  ' + degNow + ' deg');
+      var OWc = root.LFGOpenWorld;
+      var spC = OWc && OWc.REGION_SPECS && OWc.REGION_SPECS[regId];
+      var shortPlace = spC ? spC.cityName.split(' ')[0] : 'Ashenhold';
+      coordsEl.textContent = vcState.minimapCollapsed ? 'Map [M]' : shortPlace;
     }
     if (vcState.minimapCollapsed) return;
 
@@ -2568,26 +2776,19 @@
     if (legacyInner) legacyInner.style.opacity = '0';
 
     var heading = getCameraForwardYawRad();
-    var degNow = Math.round(((heading * 180.0 / Math.PI) + 360.0) % 360.0);
-    var degStr = String(degNow);
-    while (degStr.length < 3) degStr = '0' + degStr;
-
-    var fovSpan = 1.82; /* ~104 deg scrolling bearing tape */
+    var fovSpan = 1.78;
     var html = [
-      '<div id="v100-cmp-bearing-pill">' + degStr + '&deg;</div>',
       '<div id="v090-cmp-center-notch"></div>'
     ];
 
-    /* Scrolling 0..360 Degree Ticks (15 deg minor, 30 deg numeric 030/060/210/240, 45 deg Cardinals) */
+    /* STEP 8B FIX: Clean Cardinal & Intercardinal Tape (N, NE, E, SE, S, SW, W, NW + subtle ticks -- zero numeric degree clutter!) */
     for (var ti = 0; ti < DEGREE_TICKS.length; ti++) {
       var tk = DEGREE_TICKS[ti];
       var diff = normAngleRad(tk.rad - heading);
       if (Math.abs(diff) <= fovSpan * 0.5) {
-        var pct = 50 + (diff / (fovSpan * 0.5)) * 47;
+        var pct = 50 + (diff / (fovSpan * 0.5)) * 46.5;
         if (tk.kind === 'CARD') {
           html.push('<span class="v090-cmp-tick' + (tk.north ? ' north' : '') + '" style="left:' + pct.toFixed(1) + '%;">' + tk.lbl + '</span>');
-        } else if (tk.kind === 'NUM') {
-          html.push('<span class="v100-cmp-deg-num" style="left:' + pct.toFixed(1) + '%;">' + tk.lbl + '</span>');
         } else {
           html.push('<span class="v100-cmp-deg-minor" style="left:' + pct.toFixed(1) + '%;"></span>');
         }
@@ -2623,6 +2824,210 @@
 
     /* Live refresh full World Map if currently open! */
     renderCartographicMapFrame();
+  }
+
+  /* ==========================================================================
+   * 8B. COMBAT TOP-RIGHT HUD SWAP (MINI-MAP <-> TARGET CREST), AUTO-DISMISS
+   *     CENTER TOAST & UNIFIED ESO CONTINENT ATLAS INSIDE SETTINGS -> WORLD MAP
+   * ========================================================================== */
+  function renderInlineSettingsContinentCanvas() {
+    if (typeof document === 'undefined') return;
+    var setModal = document.getElementById('settings-modal');
+    var atlasBox = document.getElementById('atlas-region-detail');
+    if (!setModal || !setModal.classList.contains('active') || !atlasBox) return;
+
+    var stage = document.getElementById('v100-settings-inline-map-stage');
+    if (!stage) {
+      atlasBox.style.display = 'flex';
+      atlasBox.style.flexDirection = 'column';
+      atlasBox.style.gap = '8px';
+      atlasBox.innerHTML =
+        '<div id="v100-settings-inline-map-stage" style="position:relative;width:100%;height:min(46vh,360px);min-height:225px;border-radius:10px;overflow:hidden;border:1.5px solid #d4af37;background:#0a1520;cursor:pointer;">' +
+          '<canvas id="v100-settings-inline-canvas" style="width:100%;height:100%;display:block;"></canvas>' +
+          '<button type="button" class="btn primary" id="v100-settings-open-full-map" style="position:absolute;top:8px;right:8px;font-size:10px;padding:4px 9px;">Expand Fullscreen Regional &amp; World Map [M]</button>' +
+          '<div id="v100-settings-map-tooltip"></div>' +
+        '</div>' +
+        '<div id="v100-settings-wayshrine-row" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"></div>';
+
+      stage = document.getElementById('v100-settings-inline-map-stage');
+      var fullBtn = document.getElementById('v100-settings-open-full-map');
+      var cvIn = document.getElementById('v100-settings-inline-canvas');
+
+      fullBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        setModal.classList.remove('active');
+        var HW = root.LFGPatchV086_HudWorld;
+        if (HW && typeof HW.openWorldMapModal === 'function') {
+          HW.openWorldMapModal('CONTINENT');
+        }
+      });
+
+      cvIn.addEventListener('pointermove', function (ev) {
+        var r = cvIn.getBoundingClientRect();
+        var lx = ev.clientX - r.left, ly = ev.clientY - r.top;
+        var hit = null, bestD = 26;
+        for (var i = vcState.settingsPins.length - 1; i >= 0; i--) {
+          var p = vcState.settingsPins[i];
+          var d = Math.hypot(lx - p.cx, ly - p.cy);
+          if (d <= (p.hitR || 22) && d < bestD) { bestD = d; hit = p; }
+        }
+        vcState.settingsHoverPin = hit;
+        var tt = document.getElementById('v100-settings-map-tooltip');
+        if (tt) {
+          if (hit) {
+            tt.style.display = 'block';
+            tt.style.left = Math.min(r.width - 235, Math.max(8, lx + 12)) + 'px';
+            tt.style.top = Math.min(r.height - 64, Math.max(8, ly - 10)) + 'px';
+            tt.innerHTML = '<strong style="color:' + esc(hit.color || '#fde047') + ';">' + esc(hit.title) + '</strong>' +
+              '<div style="font-size:9.5px;color:#cbd5e1;margin-top:2px;">' + esc(hit.sub) + '</div>';
+          } else {
+            tt.style.display = 'none';
+          }
+        }
+      });
+
+      cvIn.addEventListener('click', function (ev) {
+        var r = cvIn.getBoundingClientRect();
+        var lx = ev.clientX - r.left, ly = ev.clientY - r.top;
+        var hit = null, bestD = 32;
+        for (var i = vcState.settingsPins.length - 1; i >= 0; i--) {
+          var p = vcState.settingsPins[i];
+          var d = Math.hypot(lx - p.cx, ly - p.cy);
+          if (d <= (p.hitR || 28) && d < bestD) { bestD = d; hit = p; }
+        }
+        setModal.classList.remove('active');
+        var HW = root.LFGPatchV086_HudWorld;
+        if (HW && typeof HW.openWorldMapModal === 'function') {
+          HW.openWorldMapModal(hit && hit.regionId ? hit.regionId : 'CONTINENT');
+        }
+      });
+    }
+
+    var cv = document.getElementById('v100-settings-inline-canvas');
+    var wsRow = document.getElementById('v100-settings-wayshrine-row');
+    if (!cv || cv.clientWidth < 40) return;
+
+    var cw = Math.max(260, Math.floor(cv.clientWidth));
+    var ch = Math.max(180, Math.floor(cv.clientHeight));
+    var dpr = Math.min(root.devicePixelRatio || 1, 2);
+    if (cv.width !== Math.floor(cw * dpr) || cv.height !== Math.floor(ch * dpr)) {
+      cv.width = Math.floor(cw * dpr);
+      cv.height = Math.floor(ch * dpr);
+    }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var baseC = ensureContinentBaseCanvas();
+    ctx.drawImage(baseC, 0, 0, cw, ch);
+
+    var sx = cw / baseC.width;
+    var sy = ch / baseC.height;
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    var Eng = root.LFGEngine;
+    var curRegId = (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+    vcState.settingsPins = [];
+
+    for (var li = 0; li < CONTINENT_LANDMARKS.length; li++) {
+      var lm = CONTINENT_LANDMARKS[li];
+      var lpx = lm.x * sx, lpy = lm.y * sy;
+      drawMapPinSymbol(ctx, lm.kind, lpx, lpy, lm.color, 0.78);
+      vcState.settingsPins.push({
+        cx: lpx, cy: lpy, hitR: 14,
+        title: lm.title, sub: lm.sub, color: lm.color, regionId: lm.reg
+      });
+    }
+
+    Object.keys(CONTINENT_LAYOUT).forEach(function (rid) {
+      var lay = CONTINENT_LAYOUT[rid];
+      var rg = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[rid];
+      var px = lay.x * sx, py = lay.y * sy;
+      var isHere = (rid === curRegId);
+      var gate = checkRegionTravelEligibility(rid, ss);
+
+      if (isHere) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(px, py, 18, 0, Math.PI * 2); ctx.stroke();
+      }
+      drawMapPinSymbol(ctx, 'WAYSHRINE', px, py, lay.color, 1.0);
+
+      var bw = 128, bh = 26;
+      ctx.fillStyle = 'rgba(10, 8, 20, 0.90)';
+      ctx.strokeStyle = isHere ? '#fde047' : (gate.allowed ? lay.color : '#ef4444');
+      ctx.lineWidth = isHere ? 1.8 : 1.1;
+      ctx.fillRect(px - bw * 0.5, py + 11, bw, bh);
+      ctx.strokeRect(px - bw * 0.5, py + 11, bw, bh);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 10px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lay.short, px, py + 22);
+      ctx.fillStyle = isHere ? '#fde047' : (gate.allowed ? lay.color : '#fca5a5');
+      ctx.font = 'bold 8.4px sans-serif';
+      var lvStr = gate.allowed ? ('Lv.' + (rg ? rg.levelBand[0] + '-' + rg.levelBand[1] : gate.reqLv + '+')) : ('Locked Lv.' + gate.reqLv + '+');
+      ctx.fillText(lvStr + (isHere ? ' * HERE' : ''), px, py + 33);
+
+      vcState.settingsPins.push({
+        cx: px, cy: py + 12, hitR: 34,
+        title: lay.short + ' (' + lay.sub + ')',
+        sub: 'Click to Open Detailed Topographic Zone Map',
+        color: lay.color,
+        regionId: rid
+      });
+    });
+
+    if (wsRow) {
+      var heroLvKey = (ss && ss.profile && ss.profile.activeClassId) + ':' + curRegId + ':' +
+        ((ss && ss.getClassProgress && ss.profile) ? (ss.getClassProgress(ss.profile.activeClassId || 'ironclad_vanguard').level || 1) : 1);
+      if (wsRow.dataset.sig !== heroLvKey) {
+        wsRow.dataset.sig = heroLvKey;
+        wsRow.innerHTML = '<strong style="font-size:10px;color:#fde047;">Wayshrine Fast Travel:</strong>' +
+          Object.keys(CONTINENT_LAYOUT).map(function (rid) {
+            var rg = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[rid];
+            if (!rg) return '';
+            var g = checkRegionTravelEligibility(rid, ss);
+            return '<button type="button" class="btn' + (rid === curRegId ? ' primary' : '') + '" data-v100setshrine="' + esc(rid) + '" style="font-size:9.5px;padding:4px 8px;' + (!g.allowed ? 'opacity:0.65;border-color:#ef4444;' : '') + '">' +
+              (g.allowed ? '&#9830; ' : '&#128274; ') + esc(rg.cityName) + (g.allowed ? '' : (' (Lv.' + g.reqLv + '+)')) + '</button>';
+          }).join('');
+        wsRow.querySelectorAll('[data-v100setshrine]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            executeMapWaystoneFastTravel(b.getAttribute('data-v100setshrine'));
+          });
+        });
+      }
+    }
+  }
+
+  function syncCombatTopRightHudSwapAndToast() {
+    if (typeof document === 'undefined' || !document.body) return;
+    var w = resolveWorld();
+    var bossHud = document.getElementById('boss-hud');
+    var bossShown = !!(bossHud && bossHud.classList.contains('active') && !document.body.classList.contains('v100-suppress-boss-hud'));
+    var inFight = !!(w && w.inCombat && !isStartMenuVisible());
+    /* Fade out top-right Mini-Map whenever Target Crest is active or player is in active combat */
+    document.body.classList.toggle('v100-target-crest-up', (bossShown || (inFight && bossHud && bossHud.classList.contains('active'))));
+
+    /* Auto-dismiss #combat-toast after 4.2s so notifications never linger or clip! */
+    var toast = document.getElementById('combat-toast');
+    if (toast && toast.style.display !== 'none' && toast.textContent) {
+      var now = Date.now();
+      if (toast.textContent !== vcState.lastToastText) {
+        vcState.lastToastText = toast.textContent;
+        vcState.toastHideAtMs = now + 4200;
+      } else if (vcState.toastHideAtMs > 0 && now >= vcState.toastHideAtMs) {
+        toast.style.display = 'none';
+        vcState.lastToastText = '';
+        vcState.toastHideAtMs = 0;
+      }
+    }
+
+    renderInlineSettingsContinentCanvas();
+  }
+
+  function isStartMenuVisible() {
+    var pg = typeof document !== 'undefined' ? document.getElementById('pregame-start-screen') : null;
+    return !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
   }
 
   /* ==========================================================================
@@ -2673,6 +3078,7 @@
         if (now - vcState.lastMinimapMs >= 55) {
           vcState.lastMinimapMs = now;
           updateCornerMinimapAnd3dWaypoint();
+          syncCombatTopRightHudSwapAndToast();
         }
         return res;
       };
@@ -2680,7 +3086,7 @@
   }
 
   root.LFGVfxCompass = {
-    version: '1.0.3-VF6.1',
+    version: '1.0.4-STEP8B',
     state: vcState,
     buildRealisticSpellAtlas: buildRealisticSpellAtlas,
     bakeRegionalTopographicCanvas: bakeRegionalTopographicCanvas,

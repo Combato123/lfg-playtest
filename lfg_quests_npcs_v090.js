@@ -224,7 +224,7 @@
       pinType: 'MSQ',
       chapterTag: 'ACT I -- PROLOGUE OF THE FIRST-BELL',
       loreHook: 'A cracked sanctuary bell tolls beneath Ashenhold while Pale-Choir scavengers stalk the south highway.',
-      title: 'MSQ-01: Road to Ashenhold',
+      title: 'Road to Ashenhold',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_captain_vane',
       turnInNpcId: 'npc_captain_vane',
@@ -248,7 +248,7 @@
       pinType: 'MSQ',
       chapterTag: 'ACT I -- SHADOWS UNDER THE FLOODGATE',
       loreHook: 'Someone pried open The Sunken Reliquary using guild-forged iron and left Qadiran wax in the dark.',
-      title: 'MSQ-02: First Steel Beneath the Flood',
+      title: 'First Steel Beneath the Flood',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_warden_voss',
       turnInNpcId: 'npc_warden_voss',
@@ -274,7 +274,7 @@
       pinType: 'SQ',
       chapterTag: 'GUILD CONTRACT -- ASHENHOLD RAMPART',
       loreHook: 'The Ash-Wright anvils burn day and night to re-chain the cracked cathedral sluice-gates.',
-      title: 'SQ-01: Iron & Flax for the Ramparts',
+      title: 'Iron & Flax for the Ramparts',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_quartermaster_hale',
       turnInNpcId: 'npc_quartermaster_hale',
@@ -296,7 +296,7 @@
       pinType: 'MSQ',
       chapterTag: 'ACT II -- CONDUITS OF THE SOLAR COURT',
       loreHook: 'Rogue Lazari sun-mirrors superheat the Glass Wastes along the eastern caravan road.',
-      title: 'MSQ-03: Embers of the Glass Wastes',
+      title: 'Embers of the Glass Wastes',
       regionId: 'REG_02_QADIRAN_GLASS_WASTES',
       giverNpcId: 'npc_envoy_nabil',
       turnInNpcId: 'npc_envoy_nabil',
@@ -319,7 +319,7 @@
       pinType: 'SQ',
       chapterTag: 'STEPPE BOUNTY -- KURGAN THUNDER-RIDGE',
       loreHook: 'Fulgurite lightning draws storm-wolves onto the salt causeways.',
-      title: 'SQ-02: Storm-Salt of Kurgan Ring',
+      title: 'Storm-Salt of Kurgan Ring',
       regionId: 'REG_03_STEPPE_SALT_HIGHLANDS',
       giverNpcId: 'npc_chieftain_torgun',
       turnInNpcId: 'npc_chieftain_torgun',
@@ -342,7 +342,7 @@
       pinType: 'SQ',
       chapterTag: 'FOUNDRY CHARTER -- REEDHAVEN ANVIL',
       loreHook: 'Rusted Choir automatons stalk the lantern-lit marsh causeways.',
-      title: 'SQ-03: Song of the Living Anvil',
+      title: 'Song of the Living Anvil',
       regionId: 'REG_04_REED_FEN_LOWLANDS',
       giverNpcId: 'npc_smith_kouma',
       turnInNpcId: 'npc_smith_kouma',
@@ -366,7 +366,7 @@
       pinType: 'SQ',
       chapterTag: 'NORTHERN WATCH -- FROSTBRIDGE BASTION',
       loreHook: 'Frost-reavers descend beneath the Shattered Sky-Anchor.',
-      title: 'SQ-04: Watch on the Sun-Pass',
+      title: 'Watch on the Sun-Pass',
       regionId: 'REG_05_FJORD_SUN_PASS',
       giverNpcId: 'npc_thane_haldor',
       turnInNpcId: 'npc_thane_haldor',
@@ -390,7 +390,7 @@
       pinType: 'SQ',
       chapterTag: 'HARBOR ADMIRALTY -- THALASSA SEA-GATE',
       loreHook: 'Abyssal sea-bells echo beneath the western corsair reefs.',
-      title: 'SQ-05: Bells of the Western Tide',
+      title: 'Bells of the Western Tide',
       regionId: 'REG_06_TIDAL_HARBOR_REACH',
       giverNpcId: 'npc_admiral_cassia',
       turnInNpcId: 'npc_admiral_cassia',
@@ -821,11 +821,11 @@
     if (q) {
       pushChronicleTickerEntry({
         accent: q.pinType === 'MSQ' ? '#facc15' : '#38bdf8',
-        html: '<strong style="color:' + (q.pinType === 'MSQ' ? '#fde047' : '#7dd3fc') + ';">Accepted:</strong> ' + esc(q.title)
+        html: '<strong style="color:' + (q.pinType === 'MSQ' ? '#fde047' : '#7dd3fc') + ';">' + (q.pinType === 'MSQ' ? 'Main Quest: ' : 'Side Quest: ') + '</strong>' + esc(q.title)
       });
       var toast = document.getElementById('combat-toast');
       if (toast) {
-        toast.textContent = 'Quest Accepted: ' + q.title;
+        toast.textContent = (q.pinType === 'MSQ' ? 'Main Quest Accepted: ' : 'Side Quest Accepted: ') + q.title;
         toast.style.display = 'block';
       }
     }
@@ -1441,7 +1441,7 @@
     badgeEl.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
         '<strong style="font-size:12.5px;color:' + (qInfo.state === 'TURN_IN' ? '#86efac' : (isMsq ? '#fef08a' : '#bae6fd')) + ';">' +
-          (isMsq ? '[MAIN QUEST] ' : '[SIDE QUEST] ') + esc(q.title) +
+          (isMsq ? 'Main Quest: ' : 'Side Quest: ') + esc(q.title) +
         '</strong>' +
         '<span class="pill" style="font-size:9px;color:' + (qInfo.state === 'TURN_IN' ? '#4ade80' : '#fde68a') + ';">' +
           (qInfo.state === 'TURN_IN' ? 'READY TO COMPLETE' : (qInfo.state === 'OFFER' ? 'NEW QUEST' : 'IN PROGRESS')) +
@@ -1532,12 +1532,165 @@
     modal.classList.add('active');
   }
 
+  function cleanQuestDisplayTitle(rawTitle) {
+    return String(rawTitle || '').replace(/^(?:MSQ|SQ)-\d+:\s*/i, '');
+  }
+
+  function findNpcById(npcId) {
+    var found = null;
+    Object.keys(REGION_NPCS).forEach(function (rid) {
+      REGION_NPCS[rid].forEach(function (n) { if (n.npcId === npcId) found = n; });
+    });
+    return found;
+  }
+
+  function renderQuestJournalHtml(ssArg) {
+    var ss = ssArg || qState.saveStore;
+    if (!ss) return '<div style="color:#94a3b8;font-size:11px;">Loading Six Lands Chronicle...</div>';
+    var qr = getQuestRecord(ss);
+    var Eng = root.LFGEngine;
+    var activeCards = [];
+    var availCards = [];
+    var doneCards = [];
+
+    for (var i = 0; i < QUEST_CATALOG.length; i++) {
+      var q = QUEST_CATALOG[i];
+      var isMsq = (q.pinType === 'MSQ');
+      var cleanTitle = cleanQuestDisplayTitle(q.title);
+      var regObj = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[q.regionId];
+      var regLabel = regObj ? (regObj.cityName + ' (' + regObj.name + ')') : q.regionId;
+      var giver = findNpcById(q.giverNpcId);
+      var turnNpc = findNpcById(q.turnInNpcId);
+      var badgeCol = isMsq ? '#fde047' : '#38bdf8';
+      var typeTag = isMsq ? 'MAIN QUEST' : 'SIDE QUEST';
+
+      if (qr.active && qr.active[q.questId] && !qr.completed[q.questId]) {
+        var pr = qr.active[q.questId];
+        var ready = isQuestReadyToTurnIn(q, pr);
+        var isTracked = (qr.trackedId === q.questId);
+        var progBits = [];
+        if (q.goals.kills > 0) progBits.push('Defeat Foes: ' + Math.min(pr.kills || 0, q.goals.kills) + '/' + q.goals.kills);
+        if (q.goals.harvests > 0) progBits.push('Gather Resources: ' + Math.min(pr.harvests || 0, q.goals.harvests) + '/' + q.goals.harvests);
+        activeCards.push(
+          '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-left:3.5px solid ' + (ready ? '#4ade80' : badgeCol) + ';">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '<div><span style="font-size:9px;font-weight:900;color:' + badgeCol + ';letter-spacing:0.5px;">' + typeTag + ' &bull; ' + esc(regLabel) + '</span>' +
+              '<div style="font-size:12.5px;font-weight:900;color:#fffbeb;font-family:Georgia,serif;">' + esc(cleanTitle) + '</div></div>' +
+              '<div style="display:flex;gap:4px;">' +
+                '<button type="button" class="btn' + (isTracked ? ' primary' : '') + '" data-v100trackq="' + esc(q.questId) + '" style="font-size:9.5px;padding:3px 8px;">' + (isTracked ? 'Tracking' : 'Track') + '</button>' +
+                '<button type="button" class="btn" data-v100mapq="' + esc(q.regionId) + '" style="font-size:9.5px;padding:3px 8px;">Map</button>' +
+              '</div>' +
+            '</div>' +
+            '<div style="font-size:10.5px;color:#cbd5e1;font-style:italic;">' + esc(q.loreHook || '') + '</div>' +
+            '<div style="font-size:10.5px;font-weight:800;color:' + (ready ? '#86efac' : '#fde68a') + ';">' +
+              (ready ? ('Ready to Complete -- Speak to ' + esc(turnNpc ? turnNpc.name : 'Quest Giver')) : esc(progBits.join('  |  '))) +
+            '</div>' +
+            '<div style="font-size:9.8px;color:#93c5fd;">Rewards: ' + esc((q.rewards && q.rewards.summary) || '') + '</div>' +
+          '</div>'
+        );
+      } else if (!qr.completed[q.questId] && (!q.prevQuestId || qr.completed[q.prevQuestId])) {
+        availCards.push(
+          '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:4px;border-left:3px solid ' + badgeCol + ';opacity:0.94;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<div><span style="font-size:8.8px;font-weight:900;color:' + badgeCol + ';">AVAILABLE ' + typeTag + ' &bull; ' + esc(regLabel) + '</span>' +
+              '<div style="font-size:11.5px;font-weight:900;color:#f8fafc;font-family:Georgia,serif;">' + esc(cleanTitle) + '</div></div>' +
+              '<button type="button" class="btn" data-v100mapq="' + esc(q.regionId) + '" style="font-size:9.5px;padding:3px 8px;">Locate on Map</button>' +
+            '</div>' +
+            '<div style="font-size:10px;color:#cbd5e1;">Speak to <strong style="color:#fde68a;">' + esc(giver ? giver.name : 'Quest Giver') + '</strong> -- ' + esc((q.rewards && q.rewards.summary) || '') + '</div>' +
+          '</div>'
+        );
+      } else if (qr.completed[q.questId]) {
+        doneCards.push(
+          '<div style="font-size:10px;color:#86efac;padding:3px 8px;background:rgba(6,78,59,0.28);border:1px solid rgba(74,222,128,0.35);border-radius:6px;">' +
+            '&#10003; <strong>' + typeTag + ':</strong> ' + esc(cleanTitle) + ' <span style="color:#94a3b8;">(' + esc(regLabel) + ')</span>' +
+          '</div>'
+        );
+      }
+    }
+
+    return '<div style="display:flex;flex-direction:column;gap:8px;">' +
+      (activeCards.length > 0
+        ? ('<div style="font-size:10.5px;font-weight:900;color:#fde047;letter-spacing:0.5px;">ACTIVE QUESTS (' + activeCards.length + ')</div>' + activeCards.join(''))
+        : '<div style="font-size:10.5px;color:#fde68a;">No active quest accepted yet -- speak to the highlighted Quest Giver below!</div>') +
+      (availCards.length > 0
+        ? ('<div style="font-size:10.5px;font-weight:900;color:#7dd3fc;letter-spacing:0.5px;margin-top:4px;">AVAILABLE IN THE SIX LANDS (' + availCards.length + ')</div>' + availCards.join(''))
+        : '') +
+      (doneCards.length > 0
+        ? ('<div style="font-size:10px;font-weight:900;color:#86efac;letter-spacing:0.5px;margin-top:4px;">COMPLETED CHRONICLES (' + doneCards.length + ')</div><div style="display:flex;flex-direction:column;gap:4px;">' + doneCards.join('') + '</div>')
+        : '') +
+    '</div>';
+  }
+
+  function bindQuestJournalContainerEvents(container, onCloseModal) {
+    if (!container) return;
+    container.querySelectorAll('[data-v100trackq]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var ss = qState.saveStore;
+        if (!ss) return;
+        var qr = getQuestRecord(ss);
+        qr.trackedId = btn.getAttribute('data-v100trackq');
+        ss.save();
+        syncFocusedQuestTrackerHud();
+        container.innerHTML = renderQuestJournalHtml(ss);
+        bindQuestJournalContainerEvents(container, onCloseModal);
+      });
+    });
+    container.querySelectorAll('[data-v100mapq]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rid = btn.getAttribute('data-v100mapq');
+        if (typeof onCloseModal === 'function') onCloseModal();
+        var HW = root.LFGPatchV086_HudWorld;
+        if (HW && typeof HW.openWorldMapModal === 'function') {
+          HW.openWorldMapModal(rid);
+        }
+      });
+    });
+  }
+
+  function openQuestJournalModal() {
+    if (typeof document === 'undefined' || !document.body) return;
+    var modal = document.getElementById('v100-quest-journal-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'v100-quest-journal-modal';
+      modal.className = 'modal-backdrop';
+      modal.innerHTML =
+        '<div class="modal-card" style="max-width:650px;border:2px solid #d4af37;background:linear-gradient(175deg,#171326,#0c0a16);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(212,175,55,0.38);padding-bottom:7px;">' +
+            '<strong style="color:#fde047;font-size:15px;font-family:Georgia,serif;">Six Lands Quest Journal &amp; Campaign Chronicle</strong>' +
+            '<button type="button" class="btn" id="v100-qj-close-btn">Close</button>' +
+          '</div>' +
+          '<div id="v100-qj-body" style="max-height:66vh;overflow-y:auto;padding-right:2px;"></div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      document.getElementById('v100-qj-close-btn').addEventListener('click', function () {
+        modal.classList.remove('active');
+      });
+    }
+    var body = document.getElementById('v100-qj-body');
+    if (body) {
+      body.innerHTML = renderQuestJournalHtml(qState.saveStore);
+      bindQuestJournalContainerEvents(body, function () { modal.classList.remove('active'); });
+    }
+    modal.classList.add('active');
+  }
+
   function syncFocusedQuestTrackerHud() {
     var ss = qState.saveStore;
     var pill = document.getElementById('focused-quest-pill');
     if (!ss || !pill) return;
-    var qr = getQuestRecord(ss);
 
+    if (!pill.__v100QuestJournalBound) {
+      pill.__v100QuestJournalBound = true;
+      pill.style.pointerEvents = 'auto';
+      pill.style.cursor = 'pointer';
+      pill.title = 'Tap to Open Quest Journal [J]';
+      pill.addEventListener('click', function () {
+        openQuestJournalModal();
+      });
+    }
+
+    var qr = getQuestRecord(ss);
     var activeIds = Object.keys(qr.active || {});
     var qId = (qr.trackedId && qr.active[qr.trackedId]) ? qr.trackedId : (activeIds[0] || qr.trackedId);
     var q = QUEST_CATALOG.find(function (x) { return x.questId === qId; });
@@ -1547,36 +1700,31 @@
       });
     }
     if (!q) {
-      pill.textContent = 'Six Lands Campaign: Explore All 6 Regions, Dungeons & Charter Estates';
+      pill.textContent = 'Six Lands Campaign: Explore All 6 Regions, Dungeons & Estates';
       return;
     }
 
-    var pfx = (q.pinType === 'MSQ') ? '[MAIN] ' : '[SIDE] ';
+    var cleanTitle = cleanQuestDisplayTitle(q.title);
+    var pfx = (q.pinType === 'MSQ') ? 'Main Quest: ' : 'Side Quest: ';
     var prog = qr.active[q.questId];
     if (!prog) {
-      var giver = null;
-      Object.keys(REGION_NPCS).forEach(function (rid) {
-        REGION_NPCS[rid].forEach(function (n) { if (n.npcId === q.giverNpcId) giver = n; });
-      });
-      pill.textContent = pfx + q.title + ' -- Speak to ' + (giver ? giver.name : 'Quest Giver');
+      var giver = findNpcById(q.giverNpcId);
+      pill.textContent = pfx + cleanTitle + ' -- Speak to ' + (giver ? giver.name : 'Quest Giver');
       pill.style.borderColor = (q.pinType === 'MSQ') ? 'rgba(250, 204, 21, 0.72)' : 'rgba(56, 189, 248, 0.72)';
       pill.classList.remove('v085-collapsed');
       return;
     }
 
     if (isQuestReadyToTurnIn(q, prog)) {
-      var turnNpc = null;
-      Object.keys(REGION_NPCS).forEach(function (rid) {
-        REGION_NPCS[rid].forEach(function (n) { if (n.npcId === q.turnInNpcId) turnNpc = n; });
-      });
-      pill.textContent = '[READY TO COMPLETE] ' + q.title + ' -- Return to ' + (turnNpc ? turnNpc.name : 'NPC');
+      var turnNpc = findNpcById(q.turnInNpcId);
+      pill.textContent = 'Complete ' + pfx + cleanTitle + ' -- Return to ' + (turnNpc ? turnNpc.name : 'Quest Giver');
       pill.style.borderColor = '#4ade80';
       pill.classList.remove('v085-collapsed');
     } else {
       var parts = [];
       if (q.goals.kills > 0) parts.push('Foes ' + Math.min(prog.kills || 0, q.goals.kills) + '/' + q.goals.kills);
       if (q.goals.harvests > 0) parts.push('Gather ' + Math.min(prog.harvests || 0, q.goals.harvests) + '/' + q.goals.harvests);
-      pill.textContent = pfx + q.title + ' (' + parts.join(' | ') + ')';
+      pill.textContent = pfx + cleanTitle + ' (' + parts.join(' | ') + ')';
       pill.style.borderColor = (q.pinType === 'MSQ') ? 'rgba(250, 204, 21, 0.65)' : 'rgba(56, 189, 248, 0.65)';
     }
   }
@@ -1869,6 +2017,12 @@
           if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
           if (qState.world && qState.world.pausedByStartMenu) return;
           var k = e.key.toLowerCase();
+          if (k === 'j' && (!qState.world || !qState.world.pausedByStartMenu)) {
+            var qjm = document.getElementById('v100-quest-journal-modal');
+            if (qjm && qjm.classList.contains('active')) qjm.classList.remove('active');
+            else openQuestJournalModal();
+            return;
+          }
           if ((k === 'f' || k === 'e') && qState.nearNpc && qState.world && !qState.world.inCombat) {
             var qModal = document.getElementById('v090-quest-modal');
             if (qModal && qModal.classList.contains('active')) return;
@@ -1881,7 +2035,7 @@
   }
 
   root.LFGQuestsNpcs = {
-    version: '1.0.2-VF6B',
+    version: '1.0.4-STEP8B',
     REGION_NPCS: REGION_NPCS,
     QUEST_CATALOG: QUEST_CATALOG,
     state: qState,
@@ -1889,7 +2043,10 @@
     getNpcQuestInteraction: getNpcQuestInteraction,
     openNpcDialogueModal: openNpcDialogueModal,
     applyNoGearFreshOutskirtsStart: applyNoGearFreshOutskirtsStart,
-    pushChronicleTickerEntry: pushChronicleTickerEntry
+    pushChronicleTickerEntry: pushChronicleTickerEntry,
+    openQuestJournalModal: openQuestJournalModal,
+    renderQuestJournalHtml: renderQuestJournalHtml,
+    bindQuestJournalContainerEvents: bindQuestJournalContainerEvents
   };
 
   installQuestsAndNpcsStep3();

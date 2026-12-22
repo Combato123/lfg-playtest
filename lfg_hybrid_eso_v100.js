@@ -1019,170 +1019,200 @@
  * 6. STREAMLINED MOBILE-FIRST GOTHIC UI, TOP-LEFT BAR, RADIAL WHEEL & MODALS
  * ========================================================================== */
  function injectHybridEsoStyles() {
- if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v100-hybrid-styles')) return;
- var st = document.createElement('style');
- st.id = 'lfg-v100-hybrid-styles';
- st.textContent = [
- /* Translucent Obsidian-Parchment Styling & Antique Serif Headers */
- '.modal-card, #gear-drawer, #hud-menu-drawer {',
- ' background: linear-gradient(170deg, rgba(20, 17, 32, 0.95), rgba(11, 9, 20, 0.97)) !important;',
- '}',
- '.modal-card strong, #v100-topleft-gothic-bar button {',
- ' font-family: Georgia, "Times New Roman", serif;',
- '}',
+  if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v100-hybrid-styles')) return;
+  var st = document.createElement('style');
+  st.id = 'lfg-v100-hybrid-styles';
+  st.textContent = [
+   /* STEP 8C OPTION A: Unified Dark-Medieval Cinzel & Carved Iron/Gold Filigree UI Skin */
+   '.modal-card, #gear-drawer, #hud-menu-drawer {',
+   ' background: linear-gradient(172deg, rgba(22, 18, 34, 0.97) 0%, rgba(12, 10, 21, 0.98) 65%, rgba(17, 14, 26, 0.99) 100%) !important;',
+   ' border: 1.5px solid rgba(212, 175, 55, 0.68) !important;',
+   ' box-shadow: 0 16px 44px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,248,220,0.20), inset 0 0 0 1px rgba(212,175,55,0.14) !important;',
+   '}',
+   '.modal-card strong, #gear-drawer > div:first-child strong, #hud-menu-drawer strong, .v100-tome-tab, #compass-ribbon, #v086-map-title {',
+   ' font-family: "Cinzel", Georgia, "Times New Roman", serif !important;',
+   ' letter-spacing: 0.35px;',
+   '}',
+   /* Hide Top-Left 5-Button Clutter Bar & Dev Status Pills */
+   '#v100-topleft-gothic-bar, #undying-momentum-pill, #active-input-mode-pill { display: none !important; }',
 
- /* Top-Left Compact Medieval-Iron Navigation Drawer (Zero Collision with Thumbstick or Boss Crest) */
- '#v100-topleft-gothic-bar {',
- ' position: fixed; top: 8px; left: 10px; z-index: 9; display: flex; gap: 4px; align-items: center;',
- ' background: linear-gradient(180deg, rgba(22,19,36,0.92), rgba(11,9,20,0.95));',
- ' border: 1.5px solid rgba(212,175,55,0.58); border-radius: 10px; padding: 3px 6px;',
- ' box-shadow: 0 4px 14px rgba(0,0,0,0.82); pointer-events: auto;',
- '}',
- '#v100-topleft-gothic-bar .v100-tl-btn {',
- ' background: rgba(28, 24, 48, 0.92); color: #f8fafc; border: 1px solid rgba(212,175,55,0.38);',
- ' border-radius: 7px; padding: 3px 7px; font-size: 9.8px; font-weight: 800; cursor: pointer;',
- ' display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;',
- '}',
- '#v100-topleft-gothic-bar .v100-tl-btn:hover { border-color: #fde047; color: #fef08a; }',
- 'body #boss-hud { top: 62px !important; left: 50% !important; transform: translateX(-50%) !important; }',
- 'body #party-frames-wrap, body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 42px !important; }',
- '#v100-ally-emblem-oh-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }',
- '.v100-ally-oh-bar {',
- ' position: absolute; left: 0; top: 0; display: none; width: 104px; pointer-events: auto; cursor: pointer;',
- ' background: rgba(10, 18, 28, 0.90); border: 1px solid rgba(74, 222, 128, 0.72); border-radius: 7px;',
- ' padding: 2px 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.82);',
- '}',
- '.v100-spend-get-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }',
- '@media (max-width: 520px) { .v100-spend-get-grid { grid-template-columns: 1fr; } }',
- '.v100-sg-card {',
- ' background: linear-gradient(165deg, rgba(26,22,48,0.95), rgba(13,11,26,0.98));',
- ' border: 1px solid rgba(212,175,55,0.45); border-radius: 9px; padding: 7px 9px;',
- ' display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left;',
- '}',
- '.v100-sg-card:hover { border-color: #fde047; }',
- '.v100-stats-sheet {',
- ' background: linear-gradient(165deg, rgba(16,24,42,0.95), rgba(11,13,26,0.98));',
- ' border: 1px solid rgba(125,211,252,0.42); border-radius: 9px; padding: 7px 9px;',
- ' display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; font-size: 9.8px;',
- '}',
+   /* Unified Adventurer\'s Tome Top Chapter Ribbon (Injected across Gear, Skills, Quests, Queue, Codex, Estates, Emporium & Settings!) */
+   '.v100-tome-ribbon {',
+   ' display: flex; gap: 4px; align-items: center; overflow-x: auto; padding: 4px 5px; margin-bottom: 4px;',
+   ' background: linear-gradient(180deg, rgba(11, 9, 20, 0.94), rgba(18, 15, 30, 0.92));',
+   ' border: 1px solid rgba(212, 175, 55, 0.42); border-radius: 9px;',
+   ' scrollbar-width: none;',
+   '}',
+   '.v100-tome-ribbon::-webkit-scrollbar { display: none; }',
+   '.v100-tome-tab {',
+   ' flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;',
+   ' padding: 4px 8px; border-radius: 6px; font-size: 9.6px; font-weight: 800;',
+   ' background: rgba(26, 22, 44, 0.88); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.26);',
+   ' cursor: pointer; white-space: nowrap; transition: border-color 0.14s, color 0.14s, background 0.14s;',
+   '}',
+   '.v100-tome-tab:hover { border-color: #fde047; color: #fef08a; }',
+   '.v100-tome-tab.active {',
+   ' background: linear-gradient(135deg, #78350f, #a16207); color: #fffbeb; border-color: #fde047;',
+   ' box-shadow: 0 0 10px rgba(250, 204, 21, 0.34);',
+   '}',
 
- /* Non-Tank Aggro Alert Pulse & Verified Holy Trinity Checkmark */
- '.v100-party-card.aggro-alert {',
- ' border-color: #f59e0b !important; animation: lfgAggroPulse 0.85s infinite alternate;',
- '}',
- '@keyframes lfgAggroPulse {',
- ' from { box-shadow: 0 0 4px rgba(245,158,11,0.45); }',
- ' to { box-shadow: 0 0 13px rgba(239,68,68,0.95); border-color: #ef4444; }',
- '}',
- '.v100-role-check { color: #4ade80; font-size: 9.5px; font-weight: 900; margin-left: 2px; }',
+   /* Keep Left Party List Locked High at top:14px (now that top-left 5-button bar is retired!) well clear of 144px Thumbstick */
+   'body #party-frames-wrap, body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 14px !important; }',
 
- /* 8-Beat Boss Phase Pips & Fury-Block Sync Pill inside #boss-hud */
- '#v100-boss-phase-pips {',
- ' display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 4px;',
- '}',
- '.v100-beat-pip {',
- ' height: 4px; border-radius: 2px; background: rgba(148,163,184,0.22); border: 1px solid rgba(212,175,55,0.25);',
- '}',
- '.v100-beat-pip.done { background: #4ade80; border-color: #86efac; }',
- '.v100-beat-pip.cur { background: #facc15; border-color: #fef08a; box-shadow: 0 0 6px #facc15; }',
- '#v100-boss-fury-sync {',
- ' display: none; margin-top: 4px; padding: 2px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 900;',
- ' text-align: center; background: linear-gradient(90deg, #6b21a8, #b45309, #facc15); color: #fffbeb;',
- ' border: 1px solid #fef08a; box-shadow: 0 0 10px rgba(250,204,21,0.65);',
- '}',
+   '#v100-ally-emblem-oh-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }',
+   '.v100-ally-oh-bar {',
+   ' position: absolute; left: 0; top: 0; display: none; width: 108px; pointer-events: auto; cursor: pointer;',
+   ' background: rgba(11, 10, 22, 0.91); border: 1.5px solid rgba(148, 163, 184, 0.55); border-radius: 7px;',
+   ' padding: 2px 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.85);',
+   '}',
+   '.v100-spend-get-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }',
+   '@media (max-width: 520px) { .v100-spend-get-grid { grid-template-columns: 1fr; } }',
+   '.v100-sg-card {',
+   ' background: linear-gradient(165deg, rgba(26,22,48,0.95), rgba(13,11,26,0.98));',
+   ' border: 1px solid rgba(212,175,55,0.45); border-radius: 9px; padding: 7px 9px;',
+   ' display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left;',
+   '}',
+   '.v100-sg-card:hover { border-color: #fde047; }',
+   '.v100-stats-sheet {',
+   ' background: linear-gradient(165deg, rgba(16,24,42,0.95), rgba(11,13,26,0.98));',
+   ' border: 1px solid rgba(125,211,252,0.42); border-radius: 9px; padding: 7px 9px;',
+   ' display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; font-size: 9.8px;',
+   '}',
 
- /* Built-In LA -> Skill Rhythm Metronome & Quickslot Trigger */
- '#v100-metronome-ring {',
- ' position: fixed; right: 72px; bottom: 22px; width: 72px; height: 72px; border-radius: 50%;',
- ' border: 2px solid rgba(250, 204, 21, 0.0); pointer-events: none; z-index: 6;',
- ' transition: transform 0.08s linear;',
- '}',
- 'body.desktop-mmo-hud #v100-metronome-ring { right: auto; left: calc(50% + 202px); bottom: 12px; width: 60px; height: 60px; }',
- '#v100-quickslot-trigger-btn {',
- ' position: fixed; right: 84px; bottom: 98px; z-index: 8; pointer-events: auto;',
- ' background: linear-gradient(135deg, #1e1b4b, #312e81); color: #fde68a;',
- ' border: 1.5px solid #d4af37; border-radius: 14px; padding: 4px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer;',
- '}',
- 'body.desktop-mmo-hud #v100-quickslot-trigger-btn { right: auto; left: calc(50% + 266px); bottom: 24px; }',
+   /* Non-Tank Aggro Alert Pulse & Verified Holy Trinity Checkmark */
+   '.v100-party-card.aggro-alert {',
+   ' border-color: #f59e0b !important; animation: lfgAggroPulse 0.85s infinite alternate;',
+   '}',
+   '@keyframes lfgAggroPulse {',
+   ' from { box-shadow: 0 0 4px rgba(245,158,11,0.45); }',
+   ' to { box-shadow: 0 0 13px rgba(239,68,68,0.95); border-color: #ef4444; }',
+   '}',
+   '.v100-role-check { color: #4ade80; font-size: 9.5px; font-weight: 900; margin-left: 2px; }',
 
- /* Gothic Radial Quickslot Wheel */
- '#v100-radial-wheel {',
- ' position: fixed; inset: 0; z-index: 23; display: none; align-items: center; justify-content: center;',
- ' background: rgba(6, 5, 14, 0.52); pointer-events: auto;',
- '}',
- '#v100-radial-wheel.active { display: flex; }',
- '.v100-radial-core {',
- ' position: relative; width: 286px; height: 286px; border-radius: 50%;',
- ' background: radial-gradient(circle, rgba(24,20,44,0.96) 36%, rgba(10,8,20,0.94) 100%);',
- ' border: 2px solid #d4af37; box-shadow: 0 0 32px rgba(0,0,0,0.92);',
- '}',
- '.v100-radial-slot {',
- ' position: absolute; width: 92px; padding: 5px 6px; border-radius: 9px; text-align: center;',
- ' background: rgba(26, 22, 48, 0.96); border: 1.5px solid rgba(212,175,55,0.55);',
- ' color: #fef08a; font-size: 9.5px; font-weight: 800; cursor: pointer; transform: translate(-50%, -50%);',
- '}',
- '.v100-radial-slot:hover { border-color: #4ade80; background: rgba(6,78,59,0.92); color: #ecfdf5; }',
+   /* 8-Beat Boss Phase Pips & Fury-Block Sync Pill inside Top-Right #boss-hud */
+   '#v100-boss-phase-pips {',
+   ' display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 4px;',
+   '}',
+   '.v100-beat-pip {',
+   ' height: 4px; border-radius: 2px; background: rgba(148,163,184,0.22); border: 1px solid rgba(212,175,55,0.25);',
+   '}',
+   '.v100-beat-pip.done { background: #4ade80; border-color: #86efac; }',
+   '.v100-beat-pip.cur { background: #facc15; border-color: #fef08a; box-shadow: 0 0 6px #facc15; }',
+   '#v100-boss-fury-sync {',
+   ' display: none; margin-top: 4px; padding: 2px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 900;',
+   ' text-align: center; background: linear-gradient(90deg, #6b21a8, #b45309, #facc15); color: #fffbeb;',
+   ' border: 1px solid #fef08a; box-shadow: 0 0 10px rgba(250,204,21,0.65);',
+   '}',
 
- /* Top-Center Compass Hybrid Role Chevrons & Beat Diamonds */
- '#v100-hybrid-compass-strip {',
- ' position: fixed; top: 8px; left: 50%; transform: translateX(-50%);',
- ' width: min(44vw, 430px); height: 26px; pointer-events: none; z-index: 8; overflow: hidden;',
- '}',
- '.v100-cmp-pin {',
- ' position: absolute; top: 2px; transform: translateX(-50%); font-size: 8.8px; font-weight: 900;',
- ' padding: 1px 4px; border-radius: 5px; background: rgba(9,8,18,0.86); white-space: nowrap;',
- '}',
+   /* Built-In LA -> Skill Rhythm Metronome & Vigor Potion Belt Button (1-Tap Drink / Hold for Radial Wheel!) */
+   '#v100-metronome-ring {',
+   ' position: fixed; right: 72px; bottom: 22px; width: 72px; height: 72px; border-radius: 50%;',
+   ' border: 2px solid rgba(250, 204, 21, 0.0); pointer-events: none; z-index: 6;',
+   ' transition: transform 0.08s linear;',
+   '}',
+   'body.desktop-mmo-hud #v100-metronome-ring { right: auto; left: calc(50% + 202px); bottom: 12px; width: 60px; height: 60px; }',
+   '#v100-quickslot-trigger-btn {',
+   ' position: fixed; right: 78px; bottom: 98px; z-index: 8; pointer-events: auto;',
+   ' display: inline-flex; align-items: center; gap: 5px;',
+   ' background: linear-gradient(145deg, rgba(16, 56, 48, 0.94), rgba(18, 26, 46, 0.96)); color: #fef08a;',
+   ' border: 1.5px solid #d4af37; border-radius: 14px; padding: 4px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer;',
+   ' box-shadow: 0 4px 12px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.16);',
+   '}',
+   '#v100-quickslot-trigger-btn.on-cd { opacity: 0.62; border-color: #64748b; color: #cbd5e1; }',
+   'body.desktop-mmo-hud #v100-quickslot-trigger-btn { right: auto; left: calc(50% + 266px); bottom: 22px; }',
 
- /* High-Contrast / Colorblind Telegraph Accessibility Mode */
- 'body.v100-colorblind-hc #boss-hud #boss-hp-fill { background: linear-gradient(90deg, #c2410c, #fb923c, #fde047) !important; }',
- 'body.v100-colorblind-hc .v100-enemy-plate { border-color: #fb923c !important; }'
- ].join('\n');
- document.head.appendChild(st);
+   /* Gothic Radial Quickslot Wheel */
+   '#v100-radial-wheel {',
+   ' position: fixed; inset: 0; z-index: 23; display: none; align-items: center; justify-content: center;',
+   ' background: rgba(6, 5, 14, 0.52); pointer-events: auto;',
+   '}',
+   '#v100-radial-wheel.active { display: flex; }',
+   '.v100-radial-core {',
+   ' position: relative; width: 286px; height: 286px; border-radius: 50%;',
+   ' background: radial-gradient(circle, rgba(24,20,44,0.96) 36%, rgba(10,8,20,0.94) 100%);',
+   ' border: 2px solid #d4af37; box-shadow: 0 0 32px rgba(0,0,0,0.92);',
+   '}',
+   '.v100-radial-slot {',
+   ' position: absolute; width: 92px; padding: 5px 6px; border-radius: 9px; text-align: center;',
+   ' background: rgba(26, 22, 48, 0.96); border: 1.5px solid rgba(212,175,55,0.55);',
+   ' color: #fef08a; font-size: 9.5px; font-weight: 800; cursor: pointer; transform: translate(-50%, -50%);',
+   '}',
+   '.v100-radial-slot:hover { border-color: #4ade80; background: rgba(6,78,59,0.92); color: #ecfdf5; }',
+
+   /* Top-Center Compass Hybrid Role Chevrons & Beat Diamonds */
+   '#v100-hybrid-compass-strip {',
+   ' position: fixed; top: 6px; left: 50%; transform: translateX(-50%);',
+   ' width: min(42vw, 415px); height: 24px; pointer-events: none; z-index: 8; overflow: hidden;',
+   '}',
+   '.v100-cmp-pin {',
+   ' position: absolute; top: 2px; transform: translateX(-50%); font-size: 8.5px; font-weight: 900;',
+   ' padding: 1px 4px; border-radius: 5px; background: rgba(9,8,18,0.88); white-space: nowrap;',
+   '}',
+
+   /* High-Contrast / Colorblind Telegraph Accessibility Mode */
+   'body.v100-colorblind-hc #boss-hud #boss-hp-fill { background: linear-gradient(90deg, #c2410c, #fb923c, #fde047) !important; }',
+   'body.v100-colorblind-hc .v100-enemy-plate { border-color: #fb923c !important; }'
+  ].join('\n');
+  document.head.appendChild(st);
  }
 
  function ensureHybridDomElements() {
  if (typeof document === 'undefined' || !document.body) return;
  injectHybridEsoStyles();
 
- /* 1. Top-Left Compact Medieval-Iron Bar (Queue, Relic Codex, Sanctum, Loadout, Settings) */
- if (!document.getElementById('v100-topleft-gothic-bar')) {
- var tl = document.createElement('div');
- tl.id = 'v100-topleft-gothic-bar';
- tl.innerHTML =
- '<button type="button" class="v100-tl-btn" id="v100-tl-queue-btn" title="1T/1H/2DPS LFG Queue &amp; Telemetry Check">&#9876; Queue (LFG)</button>' +
- '<button type="button" class="v100-tl-btn" id="v100-tl-codex-btn" title="Gothic Relic Codex &amp; Shard Reconstruction">&#10022; Relic Codex</button>' +
- '<button type="button" class="v100-tl-btn" id="v100-tl-sanctum-btn" title="Jump to Gothic Sanctum / Return to Courtyard">&#9962; Sanctum</button>' +
- '<button type="button" class="v100-tl-btn" id="v100-tl-loadout-btn" title="Role Stance, Relics &amp; Loadout">&#128737; Loadout</button>' +
- '<button type="button" class="v100-tl-btn" id="v100-tl-settings-btn" title="Settings &amp; Accessibility">&#9881;</button>';
- document.body.appendChild(tl);
+ /* 1. STEP 8C OPTION A: Procedural WebAudio Medieval Tome/Iron UI Foley & Unified Adventurer's Tome */
+  installProceduralUiFoleyOnce();
+  upgradeMenuHubIntoAdventurersTome();
 
- document.getElementById('v100-tl-queue-btn').addEventListener('click', openHybridQueueModal);
- document.getElementById('v100-tl-codex-btn').addEventListener('click', openRelicCodexModal);
- document.getElementById('v100-tl-sanctum-btn').addEventListener('click', toggleSanctumFastTravelViaHandoff);
- document.getElementById('v100-tl-loadout-btn').addEventListener('click', function () {
- var armBtn = document.getElementById('armory-open-btn');
- if (armBtn) armBtn.click();
- });
- document.getElementById('v100-tl-settings-btn').addEventListener('click', function () {
- var setBtn = document.getElementById('settings-open-btn');
- if (setBtn) setBtn.click();
- });
- }
+  /* 2. Built-in Rhythm Metronome Ring & Vigor Potion Belt Button (1-Tap Drink / Hold for Radial Wheel!) */
+  if (!document.getElementById('v100-metronome-ring')) {
+   var mr = document.createElement('div');
+   mr.id = 'v100-metronome-ring';
+   document.body.appendChild(mr);
+  }
+  if (!document.getElementById('v100-quickslot-trigger-btn')) {
+   var qb = document.createElement('button');
+   qb.type = 'button';
+   qb.id = 'v100-quickslot-trigger-btn';
+   qb.title = 'Tap: Drink Sanctuary Vigor Potion (+HP & Resource) | Hold or Right-Click: Tactical Quickslot Wheel [V]';
+   qb.innerHTML =
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#4ade80" stroke-width="1.9"><path d="M7.5 2.5h5M8.5 2.5v3.2L4.8 12.2A3.6 3.6 0 0 0 8 17.5h4a3.6 3.6 0 0 0 3.2-5.3L11.5 5.7V2.5"/><path d="M5.6 13h8.8" stroke="#fde047"/></svg>' +
+    '<span id="v100-potion-btn-lbl">Potion [V]</span>';
 
- /* 2. Built-in Rhythm Metronome Ring & Radial Quickslot Wheel */
- if (!document.getElementById('v100-metronome-ring')) {
- var mr = document.createElement('div');
- mr.id = 'v100-metronome-ring';
- document.body.appendChild(mr);
- }
- if (!document.getElementById('v100-quickslot-trigger-btn')) {
- var qb = document.createElement('button');
- qb.type = 'button';
- qb.id = 'v100-quickslot-trigger-btn';
- qb.textContent = 'Quickslot [V]';
- qb.addEventListener('click', function () { toggleRadialQuickslotWheel(true); });
- document.body.appendChild(qb);
- }
+   var holdTimer = null;
+   var heldOpenedWheel = false;
+   qb.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) return;
+    heldOpenedWheel = false;
+    if (holdTimer) clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () {
+     heldOpenedWheel = true;
+     playMedievalUiFoley('TOME_PAGE');
+     toggleRadialQuickslotWheel(true);
+    }, 360);
+   });
+   var clearPotionHold = function () {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+   };
+   qb.addEventListener('pointerup', clearPotionHold);
+   qb.addEventListener('pointercancel', clearPotionHold);
+   qb.addEventListener('pointerleave', clearPotionHold);
+   qb.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    clearPotionHold();
+    playMedievalUiFoley('TOME_PAGE');
+    toggleRadialQuickslotWheel(true);
+   });
+   qb.addEventListener('click', function (e) {
+    if (heldOpenedWheel) {
+     heldOpenedWheel = false;
+     e.preventDefault();
+     return;
+    }
+    drinkBeltVigorPotion();
+   });
+   document.body.appendChild(qb);
+  }
  if (!document.getElementById('v100-radial-wheel')) {
  var rw = document.createElement('div');
  rw.id = 'v100-radial-wheel';
@@ -1364,6 +1394,236 @@
  }
  }
 
+ var uiAudioCtx = null;
+ function playMedievalUiFoley(kind) {
+  try {
+   var aud = root.LFGAudio;
+   if (aud && aud.muted) return;
+   var st = (hyState.saveStore && hyState.saveStore.profile && hyState.saveStore.profile.settings) || {};
+   if (st.muted) return;
+   var AC = root.AudioContext || root.webkitAudioContext;
+   if (!AC) return;
+   if (!uiAudioCtx) uiAudioCtx = new AC();
+   if (uiAudioCtx.state === 'suspended') return;
+   var now = uiAudioCtx.currentTime;
+   var osc = uiAudioCtx.createOscillator();
+   var gain = uiAudioCtx.createGain();
+   if (kind === 'POTION') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.11);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain); gain.connect(uiAudioCtx.destination);
+    osc.start(now); osc.stop(now + 0.15);
+   } else if (kind === 'TOME_PAGE') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(310, now);
+    osc.frequency.exponentialRampToValueAtTime(465, now + 0.065);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(gain); gain.connect(uiAudioCtx.destination);
+    osc.start(now); osc.stop(now + 0.085);
+   } else {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.038);
+    gain.gain.setValueAtTime(0.032, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    osc.connect(gain); gain.connect(uiAudioCtx.destination);
+    osc.start(now); osc.stop(now + 0.05);
+   }
+  } catch (_) {}
+ }
+
+ function installProceduralUiFoleyOnce() {
+  if (typeof document === 'undefined' || root.__v100UiFoleyInstalled) return;
+  root.__v100UiFoleyInstalled = true;
+  document.addEventListener('click', function (ev) {
+   var btn = ev.target && ev.target.closest ? ev.target.closest('button, .v100-tome-tab, .v085-hub-tile') : null;
+   if (!btn) return;
+   if (btn.id === 'primary-action-btn' || btn.id === 'defensive-btn' || btn.classList.contains('skill-btn')) return;
+   playMedievalUiFoley(btn.classList.contains('v100-tome-tab') ? 'TOME_PAGE' : 'IRON_CLICK');
+  }, true);
+ }
+
+ var TOME_CHAPTERS = [
+  { id: 'MAP',      label: 'World Map',   ico: '&#9830;' },
+  { id: 'GEAR',     label: 'Gear & Bag',  ico: '&#9876;' },
+  { id: 'SKILLS',   label: 'Skills',      ico: '&#10022;' },
+  { id: 'QUESTS',   label: 'Quests',      ico: '&#9733;' },
+  { id: 'QUEUE',    label: 'Dungeon LFG', ico: '&#9874;' },
+  { id: 'CODEX',    label: 'Relic Codex', ico: '&#128214;' },
+  { id: 'ESTATES',  label: 'Estates',     ico: '&#8962;' },
+  { id: 'EMPORIUM', label: 'Emporium',    ico: '&#9819;' },
+  { id: 'SETTINGS', label: 'Settings',    ico: '&#9881;' }
+ ];
+
+ function closeAllAdventurerTomePanels() {
+  if (typeof document === 'undefined') return;
+  var gd = document.getElementById('gear-drawer');
+  if (gd) gd.classList.remove('open');
+  var hm = document.getElementById('hud-menu-drawer');
+  if (hm) hm.classList.remove('open');
+  var modalIds = [
+   'v086-world-map-modal', 'skills-modal', 'v100-quest-journal-modal',
+   'v100-lfg-queue-modal', 'v100-relic-codex-modal', 'estate-modal',
+   'emporium-modal', 'settings-modal', 'bestiary-modal', 'lobby-modal'
+  ];
+  for (var i = 0; i < modalIds.length; i++) {
+   var m = document.getElementById(modalIds[i]);
+   if (m) m.classList.remove('active');
+  }
+ }
+
+ function openAdventurerTomeChapter(chapterId) {
+  closeAllAdventurerTomePanels();
+  var HW = root.LFGPatchV086_HudWorld;
+  var QN = root.LFGQuestsNpcs;
+  var w = resolveWorld();
+  if (chapterId === 'MAP') {
+   if (HW && typeof HW.openWorldMapModal === 'function') {
+    HW.openWorldMapModal((w && w.currentRegionId) || null);
+   }
+  } else if (chapterId === 'GEAR') {
+   var arm = document.getElementById('armory-open-btn');
+   if (arm) arm.click();
+  } else if (chapterId === 'SKILLS') {
+   var sk = document.getElementById('skills-open-btn');
+   if (sk) sk.click();
+  } else if (chapterId === 'QUESTS') {
+   if (QN && typeof QN.openQuestJournalModal === 'function') QN.openQuestJournalModal();
+  } else if (chapterId === 'QUEUE') {
+   openHybridQueueModal();
+  } else if (chapterId === 'CODEX') {
+   openRelicCodexModal();
+  } else if (chapterId === 'ESTATES') {
+   var est = document.getElementById('estate-open-btn');
+   if (est) est.click();
+  } else if (chapterId === 'EMPORIUM') {
+   var emp = document.getElementById('emporium-open-btn');
+   if (emp) emp.click();
+  } else if (chapterId === 'SETTINGS') {
+   var setB = document.getElementById('settings-open-btn');
+   if (setB) setB.click();
+  }
+  setTimeout(injectAdventurerTomeRibbonsEverywhere, 25);
+ }
+
+ function injectAdventurerTomeRibbonsEverywhere() {
+  if (typeof document === 'undefined') return;
+  var targets = [
+   { hostId: 'gear-drawer',              chapter: 'GEAR',     isDrawer: true },
+   { hostId: 'v086-world-map-modal',     chapter: 'MAP',      isDrawer: false },
+   { hostId: 'skills-modal',             chapter: 'SKILLS',   isDrawer: false },
+   { hostId: 'v100-quest-journal-modal', chapter: 'QUESTS',   isDrawer: false },
+   { hostId: 'v100-lfg-queue-modal',     chapter: 'QUEUE',    isDrawer: false },
+   { hostId: 'v100-relic-codex-modal',   chapter: 'CODEX',    isDrawer: false },
+   { hostId: 'estate-modal',             chapter: 'ESTATES',  isDrawer: false },
+   { hostId: 'emporium-modal',           chapter: 'EMPORIUM', isDrawer: false },
+   { hostId: 'settings-modal',           chapter: 'SETTINGS', isDrawer: false }
+  ];
+  for (var i = 0; i < targets.length; i++) {
+   (function (t) {
+    var rootEl = document.getElementById(t.hostId);
+    if (!rootEl) return;
+    var card = t.isDrawer ? rootEl : rootEl.querySelector('.modal-card');
+    if (!card || card.querySelector('.v100-tome-ribbon')) return;
+
+    var rib = document.createElement('div');
+    rib.className = 'v100-tome-ribbon';
+    rib.innerHTML = TOME_CHAPTERS.map(function (ch) {
+     var act = (ch.id === t.chapter);
+     return '<button type="button" class="v100-tome-tab' + (act ? ' active' : '') + '" data-tomechap="' + ch.id + '">' +
+      '<span>' + ch.ico + '</span><span>' + esc(ch.label) + '</span></button>';
+    }).join('');
+
+    if (card.children.length > 1) {
+     card.insertBefore(rib, card.children[1]);
+    } else {
+     card.appendChild(rib);
+    }
+    rib.querySelectorAll('[data-tomechap]').forEach(function (b) {
+     b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      openAdventurerTomeChapter(b.getAttribute('data-tomechap'));
+     });
+    });
+   })(targets[i]);
+  }
+ }
+
+ function upgradeMenuHubIntoAdventurersTome() {
+  if (typeof document === 'undefined') return;
+  var drawer = document.getElementById('hud-menu-drawer');
+  if (!drawer) return;
+  var hdrStrong = drawer.querySelector('strong');
+  if (hdrStrong && hdrStrong.textContent.indexOf('ADVENTURER') === -1) {
+   hdrStrong.textContent = "ADVENTURER'S TOME";
+  }
+  var grid = drawer.querySelector('.v085-hub-grid');
+  if (grid && !document.getElementById('v100-hub-quests-tile')) {
+   var qTile = document.createElement('button');
+   qTile.type = 'button';
+   qTile.id = 'v100-hub-quests-tile';
+   qTile.className = 'v085-hub-tile';
+   qTile.innerHTML = '<span style="color:#fde047;font-size:15px;">&#9733;</span><span>Quest Journal</span>';
+   qTile.addEventListener('click', function () { openAdventurerTomeChapter('QUESTS'); });
+
+   var lfgTile = document.createElement('button');
+   lfgTile.type = 'button';
+   lfgTile.id = 'v100-hub-queue-tile';
+   lfgTile.className = 'v085-hub-tile';
+   lfgTile.innerHTML = '<span style="color:#38bdf8;font-size:15px;">&#9876;</span><span>Dungeon LFG</span>';
+   lfgTile.addEventListener('click', function () { openAdventurerTomeChapter('QUEUE'); });
+
+   var cdxTile = document.createElement('button');
+   cdxTile.type = 'button';
+   cdxTile.id = 'v100-hub-codex-tile';
+   cdxTile.className = 'v085-hub-tile';
+   cdxTile.innerHTML = '<span style="color:#c084fc;font-size:15px;">&#10022;</span><span>Relic Codex</span>';
+   cdxTile.addEventListener('click', function () { openAdventurerTomeChapter('CODEX'); });
+
+   grid.insertBefore(cdxTile, grid.children[1] || null);
+   grid.insertBefore(lfgTile, grid.children[1] || null);
+   grid.insertBefore(qTile, grid.children[1] || null);
+  }
+  injectAdventurerTomeRibbonsEverywhere();
+ }
+
+ function drinkBeltVigorPotion() {
+  var w = resolveWorld();
+  var ss = resolveSaveStore();
+  var p = ensureHybridProfileFields(ss);
+  var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+  if (!w || !p || !lh || lh.hp <= 0) return;
+
+  var now = Date.now();
+  var cdUntil = hyState.potionCdUntilMs || 0;
+  if (now < cdUntil) {
+   var rem = Math.ceil((cdUntil - now) / 1000);
+   showToast('Sanctuary Vigor Potion recharging (' + rem + 's remaining) -- Hold [Potion] for Quickslot Wheel!');
+   return;
+  }
+  hyState.potionCdUntilMs = now + 18000; /* 18s MMORPG Potion Cooldown */
+  playMedievalUiFoley('POTION');
+
+  var hpGain = Math.round((lh.maxHp || 1200) * 0.28);
+  var resGain = Math.round((lh.maxResource || 100) * 0.30);
+  lh.hp = Math.min(lh.maxHp || 1200, (lh.hp || 1) + hpGain);
+  lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + resGain);
+
+  if (w.callbacks && w.callbacks.onFct) {
+   w.callbacks.onFct({
+    x: lh.x, y: 1.72, z: lh.z,
+    text: '+' + hpGain + ' HP  +' + resGain + ' ' + (lh.resourceType || 'VIGOR'),
+    color: '#4ade80',
+    kind: 'SELF_HEAL_LIGHT'
+   });
+  }
+  showToast('Drank Sanctuary Vigor Potion (+' + hpGain + ' HP & +' + resGain + ' ' + (lh.resourceType || 'Resource') + ')!');
+ }
+
  function toggleRadialQuickslotWheel(show) {
  var rw = document.getElementById('v100-radial-wheel');
  if (!rw) return;
@@ -1388,12 +1648,7 @@
  } else if (actionId === 'QS_SHARDS') {
  openRelicCodexModal();
  } else if (actionId === 'QS_DRAUGHT') {
- var gain = Math.round((lh.maxResource || 100) * 0.28);
- lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + gain);
- if (w.callbacks && w.callbacks.onFct) {
- w.callbacks.onFct({ x: lh.x, y: 1.7, z: lh.z, text: '+' + gain + ' ' + (lh.resourceType || 'VIGOR'), color: '#38bdf8' });
- }
- showToast('Consumed Sanctuary Vigor Draught (+' + gain + ' ' + (lh.resourceType || 'Resource') + ')!');
+  drinkBeltVigorPotion();
  } else if (actionId === 'QS_METRO') {
  p.settings.weaveMetronome = !p.settings.weaveMetronome;
  ss.save();
@@ -2050,16 +2305,25 @@
 
   if (now - hyState.lastHudTickMs >= 95) {
  hyState.lastHudTickMs = now;
- var tlBar = document.getElementById('v100-topleft-gothic-bar');
  var qsBtn = document.getElementById('v100-quickslot-trigger-btn');
- var pgVis = isPregameOpen();
- if (tlBar) tlBar.style.display = pgVis ? 'none' : 'flex';
- if (qsBtn) qsBtn.style.display = pgVis ? 'none' : 'inline-flex';
+  var pgVis = isPregameOpen();
+  if (qsBtn) {
+   qsBtn.style.display = pgVis ? 'none' : 'inline-flex';
+   var potLbl = document.getElementById('v100-potion-btn-lbl');
+   var cdRemMs = (hyState.potionCdUntilMs || 0) - now;
+   var onCd = cdRemMs > 100;
+   qsBtn.classList.toggle('on-cd', onCd);
+   if (potLbl) {
+    var wantPotTxt = onCd ? ('Potion ' + Math.ceil(cdRemMs / 1000) + 's') : 'Potion [V]';
+    if (potLbl.textContent !== wantPotTxt) potLbl.textContent = wantPotTxt;
+   }
+  }
  if (!pgVis) {
    try {
     applyRoleObsidianSkillFramesAndStyles();
     syncPartyCheckmarksAggroAndBossPips();
     syncVf6HealthReadoutsStatsAndCards();
+     upgradeMenuHubIntoAdventurersTome();
     if (ss) scanProfileItemsIntoRelicCodex(ss);
    } catch (hudErr) {
     if (typeof console !== 'undefined' && console.warn && !hyState.__warnedHudErr) {
@@ -2076,6 +2340,18 @@
 
  /* 8D. Bind Hold-Attack Heavy Attack Listeners, Context Action Pill & Quickslot Key [V] */
  if (typeof document !== 'undefined') {
+ var trMapBtn = document.getElementById('v100-tr-map-btn');
+ if (trMapBtn && !trMapBtn.__v100TrMapWired) {
+  trMapBtn.__v100TrMapWired = true;
+  trMapBtn.addEventListener('click', function () {
+   openAdventurerTomeChapter('MAP');
+  });
+ }
+ /* Also protect #menu-toggle-btn label from legacy 'Menu' overwrites so it stays 'Tome' */
+ var menuToggleBtn = document.getElementById('menu-toggle-btn');
+ if (menuToggleBtn && menuToggleBtn.textContent === 'Menu') {
+  menuToggleBtn.innerHTML = '&#128214; Tome';
+ }
  var primBtn = document.getElementById('primary-action-btn');
  if (primBtn && !primBtn.__v100HeavyHoldBound) {
  primBtn.__v100HeavyHoldBound = true;
@@ -2125,14 +2401,15 @@
  if (isPregameOpen()) return;
  var k = ev.key.toLowerCase();
  if (k === 'v') {
- ev.preventDefault();
- toggleRadialQuickslotWheel();
+  ev.preventDefault();
+  if (ev.shiftKey || hyState.radialOpen) toggleRadialQuickslotWheel();
+  else drinkBeltVigorPotion();
  } else if (k === 'u') {
- ev.preventDefault();
- openRelicCodexModal();
- } else if (k === 'j') {
- ev.preventDefault();
- openHybridQueueModal();
+  ev.preventDefault();
+  openAdventurerTomeChapter('CODEX');
+ } else if (k === 'g') {
+  ev.preventDefault();
+  openAdventurerTomeChapter('QUEUE');
  }
  }, false);
  }
@@ -2144,11 +2421,28 @@
   * 9. VF6 SUB-STEP 2: 4-MODE HEALTH READOUT, TEAMMATE ROLE-EMBLEM OVERHEAD BARS,
   *    LIVE CHARACTER STATS SHEET & VISUAL "YOU SPEND -> YOU GET" CARDS
   * ========================================================================== */
- var VF6_ROLE_EMBLEM_SVGS = {
-  ironclad_vanguard: '<svg viewBox="0 0 20 20" width="13" height="13" fill="#38bdf8"><path d="M10 1.6L3.4 4.3v5.3c0 4.3 2.8 7.5 6.6 8.8 3.8-1.3 6.6-4.5 6.6-8.8V4.3L10 1.6z"/></svg>',
-  sanctum_cleric:    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#4ade80" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M10 5.4v9.2M5.4 10h9.2"/></svg>',
-  arcane_magus:      '<svg viewBox="0 0 20 20" width="13" height="13" fill="#c084fc"><polygon points="10,1.4 12.6,7.4 18.6,10 12.6,12.6 10,18.6 7.4,12.6 1.4,10 7.4,7.4"/></svg>',
-  shadow_skirmisher: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#fbbf24" stroke-width="2.1"><path d="M3.5 16.5L16 4M12 3.5h4.5V8M16.5 16.5L4 4M8 3.5H3.5V8"/></svg>'
+ /* STEP 8C FIX: Canonical DEC-042 Role Colors & Emblems (100% Matched Between Left Party List & 3D Overhead Bars!) */
+ var VF6_ROLE_BAR_THEME = {
+  ironclad_vanguard: {
+   border: '#ef4444',
+   grad: 'linear-gradient(90deg,#b91c1c,#ef4444)',
+   svg: '<svg viewBox="0 0 20 20" width="13" height="13" fill="#ef4444"><path d="M10 1.8L3.5 4.4v5.2c0 4.3 2.8 7.5 6.5 8.7 3.7-1.2 6.5-4.4 6.5-8.7V4.4L10 1.8z"/></svg>'
+  },
+  sanctum_cleric: {
+   border: '#facc15',
+   grad: 'linear-gradient(90deg,#ca8a04,#facc15)',
+   svg: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#facc15" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M10 5.5v9M5.5 10h9"/></svg>'
+  },
+  arcane_magus: {
+   border: '#3b82f6',
+   grad: 'linear-gradient(90deg,#1d4ed8,#3b82f6)',
+   svg: '<svg viewBox="0 0 20 20" width="13" height="13" fill="#3b82f6"><polygon points="10,1.5 12.6,7.4 18.5,10 12.6,12.6 10,18.5 7.4,12.6 1.5,10 7.4,7.4"/></svg>'
+  },
+  shadow_skirmisher: {
+   border: '#22c55e',
+   grad: 'linear-gradient(90deg,#15803d,#22c55e)',
+   svg: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#22c55e" stroke-width="2.1"><path d="M3.5 16.5L16 4M12 3.5h4.5V8M16.5 16.5L4 4M8 3.5H3.5V8"/></svg>'
+  }
  };
 
  var VF6_HP_MODES = ['BOTH', 'PCT_ONLY', 'NUM_ONLY', 'NONE'];
@@ -2285,39 +2579,59 @@
    var gearPane = document.getElementById('v086-gd-pane-gear') || gd;
    var forgePane = document.getElementById('v086-gd-pane-forge') || gd;
 
-   if (!document.getElementById('v100-char-stats-panel')) {
-    var stPanel = document.createElement('div');
-    stPanel.id = 'v100-char-stats-panel';
-    stPanel.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:4px;';
-    var anchor = document.getElementById('gd-inspector-card');
-    if (anchor && anchor.parentNode) {
-     anchor.parentNode.insertBefore(stPanel, anchor);
-    } else {
-     gearPane.insertBefore(stPanel, gearPane.firstChild);
-    }
-   }
+   /* STEP 8C FIX: Pin Live Character Stats + Item Comparison Inspector (#gd-inspector-card)
+     * right at the TOP of #v086-gd-pane-gear ABOVE Equipped Weapon & 5-Piece Armor so tapping
+     * any Equipped or Carry-Bag item shows its comparison & [Equip] button immediately without scrolling! */
+    var eqSlotsEl = document.getElementById('gd-equipped-slots');
+    var eqHdrRow = eqSlotsEl ? eqSlotsEl.previousElementSibling : null;
+    var inspEl = document.getElementById('gd-inspector-card');
 
-   /* Quick Relic Codex Sticker-Book Card right on Gear Tab + Full Spend->Get Suite on Forge Tab */
-   if (!document.getElementById('v100-gear-codex-quickcard') && gearPane !== forgePane) {
-    var qCodex = document.createElement('button');
-    qCodex.type = 'button';
-    qCodex.id = 'v100-gear-codex-quickcard';
-    qCodex.className = 'v100-sg-card';
-    qCodex.style.borderColor = '#c084fc';
-    qCodex.innerHTML =
-     '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
-      '<strong style="color:#f3e8ff;font-size:10.8px;">&#128214; Set Collection Book (Relic Codex)</strong>' +
-      '<span id="v100-sg-shard-badge-gear" class="pill" style="color:#fde047;border-color:#facc15;font-size:9px;">75 Shards</span>' +
-     '</div>' +
-     '<div style="font-size:9.3px;color:#cbd5e1;line-height:1.32;"><strong>Deconstruct</strong> spare drops for <strong style="color:#7dd3fc;">+25 Shards</strong> &bull; <strong>Reconstruct</strong> any discovered set piece at your current level (<strong style="color:#86efac;">75 &rarr; 25 Shards</strong>).</div>';
-    qCodex.addEventListener('click', openRelicCodexModal);
-    var stP = document.getElementById('v100-char-stats-panel');
-    if (stP && stP.parentNode) {
-     stP.parentNode.insertBefore(qCodex, stP.nextSibling);
-    } else {
-     gearPane.appendChild(qCodex);
+    if (!document.getElementById('v100-char-stats-panel')) {
+     var stPanel = document.createElement('div');
+     stPanel.id = 'v100-char-stats-panel';
+     stPanel.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:2px;';
+     if (eqHdrRow && eqHdrRow.parentNode === gearPane) {
+      gearPane.insertBefore(stPanel, eqHdrRow);
+     } else {
+      gearPane.insertBefore(stPanel, gearPane.firstChild);
+     }
     }
-   }
+    if (inspEl && eqHdrRow && eqHdrRow.parentNode === gearPane && !inspEl.__v100PinnedTop) {
+     inspEl.__v100PinnedTop = true;
+     gearPane.insertBefore(inspEl, eqHdrRow);
+     if (!gd.__v100InspectScrollBound) {
+      gd.__v100InspectScrollBound = true;
+      gd.addEventListener('click', function (ev) {
+       var rowHit = ev.target && ev.target.closest ? ev.target.closest('[data-inspectbag], [data-inspectid]') : null;
+       if (rowHit && !(ev.target && ev.target.tagName === 'BUTTON')) {
+        if (inspEl.scrollIntoView) {
+         try { inspEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+        }
+       }
+      });
+     }
+    }
+
+    /* Quick Relic Codex Sticker-Book Card positioned neatly between Equipped Slots and Bag Tabs */
+    if (!document.getElementById('v100-gear-codex-quickcard') && gearPane !== forgePane) {
+     var qCodex = document.createElement('button');
+     qCodex.type = 'button';
+     qCodex.id = 'v100-gear-codex-quickcard';
+     qCodex.className = 'v100-sg-card';
+     qCodex.style.borderColor = '#c084fc';
+     qCodex.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
+       '<strong style="color:#f3e8ff;font-size:10.8px;">&#128214; Set Collection Book (Relic Codex)</strong>' +
+       '<span id="v100-sg-shard-badge-gear" class="pill" style="color:#fde047;border-color:#facc15;font-size:9px;">75 Shards</span>' +
+      '</div>' +
+      '<div style="font-size:9.3px;color:#cbd5e1;line-height:1.32;"><strong>Deconstruct</strong> spare drops for <strong style="color:#7dd3fc;">+25 Shards</strong> &bull; <strong>Reconstruct</strong> any discovered set piece at your current level (<strong style="color:#86efac;">75 &rarr; 25 Shards</strong>).</div>';
+     qCodex.addEventListener('click', function () { openAdventurerTomeChapter('CODEX'); });
+     if (eqSlotsEl && eqSlotsEl.parentNode === gearPane) {
+      gearPane.insertBefore(qCodex, eqSlotsEl.nextSibling);
+     } else {
+      gearPane.appendChild(qCodex);
+     }
+    }
 
    if (!document.getElementById('v100-visual-spend-get-wrap')) {
     var sgWrap = document.createElement('div');
@@ -2509,17 +2823,19 @@
     var nmEl  = barEl.querySelector('.aoh-nm');
     var valEl = barEl.querySelector('.aoh-val');
     var flEl  = barEl.querySelector('.aoh-fill');
-    var embSvg = VF6_ROLE_EMBLEM_SVGS[ally.classId] || VF6_ROLE_EMBLEM_SVGS.ironclad_vanguard;
+    var rTheme = VF6_ROLE_BAR_THEME[ally.classId] || VF6_ROLE_BAR_THEME.ironclad_vanguard;
     if (barEl.dataset.cls !== ally.classId) {
      barEl.dataset.cls = ally.classId;
-     icoEl.innerHTML = embSvg;
+     icoEl.innerHTML = rTheme.svg;
+     barEl.style.borderColor = rTheme.border + 'bb';
+     barEl.style.borderLeft = '3px solid ' + rTheme.border;
     }
     var shortNm = String(ally.name || 'Ally').split(' ')[0];
     if (nmEl.textContent !== shortNm) nmEl.textContent = shortNm;
     var showVal = (allyOhMode === 'BAR_PCT') ? formatHpByMode(ally.hp, ally.maxHp, hpMode === 'NONE' ? 'PCT_ONLY' : hpMode) : '';
     if (valEl.textContent !== showVal) valEl.textContent = showVal;
     flEl.style.width = pctA + '%';
-    flEl.style.background = pctA <= 38 ? '#ef4444' : 'linear-gradient(90deg,#16a34a,#4ade80)';
+    flEl.style.background = pctA <= 35 ? '#ef4444' : rTheme.grad;
    }
   }
   for (var ui = usedAlly; ui < vf6Pool.allyBars.length; ui++) {
@@ -2653,7 +2969,7 @@
  }
 
  root.LFGHybridEso = {
- version: '1.0.3-VF6.1',
+ version: '1.0.4-STEP8C',
  CLASS_HYBRID_SPECS: CLASS_HYBRID_SPECS,
  state: hyState,
  mintStatelessRoomHandoffToken: mintStatelessRoomHandoffToken,
@@ -2664,7 +2980,9 @@
  reconstructItemFromRelicCodex: reconstructItemFromRelicCodex,
  deconstructBagItemForRelicShards: deconstructBagItemForRelicShards,
  openHybridQueueModal: openHybridQueueModal,
- openRelicCodexModal: openRelicCodexModal
+ openRelicCodexModal: openRelicCodexModal,
+  openAdventurerTomeChapter: openAdventurerTomeChapter,
+  drinkBeltVigorPotion: drinkBeltVigorPotion
  };
 
  if (typeof document !== 'undefined') {
