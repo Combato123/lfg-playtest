@@ -772,9 +772,13 @@
  st.textContent = [
  /* 1. Anti-Flicker Party Frames */
  '#pg-glb-status-pill { display: inline-block !important; }',
- '#pregame-start-screen .pg-col { overflow-x: hidden !important; overscroll-behavior-x: none !important; touch-action: pan-y !important; }',
- '#pg-player-name { min-width: 0 !important; width: 0 !important; flex: 1 1 auto !important; }',
+ '#pregame-start-screen .pg-col { overflow-x: hidden !important; overscroll-behavior-x: none !important; touch-action: pan-y !important; max-width: 100%; }',
+ '#pregame-start-screen .pg-col * { max-width: 100%; box-sizing: border-box; }',
+ '#pg-hero-list .btn, #pg-origin-box { white-space: normal !important; word-break: break-word !important; overflow-x: hidden !important; }',
+ '#pg-player-name { min-width: 0 !important; }',
  '#party-frames { display: none !important; }',
+ '#v086-weave-badge, #ally-overhead-layer, #v085-pooled-overhead-layer .ally-oh-pill { display: none !important; }',
+ 'body.v100-suppress-boss-hud #boss-hud { display: none !important; }',
  '#enemy-plates-layer, #v085-pooled-overhead-layer .enemy-oh-plate { display: none !important; }',
  '@media (max-width: 960px) {',
  '  #pregame-start-screen { padding: 8px 10px !important; gap: 8px !important; }',
@@ -1579,34 +1583,45 @@
  }
 
  function suppressDistantOverlandBossHud() {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !document.body) return;
   var w = resolveActiveWorld();
-  if (!w || w.zone !== 'CAMP') return;
-  var bossHud = document.getElementById('boss-hud');
-  if (!bossHud || !bossHud.classList.contains('active')) return;
+  if (!w || w.zone !== 'CAMP') {
+   document.body.classList.remove('v100-suppress-boss-hud');
+   return;
+  }
   var lh = w.getLocalHero ? w.getLocalHero() : null;
-  if (!lh || !Array.isArray(w.enemies)) return;
+  if (!lh || !Array.isArray(w.enemies)) {
+   document.body.classList.add('v100-suppress-boss-hud');
+   return;
+  }
 
   var shown = null;
-  for (var i = 0; i < w.enemies.length; i++) {
-   if (w.enemies[i] && w.enemies[i].isBoss && w.enemies[i].hp > 0) { shown = w.enemies[i]; break; }
-  }
-  if (!shown && w.selectedUnitId) {
+  var tid = w.hardLockedEnemyId || w.selectedUnitId;
+  if (tid) {
    for (var j = 0; j < w.enemies.length; j++) {
-    if (w.enemies[j] && w.enemies[j].id === w.selectedUnitId && w.enemies[j].hp > 0) { shown = w.enemies[j]; break; }
+    if (w.enemies[j] && w.enemies[j].id === tid && w.enemies[j].hp > 0) { shown = w.enemies[j]; break; }
    }
   }
   if (!shown) {
-   bossHud.classList.remove('active');
+   for (var i = 0; i < w.enemies.length; i++) {
+    if (w.enemies[i] && w.enemies[i].isBoss && w.enemies[i].hp > 0) { shown = w.enemies[i]; break; }
+   }
+  }
+  if (!shown) {
+   document.body.classList.add('v100-suppress-boss-hud');
+   var bh0 = document.getElementById('boss-hud');
+   if (bh0) bh0.classList.remove('active');
    return;
   }
-  /* VF6-14 FIX: Hide overland Boss HUD unless actively aggroed, damaged, or explicitly locked/selected! */
   var d = Math.hypot((shown.x || 0) - (lh.x || 0), (shown.z || 0) - (lh.z || 0));
   var damaged = (shown.maxHp > 0 && shown.hp < shown.maxHp * 0.995);
   var explicitlyTargeted = (w.hardLockedEnemyId === shown.id || w.selectedUnitId === shown.id);
   var engaged = !!(shown.__v090Aggroed || damaged || explicitlyTargeted);
-  if (!engaged || d > (damaged ? 28.0 : 21.5)) {
-   bossHud.classList.remove('active');
+  var shouldHide = (!engaged || d > (damaged ? 28.0 : 21.5));
+  document.body.classList.toggle('v100-suppress-boss-hud', shouldHide);
+  if (shouldHide) {
+   var bh = document.getElementById('boss-hud');
+   if (bh) bh.classList.remove('active');
   }
  }
 
@@ -2578,12 +2593,12 @@
   var ssNow = resolveActiveSaveStore();
   if (ssNow) patchSaveStoreRespec(ssNow);
 
-  /* 9E. Observe #ab-bar-slots-box & #ab-skill-list to inject [1. Class Skills Bar] / [2. Weapon Skills Bar] Tabs & Clear Slot 1..4 / Ultimate Buttons */
+  /* 9E. VF6.1 ZERO-FREEZE SKILLS TOME BAR SWITCHER (Zero MutationObserver / Zero childList edits on #ab-skill-list!)
+   * Eliminates cross-script MutationObserver ping-pong with lfg_astral_crucible.js! */
   var slotsBox = document.getElementById('ab-bar-slots-box');
   var listBox  = document.getElementById('ab-skill-list');
   if (!slotsBox || !listBox || p1State.skillsObserverReady) return;
   p1State.skillsObserverReady = true;
-  var mo = null;
 
   var decorateSkillsModal = function () {
    if (p1State.inSkillsDecorate) return;
@@ -2601,8 +2616,6 @@
    if (!cp || !cls) return;
 
    p1State.inSkillsDecorate = true;
-   /* VF6-11 CRITICAL FIX: Disconnect MutationObserver BEFORE mutating #ab-skill-list to eliminate microtask infinite loop! */
-   if (mo) mo.disconnect();
    try {
     var actBar = (hero && hero.activeBar) ? hero.activeBar : 1;
     var eqWpnObj = (ss.profile.equippedWeapons && ss.profile.equippedWeapons[cid]) || null;
@@ -2610,6 +2623,7 @@
     var wpnDef = Eng.WEAPON_MAP ? Eng.WEAPON_MAP.get(eqWpnId) : null;
     var wpnLabel = (wpnDef && wpnDef.displayName) || eqWpnId.replace(/_/g, ' ').toUpperCase();
     var barArr = (hero && w.getBarSkillIds) ? (w.getBarSkillIds(hero, actBar) || [null,null,null,null,null]) : [null,null,null,null,null];
+    var isCleric = (cid === 'sanctum_cleric');
 
     slotsBox.style.flexDirection = 'column';
     slotsBox.style.alignItems = 'stretch';
@@ -2623,6 +2637,9 @@
        '<span><strong>Bar 2: Weapon Skills</strong> (' + esc(wpnLabel) + ')</span>' +
        '<span class="pill" style="font-size:8.8px;">' + (actBar === 2 ? 'EDITING' : 'Switch') + '</span>' +
       '</button>' +
+     '</div>' +
+     '<div style="font-size:9.6px;color:#fde68a;background:rgba(120,53,15,0.32);border:1px solid rgba(250,204,21,0.42);border-radius:7px;padding:4px 8px;margin-bottom:5px;">' +
+      '<strong>How Skill Weaving Works:</strong> Press a gold-glowing Skill (Slots 1-4) right as a basic attack lands to cancel swing recovery for <strong>' + (isCleric ? '+15% bonus healing (0.0 enemy dmg)' : '+15% bonus skill power') + ' &amp; +4 resource</strong>!' +
      '</div>' +
      '<div style="font-size:10px;color:#93c5fd;margin-bottom:4px;">Editing <strong>' + (actBar === 1 ? 'Bar 1 (Class Bar)' : 'Bar 2 (Weapon Bar)') + '</strong> -- tap <strong>Slot 1-4</strong> or <strong>Put in Ultimate</strong> on any unlocked ability below:</div>' +
      '<div class="v100-sk-5slot-grid">' +
@@ -2653,67 +2670,58 @@
         lh.activeBar = targetBar;
        }
       }
-      setTimeout(decorateSkillsModal, 10);
+      setTimeout(decorateSkillsModal, 25);
      });
     });
 
+    /* Update button labels in-place WITHOUT adding/removing any child elements on #ab-skill-list! */
     var classSet = {};
     (cls.classBarSkills || []).forEach(function (id) { classSet[id] = true; });
-    var alreadyHasBanners = !!listBox.querySelector('.v100-sk-sec-banner');
-    var insertedClassHdr = alreadyHasBanners;
-    var insertedWpnHdr = alreadyHasBanners;
-
-    var cards = Array.prototype.slice.call(listBox.querySelectorAll('.slot-row'));
+    var cards = listBox.querySelectorAll('.slot-row');
     for (var ci = 0; ci < cards.length; ci++) {
      var card = cards[ci];
      var anyBtn = card.querySelector('[data-slotsk], [data-unlocksk], [data-morphsk]');
      var sidCard = anyBtn && (anyBtn.getAttribute('data-slotsk') || anyBtn.getAttribute('data-unlocksk') || anyBtn.getAttribute('data-morphsk'));
      if (sidCard) {
-      if (classSet[sidCard] && !insertedClassHdr) {
-       insertedClassHdr = true;
-       var chdr = document.createElement('div');
-       chdr.className = 'v100-sk-sec-banner';
-       chdr.textContent = (cls.displayName || 'CLASS').toUpperCase() + ' DISCIPLINE ABILITIES';
-       listBox.insertBefore(chdr, card);
-      } else if (!classSet[sidCard] && !insertedWpnHdr) {
-       insertedWpnHdr = true;
-       var whdr = document.createElement('div');
-       whdr.className = 'v100-sk-sec-banner';
-       whdr.style.borderLeftColor = '#38bdf8';
-       whdr.style.color = '#bae6fd';
-       whdr.textContent = 'EQUIPPED WEAPON ABILITIES (' + wpnLabel.toUpperCase() + ')';
-       listBox.insertBefore(whdr, card);
-      }
+      card.style.borderLeft = classSet[sidCard] ? '3.5px solid #facc15' : '3.5px solid #38bdf8';
      }
-
      var sBtns = card.querySelectorAll('[data-slotsk]');
      for (var bi = 0; bi < sBtns.length; bi++) {
       var sb = sBtns[bi];
       var sIdx = Number(sb.getAttribute('data-idx'));
       var skId = sb.getAttribute('data-slotsk');
       var isEquippedHere = (barArr[sIdx] === skId);
-      if (sIdx === 4) {
-       sb.textContent = isEquippedHere ? 'Slotted: Ultimate' : 'Put in Ultimate';
-      } else {
-       sb.textContent = isEquippedHere ? ('In Slot ' + (sIdx + 1)) : ('Slot ' + (sIdx + 1));
-      }
+      var wantLbl = (sIdx === 4)
+       ? (isEquippedHere ? 'Slotted: Ultimate' : 'Put in Ultimate')
+       : (isEquippedHere ? ('In Slot ' + (sIdx + 1)) : ('Slot ' + (sIdx + 1)));
+      if (sb.textContent !== wantLbl) sb.textContent = wantLbl;
       sb.classList.toggle('primary', isEquippedHere);
       sb.style.padding = '3px 7px';
      }
     }
    } finally {
-    if (mo) mo.observe(listBox, { childList: true });
     p1State.inSkillsDecorate = false;
    }
   };
 
-  mo = new MutationObserver(function () { decorateSkillsModal(); });
-  mo.observe(listBox, { childList: true });
   var skBtn = document.getElementById('skills-open-btn');
-  if (skBtn) skBtn.addEventListener('click', function () { setTimeout(decorateSkillsModal, 20); });
+  if (skBtn) {
+   skBtn.addEventListener('click', function () {
+    setTimeout(decorateSkillsModal, 30);
+    setTimeout(decorateSkillsModal, 120);
+   });
+  }
+  var skModalEl = document.getElementById('skills-modal');
+  if (skModalEl) {
+   skModalEl.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t && t.closest && t.closest('button')) {
+     setTimeout(decorateSkillsModal, 35);
+    }
+   });
+  }
  }
 
- 
  /* ==========================================================================
   * 10. VF6-09 / VF6-12 / VF6-13: DODGE-ROLL FLOATING-ORIGIN SHIFT, SINGLE-SOLVER
   *     OVERLAND PATROL GUARD, 28M SANCTUARY LEASH & CAMERA <1.45M NEAR-FADE
@@ -2839,31 +2847,59 @@
    }
   };
 
-  if (typeof CWP.performDefensiveAction === 'function') {
-   var prevDefAct = CWP.performDefensiveAction;
-   CWP.performDefensiveAction = function () {
-    return runInFloatingOriginFrame(this, prevDefAct, arguments);
-   };
-  }
+  var wrapOutermostDefensiveAndSkillActions = function () {
+   if (typeof CWP.performDefensiveAction === 'function' && !CWP.performDefensiveAction.__v100Vf61OuterWrapped) {
+    var prevDefAct = CWP.performDefensiveAction;
+    var wrappedDef = function () {
+     var lhPre = (this.zone === 'CAMP' && this.getLocalHero) ? this.getLocalHero() : null;
+     var px0 = lhPre ? lhPre.x : NaN, pz0 = lhPre ? lhPre.z : NaN, pyaw0 = lhPre ? (lhPre.yaw || 0) : 0;
+     var out = runInFloatingOriginFrame(this, prevDefAct, arguments);
+     if (lhPre && this.zone === 'CAMP' && Number.isFinite(px0) && Number.isFinite(pz0)) {
+      var preRad = Math.hypot(px0, pz0);
+      var postRad = Math.hypot(lhPre.x || 0, lhPre.z || 0);
+      var jmp = Math.hypot((lhPre.x || 0) - px0, (lhPre.z || 0) - pz0);
+      if (preRad > 22.0 && jmp > 8.0 && postRad < preRad - 5.0) {
+       var regId = this.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+       var rx = px0 + Math.sin(pyaw0) * 3.8;
+       var rz = pz0 + Math.cos(pyaw0) * 3.8;
+       if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+        var col = OW.resolveOpenWorldColliders(regId, rx, rz, 0.45);
+        rx = col.x; rz = col.z;
+       }
+       lhPre.x = rx; lhPre.z = rz;
+       lhPre.prevX = rx; lhPre.prevZ = rz;
+      }
+     }
+     return out;
+    };
+    wrappedDef.__v100Vf61OuterWrapped = true;
+    CWP.performDefensiveAction = wrappedDef;
+   }
 
-  if (typeof CWP.castSkill === 'function') {
-   var prevCastAct = CWP.castSkill;
-   CWP.castSkill = function () {
-    return runInFloatingOriginFrame(this, prevCastAct, arguments);
-   };
-  }
+   if (typeof CWP.castSkill === 'function' && !CWP.castSkill.__v100Vf61OuterWrapped) {
+    var prevCastAct = CWP.castSkill;
+    var wrappedCast = function () {
+     return runInFloatingOriginFrame(this, prevCastAct, arguments);
+    };
+    wrappedCast.__v100Vf61OuterWrapped = true;
+    CWP.castSkill = wrappedCast;
+   }
+  };
 
-  /* 10C. VF6-13 CRITICAL FIX: Single-Solver Patrol Ownership & Hard 28m Sanctuary Keep-Out!
-   * Stash ALL unaggroed overland monsters BEFORE lfg_world_open_v090.js runs origStep so
-   * base dungeon chase AI NEVER pulls peaceful patrolling monsters toward you or into town! */
+  wrapOutermostDefensiveAndSkillActions();
+  /* Re-verify at 110ms after lfg_hybrid_eso_v100.js (55ms) finishes installing its hooks! */
+  setTimeout(wrapOutermostDefensiveAndSkillActions, 110);
+
+  /* 10C. VF6.1 SANCTUARY 28.5M KEEP-OUT & LEASH RESET (Leaves peaceful this.enemies visible to
+   * lfg_overland_sim_v090.js so figure-8 patrols run & zero duplicate 55s packs spawn, while
+   * index.html's inner coreStepTick stashes peaceful mobs from base dungeon chase AI!) */
   var prevStepTop = CWP.step || CWP.stepTick;
-  var singleSolverStep = function (dt) {
+  var sanctuaryLeashStep = function (dt) {
+   wrapOutermostDefensiveAndSkillActions();
    if (this.zone === 'CAMP' && !this.pausedByStartMenu && Array.isArray(this.enemies)) {
     var safeRad = (OW && OW.CITY_SAFE_RADIUS) || 25.5;
     var lh = this.getLocalHero ? this.getLocalHero() : null;
     var heroInSanctuary = !!(lh && Math.hypot(lh.x || 0, lh.z || 0) <= safeRad + 1.0);
-    var peacefulOverland = [];
-    var engagedOnly = [];
 
     for (var i = 0; i < this.enemies.length; i++) {
      var en = this.enemies[i];
@@ -2874,43 +2910,26 @@
      if (en.__v090Overland && en.hp > 0) {
       var dCenter = Math.hypot(en.x || 0, en.z || 0);
       var dHome = Math.hypot((en.x || 0) - (en.__v090HomeX || 0), (en.z || 0) - (en.__v090HomeZ || 0));
-      /* Hard Sanctuary Perimeter Reset: snap any monster touching 28.5m city border straight back to camp! */
-      if (heroInSanctuary || dCenter <= safeRad + 3.0 || dHome > 27.5) {
+      if ((en.__v090Aggroed && heroInSanctuary) || dCenter <= safeRad + 3.0 || dHome > 27.5) {
        en.__v090Aggroed = false;
        en.hp = en.maxHp;
        en.threat = {};
        en.threatTable = {};
-       if (dCenter <= safeRad + 3.0 || dHome > 27.5) {
-        en.x = en.__v090HomeX;
-        en.z = en.__v090HomeZ;
-        en.prevX = en.x;
-        en.prevZ = en.z;
-        en.vx = 0;
-        en.vz = 0;
-       }
+       en.x = en.__v090HomeX;
+       en.z = en.__v090HomeZ;
+       en.prevX = en.x;
+       en.prevZ = en.z;
+       en.vx = 0;
+       en.vz = 0;
       }
-      if (!en.__v090Aggroed) {
-       peacefulOverland.push(en);
-       continue;
-      }
-     }
-     engagedOnly.push(en);
-    }
-
-    this.enemies = engagedOnly;
-    try {
-     return prevStepTop.apply(this, arguments);
-    } finally {
-     for (var pi = 0; pi < peacefulOverland.length; pi++) {
-      this.enemies.push(peacefulOverland[pi]);
      }
     }
    }
    return prevStepTop.apply(this, arguments);
   };
 
-  if (CWP.step) CWP.step = singleSolverStep;
-  else CWP.stepTick = singleSolverStep;
+  if (CWP.step) CWP.step = sanctuaryLeashStep;
+  else CWP.stepTick = sanctuaryLeashStep;
  }
 
  /* 10D. VF6-09 FIX: Camera Near-Sphere (<1.45m Hide / 1.45m..2.75m Smooth Fade) on Non-Local Rigs */
@@ -2988,7 +3007,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.2-VF6A',
+  version: '1.0.3-VF6.1',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

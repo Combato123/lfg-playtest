@@ -408,7 +408,7 @@
  </g>
 </svg>
  <div style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 2px;">
- <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-HYBRID LIVE</span>
+ <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-VF6.2 + TRACK-B LIVE (?v=213)</span>
  <span id="pg-glb-status-pill" class="pill" style="color:#e7d3a1;font-size:9.5px;">Mixamo .GLB + Medieval Render</span>
  </div>
  </div>
@@ -416,10 +416,12 @@
  <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
  <div id="pg-cont-subline" style="font-size:10.5px;color:#fef9c3;opacity:0.9;">Ashenhold Basin Open World</div>
  </button>
- <div style="display:flex;gap:6px;">
- <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
- <button id="pg-gender-male-btn" class="btn primary">Male</button>
- <button id="pg-gender-female-btn" class="btn">Female</button>
+ <div id="pg-name-gender-row" style="display:flex;gap:5px;flex-wrap:wrap;width:100%;min-width:0;">
+ <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1 1 118px;min-width:0;width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
+ <div style="display:flex;gap:4px;flex:1 1 104px;min-width:0;">
+  <button id="pg-gender-male-btn" class="btn primary" style="flex:1;padding:5px 6px;">Male</button>
+  <button id="pg-gender-female-btn" class="btn" style="flex:1;padding:5px 6px;">Female</button>
+ </div>
  </div>
  <div id="pg-hero-list" style="display:flex;flex-direction:column;gap:5px;"></div>
  <div id="pg-origin-box" class="slot-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
@@ -935,7 +937,7 @@
  <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
  <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
  <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
- <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0 Hybrid LFG | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
+ <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0-VF6.2 + Track B (?v=213) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
  </div>
  </div>
  </div>
@@ -1048,8 +1050,8 @@
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
- <script type="module" src="./lfg_audio_manager.js?v=211"></script>
- <script src="./lfg_engine.js?v=211"></script>
+ <script type="module" src="./lfg_audio_manager.js?v=213"></script>
+ <script src="./lfg_engine.js?v=213"></script>
  <script>
  /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
  (function () {
@@ -1086,13 +1088,13 @@
  }
  })();
  </script>
- <script src="./lfg_models_pbr.js?v=211"></script>
- <script src="./lfg_world_render.js?v=211"></script>
- <script src="./lfg_render_hud.js?v=211"></script>
- <script src="./lfg_astral_crucible.js?v=211"></script>
- <script src="./lfg_qa_patch_v083.js?v=211"></script>
- <script src="./lfg_patch_v085_3d.js?v=211"></script>
- <script src="./lfg_patch_v086_models.js?v=211"></script>
+ <script src="./lfg_models_pbr.js?v=213"></script>
+ <script src="./lfg_world_render.js?v=213"></script>
+ <script src="./lfg_render_hud.js?v=213"></script>
+ <script src="./lfg_astral_crucible.js?v=213"></script>
+ <script src="./lfg_qa_patch_v083.js?v=213"></script>
+ <script src="./lfg_patch_v085_3d.js?v=213"></script>
+ <script src="./lfg_patch_v086_models.js?v=213"></script>
  <script>
  /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
  (function () {
@@ -1118,22 +1120,82 @@
  };
  })();
  </script>
- <script src="./lfg_patch_v085_hud.js?v=211"></script>
- <script src="./lfg_patch_v086_core.js?v=211"></script>
- <script src="./lfg_patch_v086_hud_world.js?v=211"></script>
+ <script src="./lfg_patch_v085_hud.js?v=213"></script>
+ <script src="./lfg_patch_v086_core.js?v=213"></script>
+ <script src="./lfg_patch_v086_hud_world.js?v=213"></script>
  <script>
- /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) so all v0.9.0/v0.9.1/v1.0 Open-World modules step at 20 Hz! */
+ /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) + VF6.1 Inner Peaceful-Patrol Isolation & Dodge Anti-Snap Guard */
  (function () {
  var CWP = window.LFGEngine && window.LFGEngine.CombatWorld && window.LFGEngine.CombatWorld.prototype;
  if (CWP && typeof CWP.stepTick === 'function' && !CWP.__v100StepBridged) {
  CWP.__v100StepBridged = true;
  var coreStepTick = CWP.stepTick;
+ CWP.__v100CoreStepTick = coreStepTick;
  var inDispatch = false;
  CWP.step = function (dt) {
- return coreStepTick.call(this, dt);
+  var isCamp = (this.zone === 'CAMP' && !this.pausedByStartMenu);
+  var OW = window.LFGOpenWorld;
+  var inShifted = !!(OW && OW.state && OW.state.inShiftedStep);
+  var stashedPeaceful = null;
+  var preHeroPos = null;
+
+  if (isCamp && Array.isArray(this.party) && !inShifted) {
+   preHeroPos = [];
+   for (var pi = 0; pi < this.party.length; pi++) {
+    var ph = this.party[pi];
+    if (ph && Number.isFinite(ph.x) && Number.isFinite(ph.z)) {
+     preHeroPos.push({ p: ph, x: ph.x, z: ph.z });
+    }
+   }
+  }
+
+  if (isCamp && Array.isArray(this.enemies) && this.enemies.length > 0) {
+   stashedPeaceful = [];
+   var activeOnly = [];
+   for (var ei = 0; ei < this.enemies.length; ei++) {
+    var en = this.enemies[ei];
+    if (en && en.__v090Overland && !en.__v090Aggroed) {
+     stashedPeaceful.push(en);
+    } else if (en) {
+     activeOnly.push(en);
+    }
+   }
+   this.enemies = activeOnly;
+  }
+
+  try {
+   return coreStepTick.call(this, dt);
+  } finally {
+   if (stashedPeaceful && Array.isArray(this.enemies)) {
+    for (var si = 0; si < stashedPeaceful.length; si++) {
+     this.enemies.push(stashedPeaceful[si]);
+    }
+   }
+   /* Guard against unshifted base-arena 20.5m clamp snapping hero back to courtyard during multi-tick dodge! */
+   if (preHeroPos && this.zone === 'CAMP') {
+    var regId = this.currentRegionId || (OW && OW.state && OW.state.activeRegionId) || 'REG_01_ASHENHOLD_BASIN';
+    var stepDt = Math.min(0.08, Math.max(0.016, Number(dt) || 0.05));
+    for (var hi = 0; hi < preHeroPos.length; hi++) {
+     var rec = preHeroPos[hi];
+     var hp = rec.p;
+     var preR = Math.hypot(rec.x, rec.z);
+     var postR = Math.hypot(hp.x || 0, hp.z || 0);
+     var jump = Math.hypot((hp.x || 0) - rec.x, (hp.z || 0) - rec.z);
+     if (preR > 22.0 && jump > 7.5 && postR < preR - 5.0) {
+      var nx = rec.x + (hp.vx || 0) * stepDt;
+      var nz = rec.z + (hp.vz || 0) * stepDt;
+      if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+       var col = OW.resolveOpenWorldColliders(regId, nx, nz, 0.45);
+       nx = col.x; nz = col.z;
+      }
+      hp.x = nx; hp.z = nz;
+     }
+    }
+   }
+  }
  };
  CWP.stepTick = function (dt) {
- if (inDispatch) return coreStepTick.call(this, dt);
+ if (inDispatch) return CWP.step.call(this, dt);
  inDispatch = true;
  try {
  return this.step(dt);
@@ -1144,15 +1206,16 @@
  }
  })();
  </script>
- <script src="./lfg_world_open_v090.js?v=211"></script>
- <script src="./lfg_overland_sim_v090.js?v=211"></script>
- <script src="./lfg_quests_npcs_v090.js?v=211"></script>
- <script src="./lfg_vfx_compass_v090.js?v=211"></script>
- <script src="./lfg_qa_grind_fix_v091.js?v=211"></script>
+ <script src="./lfg_world_open_v090.js?v=213"></script>
+ <script src="./lfg_overland_sim_v090.js?v=213"></script>
+ <script src="./lfg_quests_npcs_v090.js?v=213"></script>
+ <script src="./lfg_vfx_compass_v090.js?v=213"></script>
+ <script src="./lfg_qa_grind_fix_v091.js?v=213"></script>
  <!-- v1.0 PHASE 1 & 2 MASTER MODULES (MIXAMO .GLB, MEDIEVAL CREST, UNIQUE SKILL EMBLEMS & BALANCED HDR) -->
- <script src="./lfg_phase1_master_v100.js?v=211"></script>
- <script src="./lfg_phase2_nextgen_v100.js?v=211"></script>
- <script src="./lfg_hybrid_eso_v100.js?v=211"></script>
- <script src="./lfg_brand_splash.js?v=211"></script>
+ <script src="./lfg_phase1_master_v100.js?v=213"></script>
+ <script src="./lfg_phase2_nextgen_v100.js?v=213"></script>
+ <script src="./lfg_hybrid_eso_v100.js?v=213"></script>
+ <script src="./lfg_live_balance_advisor_v100.js?v=213"></script>
+ <script src="./lfg_brand_splash.js?v=213"></script>
 </body>
 </html>

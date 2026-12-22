@@ -1862,12 +1862,11 @@
     var cid = p.activeClassId || 'ironclad_vanguard';
     var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
     var heroLv = Math.max(1, Number(cp && cp.level) || 1);
-    var discovered = !!(p.estates && p.estates.discoveredRegions && p.estates.discoveredRegions[regionId]);
+    /* VF6.1 FIX: Enforce active Hero Level strictly (even if a prior playtest set discoveredRegions at Lv.1)! */
     return {
-      allowed: (heroLv >= reqLv) || discovered,
+      allowed: (heroLv >= reqLv),
       reqLv: reqLv,
-      heroLv: heroLv,
-      discovered: discovered
+      heroLv: heroLv
     };
   }
 
@@ -2681,7 +2680,7 @@
   }
 
   root.LFGVfxCompass = {
-    version: '1.0.2-VF6C',
+    version: '1.0.3-VF6.1',
     state: vcState,
     buildRealisticSpellAtlas: buildRealisticSpellAtlas,
     bakeRegionalTopographicCanvas: bakeRegionalTopographicCanvas,

@@ -3994,7 +3994,29 @@
       };
     }
 
-    /* 2. Guard LFGPatchV086_HudWorld.fastTravelToCapitalShrine & Overland Border Gate Transitions by Hero Level */
+    /* 2. VF6.1 STRICT LEVEL GATE ACROSS ALL 3 TRAVEL PATHS:
+     *    (a) LFGPatchV086_HudWorld.fastTravelToCapitalShrine
+     *    (b) Physical Overland Border Gateways (LFGOpenWorld.transitionThroughBorderGate)
+     *    (c) Settings -> World Map & Veteran (#atlas-region-detail [data-travelreg]) */
+    var getHeroLvNow = function (storeRef) {
+      var sRef = storeRef || ss;
+      if (!sRef || !sRef.profile) return 1;
+      var cid = sRef.profile.activeClassId || 'ironclad_vanguard';
+      var cp = sRef.getClassProgress ? sRef.getClassProgress(cid) : { level: 1 };
+      return Math.max(1, Number(cp && cp.level) || 1);
+    };
+
+    var showRegionLockToast = function (regionId, reqLv, heroLv, viaLabel) {
+      var Eng = root.LFGEngine;
+      var rg = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[regionId];
+      var rName = rg ? (rg.cityName + ' (' + rg.name + ')') : regionId;
+      var t = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+      if (t) {
+        t.textContent = '[' + (viaLabel || 'TERRITORY') + ' LOCKED] ' + rName + ' requires Hero Lv.' + reqLv + '+ (currently Lv.' + heroLv + ') -- level up in Ashenhold Basin first!';
+        t.style.display = 'block';
+      }
+    };
+
     var HW = root.LFGPatchV086_HudWorld;
     if (HW && typeof HW.fastTravelToCapitalShrine === 'function' && !HW.__v100Vf6TravelGated) {
       HW.__v100Vf6TravelGated = true;
@@ -4003,22 +4025,78 @@
         var curW = resolveLiveWorld();
         var curSs = (curW && curW.saveStore) || ss;
         var reqLv = VF6_REGION_MIN_LV[regionId] || 1;
-        if (reqLv > 1 && curSs && curSs.profile) {
-          var cid = curSs.profile.activeClassId || 'ironclad_vanguard';
-          var cp = curSs.getClassProgress ? curSs.getClassProgress(cid) : { level: 1 };
-          var heroLv = Math.max(1, Number(cp && cp.level) || 1);
-          var disc = !!(curSs.profile.estates && curSs.profile.estates.discoveredRegions && curSs.profile.estates.discoveredRegions[regionId]);
-          if (heroLv < reqLv && !disc) {
-            var t = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
-            if (t) {
-              t.textContent = '[TERRITORY LOCKED] Reach Hero Lv.' + reqLv + '+ (currently Lv.' + heroLv + ') in lower regions before fast-traveling here!';
-              t.style.display = 'block';
-            }
-            return false;
-          }
+        var heroLv = getHeroLvNow(curSs);
+        if (reqLv > 1 && heroLv < reqLv) {
+          showRegionLockToast(regionId, reqLv, heroLv, 'WAYSHRINE');
+          return false;
         }
         return origFt(regionId);
       };
+    }
+
+    var OW = root.LFGOpenWorld;
+    if (OW && typeof OW.transitionThroughBorderGate === 'function' && !OW.__v100Vf6BorderGated) {
+      OW.__v100Vf6BorderGated = true;
+      var origBorder = OW.transitionThroughBorderGate.bind(OW);
+      OW.transitionThroughBorderGate = function (world, gateKey, gateDef) {
+        var destReg = gateDef && gateDef.toRegion;
+        var reqLv = VF6_REGION_MIN_LV[destReg] || 1;
+        var curSs = (world && world.saveStore) || ss;
+        var heroLv = getHeroLvNow(curSs);
+        if (destReg && reqLv > 1 && heroLv < reqLv) {
+          /* Gently nudge hero 4.5m back inside the current border road so toast doesn't spam */
+          var lh = world && world.getLocalHero ? world.getLocalHero() : null;
+          if (lh) {
+            if (gateKey === 'NORTH') lh.z = Math.max(-108.5, (lh.z || 0) + 4.5);
+            else if (gateKey === 'SOUTH') lh.z = Math.min(108.5, (lh.z || 0) - 4.5);
+            else if (gateKey === 'EAST') lh.x = Math.min(108.5, (lh.x || 0) - 4.5);
+            else if (gateKey === 'WEST') lh.x = Math.max(-108.5, (lh.x || 0) + 4.5);
+            lh.prevX = lh.x; lh.prevZ = lh.z;
+          }
+          showRegionLockToast(destReg, reqLv, heroLv, 'BORDER GATE');
+          return false;
+        }
+        return origBorder(world, gateKey, gateDef);
+      };
+    }
+
+    if (typeof document !== 'undefined') {
+      var atlasPane = document.getElementById('atlas-region-detail');
+      if (atlasPane && !atlasPane.__v100Vf6SettingsTravelGated) {
+        atlasPane.__v100Vf6SettingsTravelGated = true;
+        atlasPane.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-travelreg]') : null;
+          if (!btn) return;
+          var rid = btn.getAttribute('data-travelreg');
+          var reqLv = VF6_REGION_MIN_LV[rid] || 1;
+          var curW = resolveLiveWorld();
+          var curSs = (curW && curW.saveStore) || ss;
+          var heroLv = getHeroLvNow(curSs);
+          if (reqLv > 1 && heroLv < reqLv) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            showRegionLockToast(rid, reqLv, heroLv, 'ATLAS TRAVEL');
+          }
+        }, true);
+      }
+
+      /* Decorate Settings -> World Map travel buttons with Lock status when open */
+      var setModal = document.getElementById('settings-modal');
+      if (setModal && setModal.classList.contains('active') && atlasPane) {
+        var heroLvUi = getHeroLvNow(ss);
+        var tBtns = atlasPane.querySelectorAll('[data-travelreg]');
+        for (var bi = 0; bi < tBtns.length; bi++) {
+          var tb = tBtns[bi];
+          var ridB = tb.getAttribute('data-travelreg');
+          var reqB = VF6_REGION_MIN_LV[ridB] || 1;
+          if (reqB > 1 && heroLvUi < reqB) {
+            var lockTxt = 'Locked (Requires Lv.' + reqB + '+)';
+            if (tb.textContent !== lockTxt) tb.textContent = lockTxt;
+            tb.style.opacity = '0.62';
+            tb.style.borderColor = '#ef4444';
+          }
+        }
+      }
     }
   }
 
@@ -4096,7 +4174,7 @@
   }
 
   root.LFGPhase2NextGen = {
-    version: '1.0.2-VF6C',
+    version: '1.0.3-VF6.1',
     STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,

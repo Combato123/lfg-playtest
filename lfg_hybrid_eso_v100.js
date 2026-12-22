@@ -268,7 +268,7 @@
  p.sanctumPermissions = { guestRole: 'SCRIBE_DECORATOR_MOVE_ONLY', allowPartyMove: true };
  }
  if (!p.settings) p.settings = {};
- if (p.settings.weaveMetronome === undefined) p.settings.weaveMetronome = true;
+ if (p.settings.weaveMetronome === undefined) p.settings.weaveMetronome = false;
  if (p.settings.highContrastTelegraphs === undefined) p.settings.highContrastTelegraphs = false;
  if (!p.settings.skillStylePalette) p.settings.skillStylePalette = 'DEFAULT';
  return p;
@@ -2035,21 +2035,20 @@
  var mRing = document.getElementById('v100-metronome-ring');
  var ss = resolveSaveStore();
  var w = resolveWorld();
- if (mRing && ss && ss.profile && ss.profile.settings && ss.profile.settings.weaveMetronome && w && !isPregameOpen()) {
- hyState.metronomeBeatPhase = (hyState.metronomeBeatPhase + dt) % 1.0;
- var pBeat = hyState.metronomeBeatPhase;
- var showM = !!(w.inCombat || hyState.attackHolding);
- if (showM) {
- var sc = 0.86 + Math.sin(pBeat * Math.PI) * 0.24;
- var alpha = (1.0 - pBeat) * 0.62;
- mRing.style.borderColor = 'rgba(250, 204, 21, ' + alpha.toFixed(2) + ')';
- mRing.style.transform = 'scale(' + sc.toFixed(2) + ')';
- } else {
- mRing.style.borderColor = 'rgba(250, 204, 21, 0)';
- }
- }
+ if (mRing) {
+   if (ss && ss.profile && ss.profile.settings && ss.profile.settings.weaveMetronome && w && !isPregameOpen() && (w.inCombat || hyState.attackHolding)) {
+    hyState.metronomeBeatPhase = (hyState.metronomeBeatPhase + dt) % 1.0;
+    var pBeat = hyState.metronomeBeatPhase;
+    var sc = 0.86 + Math.sin(pBeat * Math.PI) * 0.24;
+    var alpha = (1.0 - pBeat) * 0.62;
+    mRing.style.borderColor = 'rgba(250, 204, 21, ' + alpha.toFixed(2) + ')';
+    mRing.style.transform = 'scale(' + sc.toFixed(2) + ')';
+   } else {
+    mRing.style.borderColor = 'rgba(250, 204, 21, 0)';
+   }
+  }
 
- if (now - hyState.lastHudTickMs >= 95) {
+  if (now - hyState.lastHudTickMs >= 95) {
  hyState.lastHudTickMs = now;
  var tlBar = document.getElementById('v100-topleft-gothic-bar');
  var qsBtn = document.getElementById('v100-quickslot-trigger-btn');
@@ -2057,11 +2056,18 @@
  if (tlBar) tlBar.style.display = pgVis ? 'none' : 'flex';
  if (qsBtn) qsBtn.style.display = pgVis ? 'none' : 'inline-flex';
  if (!pgVis) {
- applyRoleObsidianSkillFramesAndStyles();
- syncPartyCheckmarksAggroAndBossPips();
- syncVf6HealthReadoutsStatsAndCards();
- if (ss) scanProfileItemsIntoRelicCodex(ss);
- }
+   try {
+    applyRoleObsidianSkillFramesAndStyles();
+    syncPartyCheckmarksAggroAndBossPips();
+    syncVf6HealthReadoutsStatsAndCards();
+    if (ss) scanProfileItemsIntoRelicCodex(ss);
+   } catch (hudErr) {
+    if (typeof console !== 'undefined' && console.warn && !hyState.__warnedHudErr) {
+     hyState.__warnedHudErr = true;
+     console.warn('[LFG VF6.1 HUD Guard]', hudErr);
+    }
+   }
+  }
  }
 
  return prevRender.apply(this, arguments);
@@ -2264,27 +2270,59 @@
    }
   }
 
-  /* 3. Visual "You Spend -> You Get" Cards & Live Character Stats Sheet inside #gear-drawer & #skills-modal */
+  /* 3. VF6.1 SAFE PARENTING FIX: Visual "You Spend -> You Get" Cards & Live Character Stats Sheet
+   * Uses anchor.parentNode.insertBefore(...) so it works seamlessly after v086 moves elements into
+   * #v086-gd-pane-gear and #v086-gd-pane-forge (zero NotFoundError DOM crashes!). */
   var gd = document.getElementById('gear-drawer');
   if (gd) {
    var oldCodexBtn = document.getElementById('v100-gd-open-codex-btn');
    if (oldCodexBtn) oldCodexBtn.style.display = 'none';
    var mealBtn = document.getElementById('gd-buy-meal-btn');
-   var crateBtn = document.getElementById('gd-buy-crate-btn');
-   if (mealBtn && mealBtn.parentElement) mealBtn.parentElement.style.display = 'none';
+   if (mealBtn && mealBtn.parentElement && mealBtn.parentElement.id !== 'gear-drawer' && mealBtn.parentElement.id !== 'v086-gd-pane-forge') {
+    mealBtn.parentElement.style.display = 'none';
+   }
+
+   var gearPane = document.getElementById('v086-gd-pane-gear') || gd;
+   var forgePane = document.getElementById('v086-gd-pane-forge') || gd;
 
    if (!document.getElementById('v100-char-stats-panel')) {
     var stPanel = document.createElement('div');
     stPanel.id = 'v100-char-stats-panel';
-    stPanel.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-    var anchor = document.getElementById('gd-inspector-card') || gd.children[2];
-    gd.insertBefore(stPanel, anchor);
+    stPanel.style.cssText = 'display:flex;flex-direction:column;gap:4px;margin-bottom:4px;';
+    var anchor = document.getElementById('gd-inspector-card');
+    if (anchor && anchor.parentNode) {
+     anchor.parentNode.insertBefore(stPanel, anchor);
+    } else {
+     gearPane.insertBefore(stPanel, gearPane.firstChild);
+    }
+   }
+
+   /* Quick Relic Codex Sticker-Book Card right on Gear Tab + Full Spend->Get Suite on Forge Tab */
+   if (!document.getElementById('v100-gear-codex-quickcard') && gearPane !== forgePane) {
+    var qCodex = document.createElement('button');
+    qCodex.type = 'button';
+    qCodex.id = 'v100-gear-codex-quickcard';
+    qCodex.className = 'v100-sg-card';
+    qCodex.style.borderColor = '#c084fc';
+    qCodex.innerHTML =
+     '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
+      '<strong style="color:#f3e8ff;font-size:10.8px;">&#128214; Set Collection Book (Relic Codex)</strong>' +
+      '<span id="v100-sg-shard-badge-gear" class="pill" style="color:#fde047;border-color:#facc15;font-size:9px;">75 Shards</span>' +
+     '</div>' +
+     '<div style="font-size:9.3px;color:#cbd5e1;line-height:1.32;"><strong>Deconstruct</strong> spare drops for <strong style="color:#7dd3fc;">+25 Shards</strong> &bull; <strong>Reconstruct</strong> any discovered set piece at your current level (<strong style="color:#86efac;">75 &rarr; 25 Shards</strong>).</div>';
+    qCodex.addEventListener('click', openRelicCodexModal);
+    var stP = document.getElementById('v100-char-stats-panel');
+    if (stP && stP.parentNode) {
+     stP.parentNode.insertBefore(qCodex, stP.nextSibling);
+    } else {
+     gearPane.appendChild(qCodex);
+    }
    }
 
    if (!document.getElementById('v100-visual-spend-get-wrap')) {
     var sgWrap = document.createElement('div');
     sgWrap.id = 'v100-visual-spend-get-wrap';
-    sgWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+    sgWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:4px;';
     sgWrap.innerHTML =
      '<button type="button" class="v100-sg-card" id="v100-card-open-codex" style="border-color:#c084fc;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
@@ -2312,10 +2350,10 @@
       '</button>' +
      '</div>';
     var resGrid = document.getElementById('gd-resource-tiles');
-    if (resGrid && resGrid.parentNode === gd) {
-     gd.insertBefore(sgWrap, resGrid.nextSibling);
+    if (resGrid && resGrid.parentNode) {
+     resGrid.parentNode.insertBefore(sgWrap, resGrid.nextSibling);
     } else {
-     gd.appendChild(sgWrap);
+     forgePane.appendChild(sgWrap);
     }
     document.getElementById('v100-card-open-codex').addEventListener('click', openRelicCodexModal);
     document.getElementById('v100-card-buy-meal').addEventListener('click', function () {
@@ -2326,6 +2364,39 @@
      var cb = document.getElementById('gd-buy-crate-btn');
      if (cb) cb.click();
     });
+   }
+  }
+
+  /* Guard #boss-hp-pct against 20 Hz lfg_render_hud.js '100%' overwrite so 4-Mode HP Readout stays rock-solid! */
+  var bossPctGuardEl = document.getElementById('boss-hp-pct');
+  if (bossPctGuardEl && !bossPctGuardEl.__v100HpModeGuarded && typeof Node !== 'undefined' && Node.prototype) {
+   var tDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+   if (tDesc && tDesc.set && tDesc.get) {
+    bossPctGuardEl.__v100HpModeGuarded = true;
+    try {
+     Object.defineProperty(bossPctGuardEl, 'textContent', {
+      configurable: true,
+      get: function () { return tDesc.get.call(this); },
+      set: function (val) {
+       var s = String(val === undefined || val === null ? '' : val);
+       if (/^\d+%$/.test(s)) {
+        var wNow = resolveWorld();
+        var sNow = resolveSaveStore();
+        var mNow = (sNow && sNow.profile && sNow.profile.settings && sNow.profile.settings.vf6HpReadoutMode) || 'BOTH';
+        if (wNow && mNow !== 'PCT_ONLY' && Array.isArray(wNow.enemies)) {
+         var tid = wNow.hardLockedEnemyId || wNow.selectedUnitId;
+         var tgt = wNow.enemies.find(function (e) { return e && e.hp > 0 && e.id === tid; }) ||
+                   wNow.enemies.find(function (e) { return e && e.isBoss && e.hp > 0; });
+         if (tgt) {
+          tDesc.set.call(this, formatHpByMode(tgt.hp, tgt.maxHp, mNow));
+          return;
+         }
+        }
+       }
+       tDesc.set.call(this, s);
+      }
+     });
+    } catch (_) {}
    }
   }
 
@@ -2458,8 +2529,11 @@
   /* 3. Update Live Character Combat Stats Sheet in #gear-drawer & #skills-modal */
   var cid = p.activeClassId || 'ironclad_vanguard';
   var lhHero = w.getLocalHero ? w.getLocalHero() : null;
+  var shardTxt = (p.relicShards || 0) + ' Shards';
   var shardBadge = document.getElementById('v100-sg-shard-badge');
-  if (shardBadge) shardBadge.textContent = (p.relicShards || 0) + ' Shards';
+  if (shardBadge) shardBadge.textContent = shardTxt;
+  var shardBadgeG = document.getElementById('v100-sg-shard-badge-gear');
+  if (shardBadgeG) shardBadgeG.textContent = shardTxt;
   var mealCard = document.getElementById('v100-card-buy-meal');
   var crateCard = document.getElementById('v100-card-buy-crate');
   if (mealCard) mealCard.style.opacity = ((Number(p.gold) || 0) >= 150) ? '1' : '0.55';
@@ -2579,7 +2653,7 @@
  }
 
  root.LFGHybridEso = {
- version: '1.0.2-VF6B',
+ version: '1.0.3-VF6.1',
  CLASS_HYBRID_SPECS: CLASS_HYBRID_SPECS,
  state: hyState,
  mintStatelessRoomHandoffToken: mintStatelessRoomHandoffToken,
