@@ -1,36 +1,32 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - STAGE 06 / v0.9.0 STEP 3: LIVING 3D TOWN & ROAD
- * NPCS, ESO-STYLE INTERACTIVE QUEST ACCEPT / CHOICE / COMPLETE TURN-IN MODAL
- * & LV.1 "NO-GEAR" OUTSKIRTS STARTING TRAIL
+ * LOOKING FOR GROUP (LFG) - v1.0 STAGE 3A: DISTINCT 3D TOWN NPC WARDROBES,
+ * ORNATE MSQ/SQ 3D PINS, ESO QUEST CHRONICLE MODAL & LIVE LOOT/KILL TICKER
  * File: lfg_quests_npcs_v090.js
  * Architecture: Crash-Safe Modular Overlay (DEC-001..109, LFG-NARR-001 v0.5)
  *
- * Implements Video Feedback 3 & Approved Human QA Decisions:
- * 1. Sculpted 3D Humanoid Town & Roadside NPCs (All 6 Capitals + Watchposts):
- *    - Populates every region's Capital City & Outskirts Road with sculpted 3D
- *      humanoid NPCs built via LFGModels.buildHeroRig (Watch-Captains, Wardens,
- *      Quartermasters, Regional Envoys, Artisans, and Patrolling Townfolk) with
- *      natural walking/breathing cycles, overhead name/role plates, and glowing
- *      3D floating Quest Pins (Gold Diamond = Main Story MSQ, Cyan Chevron =
- *      Side Quest SQ, Emerald Check = Ready for Turn-In).
- * 2. ESO-Style Interactive Quest Dialogue, Faction Choices & Complete Turn-In:
- *    - Clicking an NPC (or pressing [F] / tapping the Context Action Pill within
- *      3.2m out of combat) opens a dark-medieval Quest & Dialogue Modal with
- *      speaker title, lore dialogue, ExclusiveGroup faction choices (e.g.,
- *      Warden Mara Voss vs. Quartermaster Corvus Hale in MSQ-02), Reward
- *      Preview tiles (XP, Gold, First Class Weapon / Overland Set Armor, and
- *      Outrider Horse Whistle), and a satisfying [Complete Quest] button!
- * 3. Fresh Lv.1 "No-Gear" Outskirts Starting Trail (OQ-V90-03):
- *    - Fresh Lv.1 heroes (or tapping [Reset Fresh Lv.1] in Settings) spawn out
- *      on the South Ashenhold Outskirts Trail (x: 0.0, z: 58.0) wearing plain
- *      unarmored traveler linen (zero helm, zero pauldrons, bare fists) right
- *      beside Watch-Captain Vane at the Roadside Watchpost campfire.
- *    - Completing MSQ-01 ("Road to Ashenhold") by slaying 1 road scavenger &
- *      gathering 1 field resource awards your First Class Weapon, Outrider
- *      Tunic, Lv.2 promotion, and your Ashenhold Outrider Riding Horse!
- *    - Existing higher-level saved checkpoints remain untouched unless you
- *      choose a fresh Lv.1 hero or click [Reset Fresh Lv.1].
- * Pure 7-bit ASCII.
+ * Video Feedback 5 Stage 3A Upgrades:
+ * 1. Distinct 3D Town & Roadside NPC Appearances, Proportions & Role Props:
+ *    - Gives every town/road NPC custom height/build proportions, distinctive
+ *      guild/order color vestments, and bespoke 3D role props (Watch-Captain
+ *      command standard & lantern, Warden crimson crest cape, Quartermaster
+ *      merchant pack & ledger scroll, Choir Votary golden halo & censer,
+ *      Citizen mason hammer & toolbelt, Master-Smith glowing tongs, Scholar
+ *      astrolabe ring) that persist cleanly across Mixamo .GLB hot-swaps.
+ * 2. Distinct 3D & Overhead Main Quest vs. Side Quest Markers:
+ *    - Main Story Quest (MSQ): Gold Solar Starburst Crest (#facc15)
+ *    - Side Quest (SQ): Sky-Cyan Double-Chevron Scroll (#38bdf8)
+ *    - Ready to Turn In: Emerald Radiant Ring + Check (#4ade80)
+ * 3. Inspiring ESO-Style Illuminated Quest Chronicle Modal (#v090-quest-modal):
+ *    - Stonework & gold-leaf Act/Region header, framed custom SVG NPC portrait
+ *      medallion, illuminated quote parchment, visual objective progress bars,
+ *      and framed visual Reward Cards (XP, Gold, First Class Weapon, Armor,
+ *      Outrider Horse, Crafting Materials).
+ * 4. Live MMORPG Combat, XP, Gold & Loot Chronicle Ticker (#v100-loot-ticker):
+ *    - Sleek, collapsible activity feed logging defeated monsters, XP & Gold
+ *      gains, harvested resources, completed quests, and rarity-colored looted
+ *      gear with 1-tap [Equip] buttons.
+ * - Preserves Fresh Lv.1 "No-Gear" Outskirts Starting Trail & DEC-007 Cleric 0-Dmg.
+ * - Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
   'use strict';
@@ -47,7 +43,7 @@
   }
 
   /* ==========================================================================
-   * 1. SIX LANDS NPC ROSTER (ALL 6 REGIONS: QUEST-GIVERS + PATROLLING CITIZENS)
+   * 1. SIX LANDS NPC ROSTER WITH DISTINCT WARDROBES, PROPORTIONS & 3D PROPS
    * ========================================================================== */
   var REGION_NPCS = {
     REG_01_ASHENHOLD_BASIN: [
@@ -55,6 +51,7 @@
         npcId: 'npc_captain_vane',
         name: 'Watch-Captain Vane',
         title: 'Outskirts Road Sentinel',
+        roleLook: 'WATCH_CAPTAIN', scale: 1.06, tintHex: 0xb45309, accentHex: 0xfacc15,
         x: -2.6, z: 53.2, yaw: 0.35,
         classId: 'ironclad_vanguard', gender: 'MALE', tier: 1, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'sword_shield',
         patrol: null,
@@ -64,6 +61,7 @@
         npcId: 'npc_warden_voss',
         name: 'Warden Mara Voss',
         title: 'Lantern Watch Commander',
+        roleLook: 'HIGH_WARDEN', scale: 1.04, tintHex: 0x991b1b, accentHex: 0xfde047,
         x: -3.6, z: -7.8, yaw: 0.25,
         classId: 'ironclad_vanguard', gender: 'FEMALE', tier: 2, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'sword_shield',
         patrol: null,
@@ -73,8 +71,9 @@
         npcId: 'npc_quartermaster_hale',
         name: 'Quartermaster Corvus Hale',
         title: 'Ash-Wright Guild Factor',
+        roleLook: 'MERCHANT_FACTOR', scale: 0.98, tintHex: 0x065f46, accentHex: 0xfbbf24,
         x: 5.6, z: -4.2, yaw: -0.65,
-        classId: 'shadow_skirmisher', gender: 'MALE', tier: 1, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'dual_blades',
+        classId: 'shadow_skirmisher', gender: 'MALE', tier: 1, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'bare_fists',
         patrol: null,
         ambientLine: 'Bell-Iron ingots, Briar-Flax cordage, and quiet questions -- the Guild pays fair coin for all three.'
       },
@@ -82,6 +81,7 @@
         npcId: 'npc_sister_elara',
         name: 'Votary Elara',
         title: 'First-Bell Choir Healer',
+        roleLook: 'CHOIR_VOTARY', scale: 0.96, tintHex: 0xfef3c7, accentHex: 0x38bdf8,
         x: 10.5, z: -2.2, yaw: -1.1,
         classId: 'sanctum_cleric', gender: 'FEMALE', tier: 2, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'healing_staff',
         patrol: { radius: 4.5, speed: 0.42, phase: 0.4 },
@@ -90,7 +90,8 @@
       {
         npcId: 'npc_citizen_rowan',
         name: 'Mason Rowan',
-        title: 'Ashenhold Citizen',
+        title: 'Ashenhold Master-Mason',
+        roleLook: 'ARTISAN_MASON', scale: 1.02, tintHex: 0x57534e, accentHex: 0xd97706,
         x: -8.5, z: 6.5, yaw: 1.2,
         classId: 'arcane_magus', gender: 'MALE', tier: 0, biome: 'ASHENHOLD_RELIQUARY', weaponId: 'bare_fists',
         patrol: { radius: 6.2, speed: 0.50, phase: 2.1 },
@@ -103,6 +104,7 @@
         npcId: 'npc_envoy_nabil',
         name: 'Scholar Nabil al-Qamar',
         title: 'Qamarid Star-Envoy',
+        roleLook: 'STAR_SCHOLAR', scale: 1.02, tintHex: 0x1e3a8a, accentHex: 0xf59e0b,
         x: -3.2, z: -6.8, yaw: 0.2,
         classId: 'arcane_magus', gender: 'MALE', tier: 2, biome: 'QADIRA_SOLAR', weaponId: 'fire_staff',
         patrol: null,
@@ -112,6 +114,7 @@
         npcId: 'npc_merchant_zahra',
         name: 'Artisan Zahra',
         title: 'Saffron & Brass Weaver',
+        roleLook: 'MERCHANT_FACTOR', scale: 0.95, tintHex: 0xb45309, accentHex: 0x2dd4bf,
         x: 7.4, z: 3.2, yaw: -0.9,
         classId: 'sanctum_cleric', gender: 'FEMALE', tier: 2, biome: 'QADIRA_SOLAR', weaponId: 'healing_rod',
         patrol: { radius: 5.0, speed: 0.45, phase: 1.1 },
@@ -124,6 +127,7 @@
         npcId: 'npc_chieftain_torgun',
         name: 'Sky-Warden Torgun',
         title: 'Kurgan Ring Sentinel',
+        roleLook: 'WATCH_CAPTAIN', scale: 1.08, tintHex: 0x0369a1, accentHex: 0xfde047,
         x: -3.0, z: -6.5, yaw: 0.18,
         classId: 'shadow_skirmisher', gender: 'MALE', tier: 2, biome: 'STEPPE_STORM', weaponId: 'spear',
         patrol: null,
@@ -133,6 +137,7 @@
         npcId: 'npc_scout_aylin',
         name: 'Outrider Aylin',
         title: 'Highland Gale-Scout',
+        roleLook: 'OUTRIDER_SCOUT', scale: 0.97, tintHex: 0x15803d, accentHex: 0x7dd3fc,
         x: 6.5, z: 4.5, yaw: -1.2,
         classId: 'shadow_skirmisher', gender: 'FEMALE', tier: 1, biome: 'STEPPE_STORM', weaponId: 'dual_blades',
         patrol: { radius: 5.8, speed: 0.55, phase: 0.8 },
@@ -145,6 +150,7 @@
         npcId: 'npc_smith_kouma',
         name: 'Master-Smith Kouma-Faran',
         title: 'Iron Songsmith Guildmaster',
+        roleLook: 'MASTER_SMITH', scale: 1.08, tintHex: 0x7c2d12, accentHex: 0x4ade80,
         x: 4.2, z: -4.8, yaw: -0.35,
         classId: 'ironclad_vanguard', gender: 'MALE', tier: 2, biome: 'REEDFEN_LIVING_IRON', weaponId: 'defense_iron_rod',
         patrol: null,
@@ -154,6 +160,7 @@
         npcId: 'npc_herbalist_mira',
         name: 'Fen-Tender Mira',
         title: 'Briar-Botanist',
+        roleLook: 'CHOIR_VOTARY', scale: 0.95, tintHex: 0x065f46, accentHex: 0xa3e635,
         x: -7.0, z: 4.0, yaw: 0.9,
         classId: 'sanctum_cleric', gender: 'FEMALE', tier: 1, biome: 'REEDFEN_LIVING_IRON', weaponId: 'healing_staff',
         patrol: { radius: 4.8, speed: 0.40, phase: 2.6 },
@@ -166,6 +173,7 @@
         npcId: 'npc_thane_haldor',
         name: 'Thane Haldor Rime-Shield',
         title: 'Frostbridge Bastion Lord',
+        roleLook: 'HIGH_WARDEN', scale: 1.09, tintHex: 0x1d4ed8, accentHex: 0xe0f2fe,
         x: -3.4, z: -7.0, yaw: 0.22,
         classId: 'ironclad_vanguard', gender: 'MALE', tier: 3, biome: 'FJORD_GLACIAL', weaponId: 'sword_shield',
         patrol: null,
@@ -175,6 +183,7 @@
         npcId: 'npc_smith_astrid',
         name: 'Runesmith Astrid',
         title: 'Frostbridge Armory',
+        roleLook: 'MASTER_SMITH', scale: 1.01, tintHex: 0x312e81, accentHex: 0x38bdf8,
         x: 5.8, z: -2.0, yaw: -0.8,
         classId: 'arcane_magus', gender: 'FEMALE', tier: 2, biome: 'FJORD_GLACIAL', weaponId: 'lightning_staff',
         patrol: { radius: 4.4, speed: 0.44, phase: 1.7 },
@@ -187,6 +196,7 @@
         npcId: 'npc_admiral_cassia',
         name: 'Harbormaster Cassia Vael',
         title: 'Thalassa Sea-Gate Warden',
+        roleLook: 'HIGH_WARDEN', scale: 1.03, tintHex: 0x0f766e, accentHex: 0xfacc15,
         x: -3.2, z: -6.8, yaw: 0.2,
         classId: 'shadow_skirmisher', gender: 'FEMALE', tier: 3, biome: 'THALASSA_TIDAL', weaponId: 'dual_blades',
         patrol: null,
@@ -196,8 +206,9 @@
         npcId: 'npc_mariner_corin',
         name: 'Quartermaster Corin',
         title: 'Harbor Chandler',
+        roleLook: 'MERCHANT_FACTOR', scale: 1.01, tintHex: 0x1e40af, accentHex: 0x2dd4bf,
         x: 7.0, z: 5.2, yaw: -1.4,
-        classId: 'ironclad_vanguard', gender: 'MALE', tier: 1, biome: 'THALASSA_TIDAL', weaponId: 'sword_shield',
+        classId: 'ironclad_vanguard', gender: 'MALE', tier: 1, biome: 'THALASSA_TIDAL', weaponId: 'bare_fists',
         patrol: { radius: 5.5, speed: 0.48, phase: 3.1 },
         ambientLine: 'Fresh catch, dry powder, and clear roads east to Ashenhold Basin!'
       }
@@ -211,13 +222,15 @@
     {
       questId: 'MSQ-01',
       pinType: 'MSQ',
+      chapterTag: 'ACT I -- PROLOGUE OF THE FIRST-BELL',
+      loreHook: 'A cracked sanctuary bell tolls beneath Ashenhold while Pale-Choir scavengers stalk the south highway.',
       title: 'MSQ-01: Road to Ashenhold',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_captain_vane',
       turnInNpcId: 'npc_captain_vane',
       prevQuestId: null,
       offerDialogue: 'You made it out of the border mist in nothing but traveler linen! Before you cross the South Stone Bridge into Ashenhold Sanctuary, prove you can survive the road: clear 1 Briar-Road Scavenger and gather 1 Bell-Iron or Briar-Flax resource nearby. Do that, and I will outfit you with your first weapon, road armor, and an Outrider Riding Horse.',
-      progressDialogue: 'The scavengers lurk just northeast of this watchfire (around the bend before the river bridge), and Bell-Iron outcrops glint along the road shoulder. Return as soon as you clear 1 foe and gather 1 node!',
+      progressDialogue: 'The scavengers lurk just northeast of this watchfire (around the bend before the river bridge), and shimmering Keen-Eye outcrops glint along the road shoulder. Return as soon as you clear 1 foe and gather 1 node!',
       turnInDialogue: 'Well fought! You handle yourself like a true company leader. Take this weapon from our Watch rack, strap on this road tunic, and take the reins of an Ashenhold Outrider Horse (tap [Mount] or press [H] anytime outdoors). Ride north across the Stone Bridge and report to Warden Mara Voss inside Ashenhold!',
       goals: { kills: 1, harvests: 1 },
       regionScopedKills: 'REG_01_ASHENHOLD_BASIN',
@@ -233,6 +246,8 @@
     {
       questId: 'MSQ-02',
       pinType: 'MSQ',
+      chapterTag: 'ACT I -- SHADOWS UNDER THE FLOODGATE',
+      loreHook: 'Someone pried open The Sunken Reliquary using guild-forged iron and left Qadiran wax in the dark.',
       title: 'MSQ-02: First Steel Beneath the Flood',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_warden_voss',
@@ -244,8 +259,8 @@
       turnInDialogue: 'You found a warm Crimson Qadiran Wax Seal stamped with a coiled brass lamp! Both the Lantern Watch and the Ash-wright Guild want custody of this seal before word reaches Highward Keep. Choose your alignment:',
       goals: { kills: 3, harvests: 0 },
       choices: [
-        { flag: 'FLAG_SEAL_TO_VOSS', label: 'Entrust Seal to Warden Voss (Lantern Watch Trust -- +Watch Pauldrons)' },
-        { flag: 'FLAG_SEAL_TO_HALE', label: 'Slip Seal to Quartermaster Hale (Ash-Wright Guild Trust -- +120g & Pauldrons)' }
+        { flag: 'FLAG_SEAL_TO_VOSS', label: 'Entrust Seal to Warden Voss (Lantern Watch Order -- +Watch Pauldrons)' },
+        { flag: 'FLAG_SEAL_TO_HALE', label: 'Slip Seal to Quartermaster Hale (Ash-Wright Guild -- +120 Bonus Gold & Pauldrons)' }
       ],
       rewards: {
         xp: 220,
@@ -257,13 +272,15 @@
     {
       questId: 'SQ-01',
       pinType: 'SQ',
+      chapterTag: 'GUILD CONTRACT -- ASHENHOLD RAMPART',
+      loreHook: 'The Ash-Wright anvils burn day and night to re-chain the cracked cathedral sluice-gates.',
       title: 'SQ-01: Iron & Flax for the Ramparts',
       regionId: 'REG_01_ASHENHOLD_BASIN',
       giverNpcId: 'npc_quartermaster_hale',
       turnInNpcId: 'npc_quartermaster_hale',
       prevQuestId: 'MSQ-01',
-      offerDialogue: 'Our forge-fires burn day and night repairing the floodgate chains. Ride out into Ashenhold Basin and harvest 2 field resources (Bell-Iron veins, Fallen Silverwood, or Glowing Briar-Flax), and I will forge you a matching Overland Headpiece and Mint a Guild Tally.',
-      progressDialogue: 'You will find 22 ore veins, fallen logs, and glowing herbs scattered across the hills and riverbanks outside the city gates.',
+      offerDialogue: 'Our forge-fires burn day and night repairing the floodgate chains. Ride out into Ashenhold Basin and harvest 2 field resources (Bell-Iron veins, Fallen Silverwood, or Glowing Briar-Flax), and I will forge you a matching Overland Headpiece and mint a Guild Tally.',
+      progressDialogue: 'Follow the Keen-Eye shimmering plumes across the hills and riverbanks outside the city gates to gather 2 resources.',
       turnInDialogue: 'Prime basin ore and clean flax! Here is your freshly forged headgear, a pouch of coin, and an Artisan Guild Tally you can spend for free decor in the Artisan Shop.',
       goals: { kills: 0, harvests: 2 },
       rewards: {
@@ -277,6 +294,8 @@
     {
       questId: 'MSQ-03',
       pinType: 'MSQ',
+      chapterTag: 'ACT II -- CONDUITS OF THE SOLAR COURT',
+      loreHook: 'Rogue Lazari sun-mirrors superheat the Glass Wastes along the eastern caravan road.',
       title: 'MSQ-03: Embers of the Glass Wastes',
       regionId: 'REG_02_QADIRAN_GLASS_WASTES',
       giverNpcId: 'npc_envoy_nabil',
@@ -298,6 +317,8 @@
     {
       questId: 'SQ-02',
       pinType: 'SQ',
+      chapterTag: 'STEPPE BOUNTY -- KURGAN THUNDER-RIDGE',
+      loreHook: 'Fulgurite lightning draws storm-wolves onto the salt causeways.',
       title: 'SQ-02: Storm-Salt of Kurgan Ring',
       regionId: 'REG_03_STEPPE_SALT_HIGHLANDS',
       giverNpcId: 'npc_chieftain_torgun',
@@ -319,6 +340,8 @@
     {
       questId: 'SQ-03',
       pinType: 'SQ',
+      chapterTag: 'FOUNDRY CHARTER -- REEDHAVEN ANVIL',
+      loreHook: 'Rusted Choir automatons stalk the lantern-lit marsh causeways.',
       title: 'SQ-03: Song of the Living Anvil',
       regionId: 'REG_04_REED_FEN_LOWLANDS',
       giverNpcId: 'npc_smith_kouma',
@@ -341,6 +364,8 @@
     {
       questId: 'SQ-04',
       pinType: 'SQ',
+      chapterTag: 'NORTHERN WATCH -- FROSTBRIDGE BASTION',
+      loreHook: 'Frost-reavers descend beneath the Shattered Sky-Anchor.',
       title: 'SQ-04: Watch on the Sun-Pass',
       regionId: 'REG_05_FJORD_SUN_PASS',
       giverNpcId: 'npc_thane_haldor',
@@ -349,7 +374,7 @@
       offerDialogue: 'Frost-reavers descend from the northern glacier toward Ashenhold\'s border gate. Push back 3 Fjord foes and gather 1 glacial vein to reinforce Frostbridge!',
       progressDialogue: 'Defeat 3 Fjord & Sun-Pass enemies and harvest 1 node.',
       turnInDialogue: 'Frostbridge stands unbroken -- and our smiths will remember your company when the Rime-Titan wakes!',
-      goals: { kills: 520, harvests: 1 },
+      goals: { kills: 3, harvests: 1 },
       regionScopedKills: 'REG_05_FJORD_SUN_PASS',
       rewards: {
         xp: 520,
@@ -363,6 +388,8 @@
     {
       questId: 'SQ-05',
       pinType: 'SQ',
+      chapterTag: 'HARBOR ADMIRALTY -- THALASSA SEA-GATE',
+      loreHook: 'Abyssal sea-bells echo beneath the western corsair reefs.',
       title: 'SQ-05: Bells of the Western Tide',
       regionId: 'REG_06_TIDAL_HARBOR_REACH',
       giverNpcId: 'npc_admiral_cassia',
@@ -383,8 +410,6 @@
       }
     }
   ];
-  /* Fix SQ-04 kill count typo cleanly */
-  QUEST_CATALOG[6].goals.kills = 3;
 
   var qState = {
     world: null,
@@ -398,22 +423,251 @@
     selectedChoiceFlag: null,
     overheadPool: [],
     overheadRoot: null,
-    lastHudSyncMs: 0
+    lastHudSyncMs: 0,
+    tickerEntries: [],
+    tickerCollapsed: false,
+    seenDeadEnemyIds: {},
+    lastKnownGold: null,
+    lastKnownInvIds: null
   };
 
   /* ==========================================================================
-   * 3. PERSISTENT QUEST LOG STATE & FRESH LV.1 "NO-GEAR" OUTSKIRTS SPAWNER
+   * 3. LIVE MMORPG COMBAT, XP, GOLD & LOOT CHRONICLE TICKER (#v100-loot-ticker)
+   * ========================================================================== */
+  function injectStage3QuestAndTickerStyles() {
+    if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v100-s3a-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'lfg-v100-s3a-styles';
+    st.textContent = [
+      /* 1. Live MMORPG Loot & Slain Activity Ticker */
+      '#v100-loot-ticker {',
+      '  position: fixed; bottom: 108px; left: 174px; width: min(295px, 38vw); z-index: 7;',
+      '  background: linear-gradient(180deg, rgba(13,11,24,0.88), rgba(8,7,16,0.92));',
+      '  border: 1px solid rgba(212,175,55,0.42); border-radius: 10px;',
+      '  box-shadow: 0 4px 16px rgba(0,0,0,0.72); pointer-events: auto; overflow: hidden;',
+      '  transition: opacity 0.25s ease;',
+      '}',
+      'body.desktop-mmo-hud #v100-loot-ticker { left: 14px; bottom: 118px; }',
+      '@media (max-height: 450px) {',
+      '  #v100-loot-ticker { bottom: 98px; width: 235px; }',
+      '}',
+      '#v100-loot-ticker.collapsed #v100-ticker-list { display: none; }',
+      '#v100-ticker-hdr {',
+      '  display: flex; justify-content: space-between; align-items: center;',
+      '  padding: 3px 8px; background: rgba(24,20,44,0.92); border-bottom: 1px solid rgba(212,175,55,0.28);',
+      '  font-size: 9.5px; font-weight: 900; color: #fde68a; letter-spacing: 0.4px; cursor: pointer;',
+      '}',
+      '#v100-ticker-list {',
+      '  display: flex; flex-direction: column; gap: 3px; padding: 5px 7px;',
+      '  max-height: 98px; overflow-y: auto;',
+      '}',
+      '.v100-tick-row {',
+      '  display: flex; align-items: center; justify-content: space-between; gap: 5px;',
+      '  font-size: 9.8px; line-height: 1.28; color: #e2e8f0;',
+      '  background: rgba(18,16,34,0.68); border-left: 2.5px solid #94a3b8; border-radius: 4px; padding: 2px 5px;',
+      '}',
+      '.v100-tick-eq-btn {',
+      '  background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;',
+      '  border: 1px solid #6ee7b7; border-radius: 5px; padding: 1px 6px;',
+      '  font-size: 8.8px; font-weight: 900; cursor: pointer; flex-shrink: 0;',
+      '}',
+
+      /* 2. Illuminated ESO / Pillars-of-the-Earth Quest Chronicle Modal */
+      '#v090-quest-modal .v100-qm-shell {',
+      '  max-width: 590px !important; padding: 0 !important; overflow: hidden !important;',
+      '  border: 2px solid #d4af37 !important; border-radius: 14px !important;',
+      '  background: linear-gradient(170deg, #171326 0%, #0d0b18 65%, #130f1e 100%) !important;',
+      '  box-shadow: 0 18px 48px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,248,220,0.22) !important;',
+      '}',
+      '.v100-qm-banner {',
+      '  padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;',
+      '  background: linear-gradient(90deg, rgba(120,53,15,0.48), rgba(30,27,75,0.55), rgba(15,23,42,0.85));',
+      '  border-bottom: 1.5px solid rgba(212,175,55,0.45);',
+      '}',
+      '.v100-qm-portrait {',
+      '  width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;',
+      '  background: radial-gradient(circle at 35% 30%, #3b2f1e, #120e1c);',
+      '  border: 2px solid #facc15; box-shadow: 0 0 14px rgba(250,204,21,0.32);',
+      '  display: flex; align-items: center; justify-content: center;',
+      '}',
+      '.v100-qm-body { padding: 12px 15px; display: flex; flex-direction: column; gap: 10px; }',
+      '.v100-qm-parchment {',
+      '  padding: 10px 13px; border-radius: 9px;',
+      '  background: linear-gradient(180deg, rgba(28,23,42,0.88), rgba(14,12,24,0.92));',
+      '  border: 1px solid rgba(212,175,55,0.35); border-left: 3.5px solid #facc15;',
+      '  font-size: 12.2px; color: #f8fafc; line-height: 1.52; font-family: Georgia, "Times New Roman", serif;',
+      '}',
+      '.v100-qm-rw-grid {',
+      '  display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 6px;',
+      '}',
+      '.v100-qm-rw-card {',
+      '  background: rgba(18, 22, 38, 0.92); border: 1px solid rgba(212,175,55,0.40); border-radius: 8px;',
+      '  padding: 6px 8px; display: flex; align-items: center; gap: 7px;',
+      '}',
+      '.v100-qm-obj-bar {',
+      '  background: rgba(12,14,28,0.88); border: 1px solid rgba(148,163,184,0.32); border-radius: 8px; padding: 6px 9px;',
+      '  display: flex; flex-direction: column; gap: 4px;',
+      '}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function ensureChronicleTickerDom() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    var el = document.getElementById('v100-loot-ticker');
+    if (el) return el;
+
+    el = document.createElement('div');
+    el.id = 'v100-loot-ticker';
+    el.innerHTML =
+      '<div id="v100-ticker-hdr">' +
+      '  <span>CHRONICLE &amp; LOOT LOG</span>' +
+      '  <span id="v100-ticker-toggle-lbl" style="color:#93c5fd;">[ _ ]</span>' +
+      '</div>' +
+      '<div id="v100-ticker-list">' +
+      '  <div class="v100-tick-row" style="border-left-color:#facc15;"><span style="color:#fde68a;">Six Lands Chronicle active -- victories &amp; relic drops appear here.</span></div>' +
+      '</div>';
+    document.body.appendChild(el);
+
+    document.getElementById('v100-ticker-hdr').addEventListener('click', function () {
+      qState.tickerCollapsed = !qState.tickerCollapsed;
+      el.classList.toggle('collapsed', qState.tickerCollapsed);
+      var lbl = document.getElementById('v100-ticker-toggle-lbl');
+      if (lbl) lbl.textContent = qState.tickerCollapsed ? '[ + ]' : '[ _ ]';
+    });
+    return el;
+  }
+
+  function pushChronicleTickerEntry(opts) {
+    if (!opts || !opts.html) return;
+    ensureChronicleTickerDom();
+    var listEl = document.getElementById('v100-ticker-list');
+    if (!listEl) return;
+
+    qState.tickerEntries.push({
+      html: opts.html,
+      accent: opts.accent || '#94a3b8',
+      equipItemId: opts.equipItemId || ''
+    });
+    if (qState.tickerEntries.length > 7) {
+      qState.tickerEntries.shift();
+    }
+
+    listEl.innerHTML = qState.tickerEntries.slice().reverse().map(function (en) {
+      return '<div class="v100-tick-row" style="border-left-color:' + en.accent + ';">' +
+        '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">' + en.html + '</span>' +
+        (en.equipItemId
+          ? ('<button type="button" class="v100-tick-eq-btn" data-tickeq="' + esc(en.equipItemId) + '">Equip</button>')
+          : '') +
+      '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('[data-tickeq]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var iid = btn.getAttribute('data-tickeq');
+        var ss = qState.saveStore;
+        var w = qState.world;
+        if (!ss || !w || w.inCombat) return;
+        var r = ss.equipInventoryItemOutOfCombat(iid, false);
+        if (r && r.ok !== false) {
+          if (typeof w.rebuildLocalStatsAfterLoot === 'function') w.rebuildLocalStatsAfterLoot(true);
+          if (typeof w.rebuildPartyFromProfile === 'function') w.rebuildPartyFromProfile();
+          btn.textContent = 'Equipped!';
+          btn.disabled = true;
+        }
+      });
+    });
+  }
+
+  function rarityCss(rar) {
+    if (rar === 'LEGENDARY_GOLD') return '#facc15';
+    if (rar === 'EPIC_PURPLE') return '#c084fc';
+    if (rar === 'RARE_BLUE') return '#38bdf8';
+    return '#cbd5e1';
+  }
+
+  function pollCombatDeathsAndInventoryForTicker() {
+    var w = qState.world;
+    var ss = qState.saveStore;
+    if (!w || !ss || !ss.profile) return;
+
+    var tickerEl = document.getElementById('v100-loot-ticker');
+    if (tickerEl) {
+      var pg = document.getElementById('pregame-start-screen');
+      var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+      tickerEl.style.display = pgOpen ? 'none' : 'block';
+    }
+
+    var p = ss.profile;
+    var cid = p.activeClassId || 'ironclad_vanguard';
+
+    /* 1. Initialize baseline inventory IDs on first tick so existing bag items don't spam on boot */
+    if (!qState.lastKnownInvIds) {
+      qState.lastKnownInvIds = {};
+      (p.inventory || []).forEach(function (it) {
+        var id = it && (it.itemId || it.id);
+        if (id) qState.lastKnownInvIds[id] = true;
+      });
+      qState.lastKnownGold = Number(p.gold) || 0;
+    }
+
+    /* 2. Detect newly defeated enemies (Overland + Dungeon) */
+    if (Array.isArray(w.enemies)) {
+      for (var i = 0; i < w.enemies.length; i++) {
+        var en = w.enemies[i];
+        if (!en || !en.id) continue;
+        if (en.hp <= 0 && !qState.seenDeadEnemyIds[en.id]) {
+          qState.seenDeadEnemyIds[en.id] = true;
+          var goldNow = Number(p.gold) || 0;
+          var gDiff = Math.max(0, goldNow - (qState.lastKnownGold || 0));
+          qState.lastKnownGold = goldNow;
+          var gTag = gDiff > 0 ? (' <strong style="color:#fde047;">+' + gDiff + 'g</strong>') : '';
+          pushChronicleTickerEntry({
+            accent: en.isBoss ? '#facc15' : '#ef4444',
+            html: '<strong style="color:' + (en.isBoss ? '#fde047' : '#fca5a5') + ';">Slain:</strong> ' +
+              esc(en.name || 'Hostile') + gTag
+          });
+        } else if (en.hp > 0 && qState.seenDeadEnemyIds[en.id]) {
+          /* Respawned overland slot */
+          delete qState.seenDeadEnemyIds[en.id];
+        }
+      }
+    }
+
+    /* 3. Detect newly looted or forged items in Unlimited Carry Bag */
+    var inv = p.inventory || [];
+    for (var k = 0; k < inv.length; k++) {
+      var it = inv[k];
+      var iid = it && (it.itemId || it.id);
+      if (!iid || qState.lastKnownInvIds[iid]) continue;
+      qState.lastKnownInvIds[iid] = true;
+
+      var col = rarityCss(it.rarity);
+      var nm = it.itemName || it.name || 'Six Lands Relic';
+      var canEq = (!it.classId || it.classId === cid) && (!it.requiredClassId || it.requiredClassId === cid);
+      pushChronicleTickerEntry({
+        accent: col,
+        equipItemId: canEq ? iid : '',
+        html: '<strong style="color:#86efac;">Looted:</strong> <strong style="color:' + col + ';">[' +
+          esc(nm) + ' Lv.' + (it.itemLevel || 1) + ']</strong>'
+      });
+    }
+    qState.lastKnownGold = Number(p.gold) || 0;
+  }
+
+  /* ==========================================================================
+   * 4. PERSISTENT QUEST LOG STATE & FRESH LV.1 "NO-GEAR" OUTSKIRTS SPAWNER
    * ========================================================================== */
   function getQuestRecord(saveStore) {
     if (!saveStore || !saveStore.profile) return { active: {}, completed: {}, trackedId: 'MSQ-01' };
     var p = saveStore.profile;
     if (!p.v090Quests || typeof p.v090Quests !== 'object') {
-      /* Auto-detect if this is an already-leveled veteran hero vs. a fresh Lv.1 hero! */
       var cid = p.activeClassId || 'ironclad_vanguard';
       var cp = saveStore.getClassProgress ? saveStore.getClassProgress(cid) : { level: 1 };
       var isVeteran = ((cp && cp.level) || 1) >= 2;
       p.v090Quests = {
-        active: isVeteran ? {} : {},
+        active: {},
         completed: isVeteran ? { 'MSQ-01': true } : {},
         trackedId: isVeteran ? 'MSQ-02' : 'MSQ-01',
         outskirtsIntroInitialized: isVeteran
@@ -429,7 +683,6 @@
     var cp = saveStore.getClassProgress ? saveStore.getClassProgress(cid) : { level: 1 };
     var qr = getQuestRecord(saveStore);
 
-    /* Only strip starter ragtag to bare traveler linen & place on Outskirts Road if Lv.1 & not yet initialized! */
     if (!forceResetPosition && (qr.outskirtsIntroInitialized || ((cp && cp.level) || 1) > 1)) return;
 
     qr.outskirtsIntroInitialized = true;
@@ -437,18 +690,32 @@
     qr.active = {};
     qr.trackedId = 'MSQ-01';
 
-    /* Strip Head, Shoulders & Weapon to empty "No-Gear" Traveler Linen state (OQ-V90-03)!
-     * Keep simple Ragtag Shirt/Pants/Boots (tierRank 0) so the hero looks like an unarmored traveler */
     if (p.equippedArmor && p.equippedArmor[cid]) {
       var eq = p.equippedArmor[cid];
       delete eq.HEAD;
       delete eq.SHOULDERS;
-      if (eq.CHEST) { eq.CHEST.isRagtag = true; eq.CHEST.rarity = 'RAGTAG_WORN'; eq.CHEST.name = 'Traveler Linen Tunic'; }
-      if (eq.BREECHES) { eq.BREECHES.isRagtag = true; eq.BREECHES.rarity = 'RAGTAG_WORN'; eq.BREECHES.name = 'Traveler Linen Trousers'; }
-      if (eq.SHOES) { eq.SHOES.isRagtag = true; eq.SHOES.rarity = 'RAGTAG_WORN'; eq.SHOES.name = 'Worn Road Boots'; }
+      if (eq.CHEST) { eq.CHEST.isRagtag = true; eq.CHEST.rarity = 'RAGTAG_WORN'; eq.CHEST.name = 'Traveler Linen Tunic'; eq.CHEST.itemName = 'Traveler Linen Tunic'; }
+      if (eq.BREECHES) { eq.BREECHES.isRagtag = true; eq.BREECHES.rarity = 'RAGTAG_WORN'; eq.BREECHES.name = 'Traveler Linen Trousers'; eq.BREECHES.itemName = 'Traveler Linen Trousers'; }
+      if (eq.SHOES) { eq.SHOES.isRagtag = true; eq.SHOES.rarity = 'RAGTAG_WORN'; eq.SHOES.name = 'Worn Road Boots'; eq.SHOES.itemName = 'Worn Road Boots'; }
     }
-    if (p.equippedWeaponByClass) {
-      delete p.equippedWeaponByClass[cid];
+    if (p.equippedWeaponByClass) delete p.equippedWeaponByClass[cid];
+    if (p.equippedWeapons && p.equippedWeapons[cid]) {
+      p.equippedWeapons[cid] = {
+        itemId: 'starter_bare_fists_' + cid,
+        id: 'starter_bare_fists_' + cid,
+        kind: 'WEAPON',
+        slot: 'WEAPON',
+        classId: cid,
+        weaponId: 'bare_fists',
+        weaponArchetypeId: 'bare_fists',
+        itemName: 'Unarmed Traveler Hands',
+        name: 'Unarmed Traveler Hands',
+        rarity: 'RAGTAG_WORN',
+        isRagtag: true,
+        itemLevel: 1,
+        basePower: 88,
+        atkBonus: 0
+      };
     }
     p.activeMountId = null;
 
@@ -459,7 +726,6 @@
       world.rebuildPartyFromProfile();
     }
 
-    /* Spawn hero & companions on the South Ashenhold Outskirts Trail facing North toward Watch-Captain Vane & Ashenhold! */
     var party = Array.isArray(world.party) ? world.party : [];
     for (var i = 0; i < party.length; i++) {
       var m = party[i];
@@ -477,7 +743,7 @@
       m.prevZ = m.z;
       m.vx = 0;
       m.vz = 0;
-      m.yaw = Math.PI; /* Facing -Z (North toward Captain Vane & Ashenhold Bridge) */
+      m.yaw = Math.PI;
       m.prevYaw = Math.PI;
     }
 
@@ -492,7 +758,7 @@
   }
 
   /* ==========================================================================
-   * 4. QUEST STATE EVALUATION, PROGRESS LISTENERS & REWARD FULFILLMENT
+   * 5. QUEST EVALUATION, PROGRESS LISTENERS & REWARD FULFILLMENT
    * ========================================================================== */
   function isQuestReadyToTurnIn(qDef, prog) {
     if (!qDef || !prog) return false;
@@ -505,7 +771,6 @@
     if (!npc || !saveStore) return null;
     var qr = getQuestRecord(saveStore);
 
-    /* Priority 1: Active quest ready for turn-in at this NPC! */
     for (var i = 0; i < QUEST_CATALOG.length; i++) {
       var q = QUEST_CATALOG[i];
       var prog = qr.active[q.questId];
@@ -515,8 +780,6 @@
         }
       }
     }
-
-    /* Priority 2: Available unaccepted quest offered by this NPC! */
     for (var j = 0; j < QUEST_CATALOG.length; j++) {
       var q2 = QUEST_CATALOG[j];
       if (q2.giverNpcId !== npc.npcId) continue;
@@ -524,8 +787,6 @@
       if (q2.prevQuestId && !qr.completed[q2.prevQuestId]) continue;
       return { state: 'OFFER', quest: q2, prog: null };
     }
-
-    /* Priority 3: In-progress quest from this NPC */
     for (var k = 0; k < QUEST_CATALOG.length; k++) {
       var q3 = QUEST_CATALOG[k];
       var prog3 = qr.active[q3.questId];
@@ -533,7 +794,6 @@
         return { state: 'IN_PROGRESS', quest: q3, prog: prog3 };
       }
     }
-
     return null;
   }
 
@@ -548,10 +808,16 @@
     syncFocusedQuestTrackerHud();
 
     var q = QUEST_CATALOG.find(function (x) { return x.questId === questId; });
-    var toast = document.getElementById('combat-toast');
-    if (toast && q) {
-      toast.textContent = 'Quest Accepted: ' + q.title;
-      toast.style.display = 'block';
+    if (q) {
+      pushChronicleTickerEntry({
+        accent: q.pinType === 'MSQ' ? '#facc15' : '#38bdf8',
+        html: '<strong style="color:' + (q.pinType === 'MSQ' ? '#fde047' : '#7dd3fc') + ';">Accepted:</strong> ' + esc(q.title)
+      });
+      var toast = document.getElementById('combat-toast');
+      if (toast) {
+        toast.textContent = 'Quest Accepted: ' + q.title;
+        toast.style.display = 'block';
+      }
     }
   }
 
@@ -591,56 +857,76 @@
     var heroLv = Math.max(2, (cp && cp.level) || 2);
     var bag = Array.isArray(p.inventory) ? p.inventory : (p.inventory = []);
 
-    /* Auto-equip First Dedicated Weapon if hero is still bare-fisted! */
-    if (rw.grantStarterWeapon && cls && Array.isArray(cls.allowedWeapons) && cls.allowedWeapons.length > 0) {
-      var wArch = cls.allowedWeapons[0];
+    var allowedWpns = (cls && (cls.allowedWeapons || cls.allowedWeaponTypes)) || [];
+    if (rw.grantStarterWeapon && allowedWpns.length > 0) {
+      var wArch = allowedWpns[0];
       var wDef = (Eng && Eng.WEAPON_MAP) ? Eng.WEAPON_MAP.get(wArch) : null;
       var wName = (wDef && wDef.tierTemplates && wDef.tierTemplates.RARE_BLUE && wDef.tierTemplates.RARE_BLUE.itemName) || ('Ashenhold Watch ' + wArch.replace(/_/g, ' '));
       var wItem = {
+        id: 'q_wpn_' + Date.now(),
         itemId: 'q_wpn_' + Date.now(),
         slot: 'WEAPON',
         kind: 'WEAPON',
-        weaponArchetypeId: wArch,
+        classId: cid,
         requiredClassId: cid,
+        weaponId: wArch,
+        weaponArchetypeId: wArch,
         name: wName,
+        itemName: wName,
         rarity: 'RARE_BLUE',
         setTier: 'OVERLAND',
         biomeThemeId: 'ASHENHOLD_RELIQUARY',
         itemLevel: heroLv,
         basePower: 126,
         atk: 22,
-        def: 12
+        atkBonus: 22,
+        def: 12,
+        defBonus: 12
       };
-      if (!p.equippedWeaponByClass) p.equippedWeaponByClass = {};
-      if (!p.equippedWeaponByClass[cid]) {
-        p.equippedWeaponByClass[cid] = wItem;
+      if (root.LFGQaGrindFixV091 && typeof root.LFGQaGrindFixV091.normalizeSingleRelicItem === 'function') {
+        root.LFGQaGrindFixV091.normalizeSingleRelicItem(wItem, cid);
+      }
+      if (!p.equippedWeapons) p.equippedWeapons = {};
+      var curW = p.equippedWeapons[cid];
+      if (!curW || curW.isRagtag || curW.weaponId === 'bare_fists') {
+        p.equippedWeapons[cid] = wItem;
+        if (p.equippedWeaponByClass) p.equippedWeaponByClass[cid] = wItem;
       } else {
         bag.unshift(wItem);
       }
     }
 
-    /* Grant & Auto-Equip Starter / Quest Overland Armor Piece (Visible 3D Silhouette Upgrade!) */
     var targetSlot = rw.grantStarterChestArmor ? 'CHEST' : (rw.grantArmorSlot || null);
     if (targetSlot) {
       var biomeId = rw.biome || 'ASHENHOLD_RELIQUARY';
       var isHighReg = (q.regionId === 'REG_04_REED_FEN_LOWLANDS' || q.regionId === 'REG_05_FJORD_SUN_PASS' || q.regionId === 'REG_06_TIDAL_HARBOR_REACH');
       var rar = isHighReg ? 'EPIC_PURPLE' : 'RARE_BLUE';
       var slotTitles = { HEAD: 'Helm', SHOULDERS: 'Pauldrons', CHEST: 'Brigandine', BREECHES: 'Greaves', SHOES: 'Sabatons' };
+      var armTitle = (turnInNpc ? turnInNpc.name.split(' ')[0] + '\'s ' : 'Watch ') + slotTitles[targetSlot];
       var armItem = {
+        id: 'q_arm_' + targetSlot + '_' + Date.now(),
         itemId: 'q_arm_' + targetSlot + '_' + Date.now(),
         slot: targetSlot,
         kind: 'ARMOR',
+        classId: cid,
         requiredClassId: cid,
         setId: 'SET_OW_' + biomeId,
         setName: 'Six Lands Vanguard Charter Set',
         setTier: isHighReg ? 'DUNGEON' : 'OVERLAND',
         biomeThemeId: biomeId,
-        name: (turnInNpc ? turnInNpc.name.split(' ')[0] + '\'s ' : 'Watch ') + slotTitles[targetSlot],
+        name: armTitle,
+        itemName: armTitle,
         rarity: rar,
         itemLevel: heroLv,
         atk: (rar === 'EPIC_PURPLE' ? 20 : 14) + heroLv * 2,
-        def: (rar === 'EPIC_PURPLE' ? 28 : 18) + heroLv * 3
+        atkBonus: (rar === 'EPIC_PURPLE' ? 20 : 14) + heroLv * 2,
+        def: (rar === 'EPIC_PURPLE' ? 28 : 18) + heroLv * 3,
+        defBonus: (rar === 'EPIC_PURPLE' ? 28 : 18) + heroLv * 3,
+        hpBonus: (rar === 'EPIC_PURPLE' ? 70 : 50) + heroLv * 16
       };
+      if (root.LFGQaGrindFixV091 && typeof root.LFGQaGrindFixV091.normalizeSingleRelicItem === 'function') {
+        root.LFGQaGrindFixV091.normalizeSingleRelicItem(armItem, cid);
+      }
       if (!p.equippedArmor) p.equippedArmor = {};
       if (!p.equippedArmor[cid]) p.equippedArmor[cid] = {};
       var curEq = p.equippedArmor[cid][targetSlot];
@@ -651,7 +937,6 @@
       }
     }
 
-    /* Grant Early Lv.2 Outrider Riding Horse (OQ-V90-02)! */
     if (rw.grantOutriderHorse) {
       p.worldFlags.FLAG_OUTRIDER_HORSE_GRANTED = true;
       if (root.LFGOverlandSim && typeof root.LFGOverlandSim.ensureStarterHorseUnlocked === 'function') {
@@ -659,7 +944,6 @@
       }
     }
 
-    /* Advance tracked quest automatically to next available link in chain */
     var nextQ = QUEST_CATALOG.find(function (cand) {
       return !qr.completed[cand.questId] && (!cand.prevQuestId || qr.completed[cand.prevQuestId]);
     });
@@ -677,9 +961,15 @@
       }
     }
 
-    if (root.LFGAudio && typeof root.LFGAudio.playLevelUpFanfare === 'function' && questId === 'MSQ-01') {
+    if (root.LFGAudio && typeof root.LFGAudio.playLevelUpFanfare === 'function') {
       try { root.LFGAudio.playLevelUpFanfare(); } catch (_) {}
     }
+
+    pushChronicleTickerEntry({
+      accent: '#4ade80',
+      html: '<strong style="color:#4ade80;">Quest Complete:</strong> ' + esc(q.title) +
+        ' <strong style="color:#fde047;">(+' + (rw.xp || 0) + ' XP, +' + (rw.gold || 0) + 'g)</strong>'
+    });
 
     syncFocusedQuestTrackerHud();
     var toast = document.getElementById('combat-toast');
@@ -713,11 +1003,16 @@
     }
   }
 
-  function onOverlandHarvestRecorded() {
+  function onOverlandHarvestRecorded(nodeObj) {
     var ss = qState.saveStore;
     if (!ss) return;
     var qr = getQuestRecord(ss);
     var changed = false;
+
+    pushChronicleTickerEntry({
+      accent: '#2dd4bf',
+      html: '<strong style="color:#5eead4;">Gathered:</strong> ' + esc((nodeObj && nodeObj.label) || 'Six Lands Field Resource')
+    });
 
     Object.keys(qr.active).forEach(function (qid) {
       var q = QUEST_CATALOG.find(function (x) { return x.questId === qid; });
@@ -735,7 +1030,7 @@
   }
 
   /* ==========================================================================
-   * 5. BUILD 3D HUMANOID NPCS & OVERHEAD QUEST PINS + ESO DIALOGUE MODAL
+   * 6. DISTINCT 3D TOWN NPC WARDROBES, ROLE PROPS & MSQ/SQ FLOATING PINS
    * ========================================================================== */
   function makeNpcArmorSnapshot(npc) {
     if (!npc.tier || npc.tier <= 0) return {};
@@ -751,6 +1046,146 @@
       BREECHES: mkSlot('BREECHES'),
       SHOES: mkSlot('SHOES')
     };
+  }
+
+  function buildDistinctNpcRoleRegaliaGroup(THREE, npcDef) {
+    var g = new THREE.Group();
+    g.name = 'LFG_V100_NpcRoleRegalia';
+    g.userData = { __lfgIgnoreBounds: true, unitType: 'NPC', npcId: npcDef.npcId };
+
+    var clothCol = npcDef.tintHex !== undefined ? npcDef.tintHex : 0x7c2d12;
+    var accCol   = npcDef.accentHex !== undefined ? npcDef.accentHex : 0xfacc15;
+    var clothMat = new THREE.MeshStandardMaterial({ color: clothCol, roughness: 0.62, metalness: 0.14 });
+    var accMat   = new THREE.MeshStandardMaterial({ color: accCol, emissive: accCol, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.82 });
+    var woodMat  = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.75, metalness: 0.08 });
+
+    var look = npcDef.roleLook || 'ARTISAN_MASON';
+
+    /* Ground Guild Pedestal Medallion Ring so Town NPCs stand out from players & monsters */
+    var baseRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.58, 24),
+      new THREE.MeshBasicMaterial({ color: accCol, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = 0.025;
+    g.add(baseRing);
+
+    if (look === 'WATCH_CAPTAIN' || look === 'HIGH_WARDEN') {
+      /* Tall Command Banner Pole & Heraldic Pennant + Warm Watch Lantern behind shoulder */
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 2.45, 8), woodMat);
+      pole.position.set(-0.34, 1.22, -0.22);
+      var banner = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.03), clothMat);
+      banner.position.set(-0.54, 1.96, -0.22);
+      var finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), accMat);
+      finial.position.set(-0.34, 2.48, -0.22);
+      var mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 12), clothMat);
+      mantle.position.set(0, 1.42, -0.05);
+      g.add(pole, banner, finial, mantle);
+      if (look === 'WATCH_CAPTAIN') {
+        var lantern = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.14), accMat);
+        lantern.position.set(0.36, 1.05, 0.16);
+        g.add(lantern);
+      }
+    } else if (look === 'MERCHANT_FACTOR') {
+      /* Merchant Backpack, Brass Scale Bar & Rolled Charter Scrolls */
+      var pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.26), woodMat);
+      pack.position.set(0, 1.22, -0.24);
+      var roll = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.52, 10), accMat);
+      roll.rotation.z = Math.PI / 2;
+      roll.position.set(0, 1.54, -0.24);
+      var sash = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 8, 16), clothMat);
+      sash.rotation.x = Math.PI * 0.42;
+      sash.position.set(0, 1.16, 0.01);
+      g.add(pack, roll, sash);
+    } else if (look === 'CHOIR_VOTARY') {
+      /* First-Bell Golden Sanctuary Halo & Floating Prayer Beads */
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.024, 8, 24), accMat);
+      halo.position.set(0, 1.78, -0.14);
+      var stole = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.64, 0.04), clothMat);
+      stole.position.set(0, 1.12, 0.16);
+      g.add(halo, stole);
+    } else if (look === 'MASTER_SMITH') {
+      /* Heavy Blacksmith Leather Apron & Glowing Forge Ingot */
+      var apron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.66, 0.08), clothMat);
+      apron.position.set(0, 0.98, 0.17);
+      var hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.11), accMat);
+      hammerHead.position.set(0.34, 0.96, 0.22);
+      g.add(apron, hammerHead);
+    } else if (look === 'STAR_SCHOLAR') {
+      /* Qamarid Astrolabe Ring & Floating Star Tome */
+      var astro = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.02, 8, 24), accMat);
+      astro.rotation.y = Math.PI * 0.25;
+      astro.position.set(0, 1.56, -0.22);
+      g.add(astro);
+    } else {
+      /* Citizen / Outrider Tunic Sash & Tool Satchel */
+      var satchel = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.14), clothMat);
+      satchel.position.set(0.28, 0.96, 0.08);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, 0.12, 10), clothMat);
+      cap.position.set(0, 1.78, 0);
+      g.add(satchel, cap);
+    }
+
+    /* Apply subtle distinct tint to untextured/shared rig materials if needed */
+    g.traverse(function (ch) {
+      ch.userData = ch.userData || {};
+      ch.userData.__lfgIgnoreBounds = true;
+      ch.userData.unitType = 'NPC';
+      ch.userData.npcId = npcDef.npcId;
+    });
+    return g;
+  }
+
+  function build3dQuestMarkerGroup(THREE) {
+    var rootPin = new THREE.Group();
+    rootPin.name = 'LFG_V100_QuestPin3D';
+    rootPin.position.set(0, 2.46, 0);
+    rootPin.visible = false;
+
+    /* 1. MSQ Ornate Gold Solar Crest (Octahedron + Outer Halo + Cross Finials) */
+    var msqGrp = new THREE.Group();
+    var msqGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    var msqCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), msqGold);
+    msqCore.scale.set(0.85, 1.48, 0.85);
+    var msqHalo = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.024, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    msqGrp.add(msqCore, msqHalo);
+
+    /* 2. Side Quest Sky-Cyan Double-Chevron Crystal */
+    var sqGrp = new THREE.Group();
+    var sqMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    var sqCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.30, 4), sqMat);
+    sqCone.rotation.x = Math.PI; /* Pointing downward like ESO Side Quest chevron */
+    var sqTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+    sqTop.position.y = 0.22;
+    sqGrp.add(sqCone, sqTop);
+
+    /* 3. Turn-In Radiant Emerald Ring + Jewel */
+    var turnGrp = new THREE.Group();
+    var turnMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+    var turnRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 8, 24), turnMat);
+    var turnGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: 0xecfdf5 }));
+    turnGrp.add(turnRing, turnGem);
+
+    rootPin.add(msqGrp, sqGrp, turnGrp);
+    rootPin.userData = { __lfgIgnoreBounds: true, msqGrp: msqGrp, sqGrp: sqGrp, turnGrp: turnGrp };
+    return rootPin;
+  }
+
+  function tintNpcMaterialsForDistinctLook(THREE, rig, npcDef) {
+    if (!THREE || !rig || !npcDef || npcDef.tintHex === undefined) return;
+    var tint = new THREE.Color(npcDef.tintHex);
+    rig.traverse(function (n) {
+      if (!n || !(n.isMesh || n.isSkinnedMesh) || !n.material) return;
+      if (n.parent && n.parent.name === 'LFG_V100_NpcRoleRegalia') return;
+      var mats = Array.isArray(n.material) ? n.material : [n.material];
+      for (var i = 0; i < mats.length; i++) {
+        var m = mats[i];
+        if (m && m.color && !m.__v100NpcTinted) {
+          m.__v100NpcTinted = true;
+          m.color.lerp(tint, 0.36);
+        }
+      }
+    });
   }
 
   function buildRegionNpcs3D(THREE, worldMgr, worldGroup, regionId) {
@@ -781,19 +1216,17 @@
       };
 
       var rig = Models.buildHeroRig(THREE, lib, fakeEntity, qState.saveStore);
+      var sc = Number(d.scale) || 1.0;
+      rig.scale.set(sc, sc, sc);
       var gy = OW ? OW.getWalkableSurfaceHeight(regionId, d.x, d.z) : 0;
       rig.position.set(d.x, gy, d.z);
       rig.rotation.y = d.yaw || 0;
 
-      /* Floating 3D Quest Pin Diamond above NPC Head */
-      var pinMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      var pinMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), pinMat);
-      pinMesh.scale.set(0.85, 1.45, 0.85);
-      pinMesh.position.set(0, 2.38, 0);
-      pinMesh.visible = false;
-      rig.add(pinMesh);
+      var regalia = buildDistinctNpcRoleRegaliaGroup(THREE, d);
+      var pinMesh = build3dQuestMarkerGroup(THREE);
+      rig.add(regalia, pinMesh);
+      tintNpcMaterialsForDistinctLook(THREE, rig, d);
 
-      /* Tag hit capsule for direct touch/mouse tap interaction */
       rig.traverse(function (ch) {
         if (ch.userData && ch.userData.unitType === 'ALLY') {
           ch.userData.unitType = 'NPC';
@@ -806,6 +1239,7 @@
         def: d,
         entity: fakeEntity,
         mesh: rig,
+        regalia: regalia,
         pinMesh: pinMesh,
         homeX: d.x,
         homeZ: d.z,
@@ -819,8 +1253,73 @@
     qState.liveNpcs = live;
   }
 
+  /* ==========================================================================
+   * 7. ILLUMINATED ESO QUEST CHRONICLE MODAL (#v090-quest-modal)
+   * ========================================================================== */
+  function buildNpcPortraitSvg(npcDef) {
+    var look = (npcDef && npcDef.roleLook) || 'WATCH_CAPTAIN';
+    var acc = '#' + ('000000' + ((npcDef && npcDef.accentHex) || 0xfacc15).toString(16)).slice(-6);
+    if (look === 'WATCH_CAPTAIN' || look === 'HIGH_WARDEN') {
+      return '<svg viewBox="0 0 36 36" width="34" height="34" fill="none">' +
+        '<path d="M18 4L8 8.5v9c0 7.2 4.3 12.2 10 14.5 5.7-2.3 10-7.3 10-14.5v-9L18 4z" fill="' + acc + '" fill-opacity="0.22" stroke="' + acc + '" stroke-width="2"/>' +
+        '<path d="M13 15h10M18 10v14" stroke="#fffbeb" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    }
+    if (look === 'CHOIR_VOTARY') {
+      return '<svg viewBox="0 0 36 36" width="34" height="34" fill="none">' +
+        '<circle cx="18" cy="18" r="12" stroke="#facc15" stroke-width="2" fill="rgba(250,204,21,0.16)"/>' +
+        '<path d="M18 9v18M9 18h18" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    }
+    if (look === 'MASTER_SMITH') {
+      return '<svg viewBox="0 0 36 36" width="34" height="34" fill="none">' +
+        '<rect x="9" y="9" width="18" height="7" rx="2" fill="' + acc + '" fill-opacity="0.3" stroke="' + acc + '" stroke-width="2"/>' +
+        '<path d="M18 16v13M13 29h10" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    }
+    return '<svg viewBox="0 0 36 36" width="34" height="34" fill="none">' +
+      '<polygon points="18,4 22,14 32,18 22,22 18,32 14,22 4,18 14,14" fill="' + acc + '" fill-opacity="0.24" stroke="' + acc + '" stroke-width="1.9"/></svg>';
+  }
+
+  function buildVisualRewardCardsHtml(q) {
+    var rw = (q && q.rewards) || {};
+    var cards = [];
+    if (rw.xp) {
+      cards.push({ col: '#c084fc', icon: 'XP', title: '+' + rw.xp + ' Experience', sub: q.questId === 'MSQ-01' ? 'Promotes to Lv.2!' : 'Class & Skill Mastery' });
+    }
+    if (rw.gold) {
+      cards.push({ col: '#facc15', icon: 'G', title: '+' + rw.gold + ' Gold Coin', sub: 'Six Lands Sovereign Mint' });
+    }
+    if (rw.grantStarterWeapon) {
+      cards.push({ col: '#38bdf8', icon: 'WPN', title: 'First Class Weapon', sub: 'Rare Watch Armory Relic' });
+    }
+    if (rw.grantStarterChestArmor || rw.grantArmorSlot) {
+      var sl = rw.grantStarterChestArmor ? 'CHEST' : rw.grantArmorSlot;
+      cards.push({ col: '#60a5fa', icon: sl.slice(0, 3), title: 'Regional ' + sl.charAt(0) + sl.slice(1).toLowerCase(), sub: '3D Set Armor Upgrade' });
+    }
+    if (rw.grantOutriderHorse) {
+      cards.push({ col: '#4ade80', icon: 'MNT', title: 'Outrider Riding Horse', sub: 'Summon Outdoors [H]' });
+    }
+    if (rw.tallies) {
+      cards.push({ col: '#34d399', icon: 'TLY', title: '+' + rw.tallies + ' Guild Tally', sub: 'Free Artisan Decor Token' });
+    }
+    if (rw.cinderAsh || rw.amber) {
+      cards.push({ col: '#fb923c', icon: 'MAT', title: rw.amber ? ('+' + rw.amber + ' Bell Amber') : ('+' + rw.cinderAsh + ' Cinder-Ash'), sub: 'Set-Forge & Temper' });
+    }
+
+    return '<div class="v100-qm-rw-grid">' + cards.map(function (c) {
+      return '<div class="v100-qm-rw-card" style="border-color:' + c.col + '66;">' +
+        '<div style="width:28px;height:28px;border-radius:7px;background:rgba(9,8,20,0.9);border:1.5px solid ' + c.col + ';color:' + c.col + ';display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;flex-shrink:0;">' + esc(c.icon) + '</div>' +
+        '<div style="min-width:0;">' +
+          '<div style="font-size:10.5px;font-weight:900;color:#fffbeb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.title) + '</div>' +
+          '<div style="font-size:8.8px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.sub) + '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
   function ensureNpcOverheadAndModalDom() {
     if (typeof document === 'undefined' || !document.body) return;
+    injectStage3QuestAndTickerStyles();
+    ensureChronicleTickerDom();
+
     if (!qState.overheadRoot) {
       var layer = document.createElement('div');
       layer.id = 'v090-npc-overhead-layer';
@@ -832,8 +1331,8 @@
         (function () {
           var tag = document.createElement('div');
           tag.style.cssText = 'position:absolute;left:0;top:0;display:none;pointer-events:auto;cursor:pointer;' +
-            'background:rgba(12,10,26,0.88);border:1.5px solid rgba(250,204,21,0.65);border-radius:8px;' +
-            'padding:2px 8px;font-size:10px;font-weight:800;color:#fef08a;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.6);';
+            'background:linear-gradient(180deg,rgba(16,14,30,0.92),rgba(9,8,18,0.94));border:1.5px solid rgba(250,204,21,0.68);border-radius:9px;' +
+            'padding:3px 9px;font-size:10px;font-weight:800;color:#fef08a;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,0.75);text-align:center;';
           tag.addEventListener('click', function () {
             var nid = tag.dataset.npcid;
             var found = qState.liveNpcs.find(function (n) { return n.def.npcId === nid; });
@@ -850,19 +1349,26 @@
       modal.id = 'v090-quest-modal';
       modal.className = 'modal-backdrop';
       modal.innerHTML =
-        '<div class="modal-card" style="max-width:540px;border-color:#facc15;background:linear-gradient(165deg,rgba(18,15,36,0.98),rgba(10,8,20,0.99));">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">' +
-            '<div>' +
-              '<div id="v090-qm-npc-name" style="font-size:15px;font-weight:900;color:#fde047;"></div>' +
-              '<div id="v090-qm-npc-title" style="font-size:10.5px;color:#93c5fd;font-weight:700;"></div>' +
+        '<div class="modal-card v100-qm-shell">' +
+          '<div class="v100-qm-banner">' +
+            '<div style="display:flex;align-items:center;gap:11px;min-width:0;">' +
+              '<div class="v100-qm-portrait" id="v100-qm-portrait-box"></div>' +
+              '<div style="min-width:0;">' +
+                '<div id="v100-qm-chapter-rubric" style="font-size:9px;font-weight:900;letter-spacing:0.9px;color:#fde68a;text-transform:uppercase;">SIX LANDS CHRONICLE</div>' +
+                '<div id="v090-qm-npc-name" style="font-size:16px;font-weight:900;color:#fffbeb;font-family:Georgia,serif;"></div>' +
+                '<div id="v090-qm-npc-title" style="font-size:10.5px;color:#93c5fd;font-weight:700;"></div>' +
+              '</div>' +
             '</div>' +
             '<button type="button" id="v090-qm-close-btn" class="btn">Farewell</button>' +
           '</div>' +
-          '<div id="v090-qm-quest-badge" style="display:none;padding:4px 9px;border-radius:7px;background:rgba(161,98,7,0.28);border:1px solid rgba(250,204,21,0.5);font-size:11.5px;font-weight:900;color:#fef08a;"></div>' +
-          '<div id="v090-qm-dialogue" style="font-size:12px;color:#f1f5f9;line-height:1.48;padding:8px 10px;background:rgba(9,8,20,0.72);border-left:3px solid #facc15;border-radius:6px;"></div>' +
-          '<div id="v090-qm-choices" style="display:none;flex-direction:column;gap:5px;"></div>' +
-          '<div id="v090-qm-rewards" class="slot-row" style="display:none;flex-direction:column;align-items:flex-start;gap:3px;border-color:rgba(74,222,128,0.45);"></div>' +
-          '<div id="v090-qm-actions" style="display:flex;justify-content:flex-end;gap:7px;"></div>' +
+          '<div class="v100-qm-body">' +
+            '<div id="v090-qm-quest-badge" style="display:none;padding:6px 10px;border-radius:8px;background:rgba(161,98,7,0.24);border:1px solid rgba(250,204,21,0.55);"></div>' +
+            '<div id="v090-qm-dialogue" class="v100-qm-parchment"></div>' +
+            '<div id="v100-qm-objectives" style="display:none;"></div>' +
+            '<div id="v090-qm-choices" style="display:none;flex-direction:column;gap:6px;"></div>' +
+            '<div id="v090-qm-rewards" style="display:none;flex-direction:column;gap:5px;"></div>' +
+            '<div id="v090-qm-actions" style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;border-top:1px solid rgba(212,175,55,0.22);"></div>' +
+          '</div>' +
         '</div>';
       document.body.appendChild(modal);
 
@@ -878,14 +1384,18 @@
     ensureNpcOverheadAndModalDom();
 
     var modal = document.getElementById('v090-quest-modal');
+    var portBox = document.getElementById('v100-qm-portrait-box');
+    var rubricEl = document.getElementById('v100-qm-chapter-rubric');
     var nameEl = document.getElementById('v090-qm-npc-name');
     var titleEl = document.getElementById('v090-qm-npc-title');
     var badgeEl = document.getElementById('v090-qm-quest-badge');
     var dlgEl = document.getElementById('v090-qm-dialogue');
+    var objBox = document.getElementById('v100-qm-objectives');
     var chBox = document.getElementById('v090-qm-choices');
     var rwBox = document.getElementById('v090-qm-rewards');
     var actBox = document.getElementById('v090-qm-actions');
 
+    if (portBox) portBox.innerHTML = buildNpcPortraitSvg(npcDef);
     nameEl.textContent = npcDef.name;
     titleEl.textContent = npcDef.title;
 
@@ -897,7 +1407,9 @@
       : null;
 
     if (!qInfo) {
+      if (rubricEl) rubricEl.textContent = 'TOWN & ROAD COUNSEL';
       badgeEl.style.display = 'none';
+      if (objBox) objBox.style.display = 'none';
       chBox.style.display = 'none';
       rwBox.style.display = 'none';
       dlgEl.textContent = '"' + npcDef.ambientLine + '"';
@@ -908,20 +1420,67 @@
     }
 
     var q = qInfo.quest;
+    var isMsq = (q.pinType === 'MSQ');
+    if (rubricEl) {
+      rubricEl.textContent = q.chapterTag || (isMsq ? 'MAIN STORY CHRONICLE' : 'REGIONAL SIDE QUEST');
+      rubricEl.style.color = isMsq ? '#fde047' : '#7dd3fc';
+    }
+
     badgeEl.style.display = 'block';
-    badgeEl.textContent = q.title + (qInfo.state === 'TURN_IN' ? '  --  READY TO COMPLETE!' : '');
+    badgeEl.style.borderColor = (qInfo.state === 'TURN_IN') ? '#4ade80' : (isMsq ? '#facc15' : '#38bdf8');
+    badgeEl.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+        '<strong style="font-size:12.5px;color:' + (qInfo.state === 'TURN_IN' ? '#86efac' : (isMsq ? '#fef08a' : '#bae6fd')) + ';">' +
+          (isMsq ? '[MAIN QUEST] ' : '[SIDE QUEST] ') + esc(q.title) +
+        '</strong>' +
+        '<span class="pill" style="font-size:9px;color:' + (qInfo.state === 'TURN_IN' ? '#4ade80' : '#fde68a') + ';">' +
+          (qInfo.state === 'TURN_IN' ? 'READY TO COMPLETE' : (qInfo.state === 'OFFER' ? 'NEW QUEST' : 'IN PROGRESS')) +
+        '</span>' +
+      '</div>' +
+      (q.loreHook ? ('<div style="font-size:10px;color:#cbd5e1;margin-top:3px;font-style:italic;">' + esc(q.loreHook) + '</div>') : '');
+
+    /* Visual Objective Checklist Bars */
+    if (objBox) {
+      var curK = (qInfo.prog && qInfo.prog.kills) || 0;
+      var curH = (qInfo.prog && qInfo.prog.harvests) || 0;
+      var objRows = [];
+      if (q.goals.kills > 0) {
+        var kPct = Math.min(100, Math.round((Math.min(curK, q.goals.kills) / q.goals.kills) * 100));
+        objRows.push(
+          '<div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;color:#f8fafc;">' +
+            '<span>Defeat Regional Hostiles</span><span style="color:#fde047;">' + Math.min(curK, q.goals.kills) + ' / ' + q.goals.kills + '</span>' +
+          '</div>' +
+          '<div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:' + (qInfo.state === 'OFFER' ? 0 : kPct) + '%;background:linear-gradient(90deg,#dc2626,#f59e0b);"></div></div>'
+        );
+      }
+      if (q.goals.harvests > 0) {
+        var hPct = Math.min(100, Math.round((Math.min(curH, q.goals.harvests) / q.goals.harvests) * 100));
+        objRows.push(
+          '<div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;color:#f8fafc;margin-top:2px;">' +
+            '<span>Gather Keen-Eye Field Resources</span><span style="color:#5eead4;">' + Math.min(curH, q.goals.harvests) + ' / ' + q.goals.harvests + '</span>' +
+          '</div>' +
+          '<div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:' + (qInfo.state === 'OFFER' ? 0 : hPct) + '%;background:linear-gradient(90deg,#0d9488,#2dd4bf);"></div></div>'
+        );
+      }
+      if (objRows.length > 0) {
+        objBox.style.display = 'block';
+        objBox.innerHTML = '<div class="v100-qm-obj-bar">' + objRows.join('') + '</div>';
+      } else {
+        objBox.style.display = 'none';
+      }
+    }
 
     rwBox.style.display = 'flex';
     rwBox.innerHTML =
-      '<strong style="font-size:10.5px;color:#86efac;letter-spacing:0.3px;">QUEST REWARDS:</strong>' +
-      '<span style="font-size:11px;color:#fef9c3;font-weight:700;">' + esc((q.rewards && q.rewards.summary) || 'XP & Gold') + '</span>';
+      '<div style="font-size:10px;font-weight:900;color:#86efac;letter-spacing:0.6px;">CHRONICLE REWARDS UPON COMPLETION:</div>' +
+      buildVisualRewardCardsHtml(q);
 
     if (qInfo.state === 'OFFER') {
       chBox.style.display = 'none';
       dlgEl.textContent = '"' + q.offerDialogue + '"';
       actBox.innerHTML =
         '<button type="button" class="btn" id="v090-qm-later-btn">Not Yet</button>' +
-        '<button type="button" class="btn primary" id="v090-qm-accept-btn" style="padding:7px 14px;font-size:12px;">Accept Quest</button>';
+        '<button type="button" class="btn primary" id="v090-qm-accept-btn" style="padding:8px 16px;font-size:12.5px;">Accept Quest</button>';
       document.getElementById('v090-qm-later-btn').addEventListener('click', function () { modal.classList.remove('active'); });
       document.getElementById('v090-qm-accept-btn').addEventListener('click', function () {
         acceptQuest(q.questId);
@@ -929,23 +1488,19 @@
       });
     } else if (qInfo.state === 'IN_PROGRESS') {
       chBox.style.display = 'none';
-      var pr = qInfo.prog;
-      var progLine = 'Progress: ' +
-        ((q.goals.kills > 0) ? ('Foes Defeated ' + Math.min(pr.kills || 0, q.goals.kills) + '/' + q.goals.kills + '  ') : '') +
-        ((q.goals.harvests > 0) ? ('Resources Gathered ' + Math.min(pr.harvests || 0, q.goals.harvests) + '/' + q.goals.harvests) : '');
-      dlgEl.textContent = '"' + q.progressDialogue + '"  [' + progLine.trim() + ']';
+      dlgEl.textContent = '"' + q.progressDialogue + '"';
       actBox.innerHTML = '<button type="button" class="btn primary" id="v090-qm-cont-btn">Continue Quest</button>';
       document.getElementById('v090-qm-cont-btn').addEventListener('click', function () { modal.classList.remove('active'); });
     } else {
-      /* TURN_IN (ESO "Complete Quest" Reward Screen!) */
       dlgEl.textContent = '"' + q.turnInDialogue + '"';
       if (Array.isArray(q.choices) && q.choices.length > 0) {
         chBox.style.display = 'flex';
-        chBox.innerHTML = q.choices.map(function (c, idx) {
-          return '<button type="button" class="btn' + (idx === 0 ? ' primary' : '') + '" data-qchoice="' + esc(c.flag) + '" style="text-align:left;padding:7px 10px;">' +
-            esc(c.label) +
-          '</button>';
-        }).join('');
+        chBox.innerHTML = '<div style="font-size:10px;font-weight:900;color:#fde047;">CHOOSE YOUR FACTION ALIGNMENT:</div>' +
+          q.choices.map(function (c, idx) {
+            return '<button type="button" class="btn' + (idx === 0 ? ' primary' : '') + '" data-qchoice="' + esc(c.flag) + '" style="text-align:left;padding:8px 11px;">' +
+              esc(c.label) +
+            '</button>';
+          }).join('');
         chBox.querySelectorAll('[data-qchoice]').forEach(function (b) {
           b.addEventListener('click', function () {
             qState.selectedChoiceFlag = b.dataset.qchoice;
@@ -957,7 +1512,7 @@
       }
 
       actBox.innerHTML =
-        '<button type="button" class="btn primary" id="v090-qm-complete-btn" style="padding:8px 16px;font-size:12.5px;border-color:#4ade80;background:linear-gradient(135deg,#15803d,#047857);">Complete Quest &amp; Claim Rewards</button>';
+        '<button type="button" class="btn primary" id="v090-qm-complete-btn" style="padding:8px 18px;font-size:12.5px;border-color:#4ade80;background:linear-gradient(135deg,#15803d,#047857);">Complete Quest &amp; Claim Rewards</button>';
       document.getElementById('v090-qm-complete-btn').addEventListener('click', function () {
         completeQuestTurnIn(q.questId, qState.selectedChoiceFlag, npcDef);
         modal.classList.remove('active');
@@ -973,7 +1528,6 @@
     if (!ss || !pill) return;
     var qr = getQuestRecord(ss);
 
-    /* Find tracked active quest, or next available quest offer! */
     var activeIds = Object.keys(qr.active || {});
     var qId = (qr.trackedId && qr.active[qr.trackedId]) ? qr.trackedId : (activeIds[0] || qr.trackedId);
     var q = QUEST_CATALOG.find(function (x) { return x.questId === qId; });
@@ -987,13 +1541,15 @@
       return;
     }
 
+    var pfx = (q.pinType === 'MSQ') ? '[MAIN] ' : '[SIDE] ';
     var prog = qr.active[q.questId];
     if (!prog) {
       var giver = null;
       Object.keys(REGION_NPCS).forEach(function (rid) {
         REGION_NPCS[rid].forEach(function (n) { if (n.npcId === q.giverNpcId) giver = n; });
       });
-      pill.textContent = q.title + ' -- Speak to ' + (giver ? giver.name : 'Quest Giver');
+      pill.textContent = pfx + q.title + ' -- Speak to ' + (giver ? giver.name : 'Quest Giver');
+      pill.style.borderColor = (q.pinType === 'MSQ') ? 'rgba(250, 204, 21, 0.72)' : 'rgba(56, 189, 248, 0.72)';
       pill.classList.remove('v085-collapsed');
       return;
     }
@@ -1003,15 +1559,15 @@
       Object.keys(REGION_NPCS).forEach(function (rid) {
         REGION_NPCS[rid].forEach(function (n) { if (n.npcId === q.turnInNpcId) turnNpc = n; });
       });
-      pill.textContent = '[COMPLETE!] ' + q.title + ' -- Return to ' + (turnNpc ? turnNpc.name : 'NPC');
+      pill.textContent = '[READY TO COMPLETE] ' + q.title + ' -- Return to ' + (turnNpc ? turnNpc.name : 'NPC');
       pill.style.borderColor = '#4ade80';
       pill.classList.remove('v085-collapsed');
     } else {
       var parts = [];
       if (q.goals.kills > 0) parts.push('Foes ' + Math.min(prog.kills || 0, q.goals.kills) + '/' + q.goals.kills);
       if (q.goals.harvests > 0) parts.push('Gather ' + Math.min(prog.harvests || 0, q.goals.harvests) + '/' + q.goals.harvests);
-      pill.textContent = q.title + ' (' + parts.join(' | ') + ')';
-      pill.style.borderColor = 'rgba(245, 158, 11, 0.55)';
+      pill.textContent = pfx + q.title + ' (' + parts.join(' | ') + ')';
+      pill.style.borderColor = (q.pinType === 'MSQ') ? 'rgba(250, 204, 21, 0.65)' : 'rgba(56, 189, 248, 0.65)';
     }
   }
 
@@ -1021,6 +1577,7 @@
     var OW = root.LFGOpenWorld;
     var Models = root.LFGModels;
     ensureNpcOverheadAndModalDom();
+    pollCombatDeathsAndInventoryForTicker();
 
     var pg = document.getElementById('pregame-start-screen');
     var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
@@ -1044,7 +1601,6 @@
       var d = n.def;
       var ent = n.entity;
 
-      /* Patrolling Citizen Walk Loop vs. Idle Watch Stance */
       if (d.patrol) {
         n.phase += dt * (d.patrol.speed || 0.45);
         var nx = n.homeX + Math.cos(n.phase) * d.patrol.radius;
@@ -1057,7 +1613,6 @@
         ent.z = nz;
         ent.yaw = Math.atan2(dx, dz);
       } else if (lh && Math.hypot((lh.x || 0) - ent.x, (lh.z || 0) - ent.z) < 5.5) {
-        /* Turn politely toward nearby player */
         ent.vx = 0; ent.vz = 0;
         ent.yaw = Math.atan2((lh.x || 0) - ent.x, (lh.z || 0) - ent.z);
       } else {
@@ -1071,15 +1626,27 @@
         Models.animateHero(n.mesh, ent, clockSec, dt);
       }
 
-      /* Update Floating 3D Quest Pin & Overhead Tappable Nameplate */
+      /* Ensure custom NPC role regalia & 3D quest pin stay attached after Mixamo .GLB hot-swap! */
+      if (n.regalia && n.regalia.parent !== n.mesh) {
+        n.mesh.add(n.regalia);
+        tintNpcMaterialsForDistinctLook(THREE, n.mesh, d);
+      }
+      if (n.pinMesh && n.pinMesh.parent !== n.mesh) {
+        n.mesh.add(n.pinMesh);
+      }
+
       var qInt = getNpcQuestInteraction(d, ss);
-      if (qInt) {
+      if (qInt && n.pinMesh && n.pinMesh.userData) {
         n.pinMesh.visible = true;
-        n.pinMesh.position.y = 2.36 + Math.sin(clockSec * 3.2 + i) * 0.08;
-        n.pinMesh.rotation.y = clockSec * 1.8;
-        var pinHex = qInt.state === 'TURN_IN' ? 0x4ade80 : (qInt.quest.pinType === 'MSQ' ? 0xfacc15 : 0x38bdf8);
-        n.pinMesh.material.color.setHex(pinHex);
-      } else {
+        n.pinMesh.position.y = 2.44 + Math.sin(clockSec * 3.1 + i) * 0.08;
+        n.pinMesh.rotation.y = clockSec * 1.65;
+        var pUd = n.pinMesh.userData;
+        var isTurn = (qInt.state === 'TURN_IN');
+        var isMsq = !isTurn && (qInt.quest.pinType === 'MSQ');
+        if (pUd.turnGrp) pUd.turnGrp.visible = isTurn;
+        if (pUd.msqGrp)  pUd.msqGrp.visible  = isMsq;
+        if (pUd.sqGrp)   pUd.sqGrp.visible   = (!isTurn && !isMsq);
+      } else if (n.pinMesh) {
         n.pinMesh.visible = false;
       }
 
@@ -1091,10 +1658,9 @@
         }
       }
 
-      /* Show Overhead Nameplate within 26m of player */
       var distView = lh ? Math.hypot((lh.x || 0) - ent.x, (lh.z || 0) - ent.z) : 99;
       if (distView <= 26.0 && usedTags < qState.overheadPool.length) {
-        vProj.set(ent.x, gy + (qInt ? 2.68 : 2.25), ent.z).project(camera);
+        vProj.set(ent.x, gy + (qInt ? 2.76 : 2.30) * (Number(d.scale) || 1.0), ent.z).project(camera);
         if (vProj.z >= -1.0 && vProj.z <= 1.0) {
           var sx = (vProj.x * 0.5 + 0.5) * window.innerWidth;
           var sy = (-vProj.y * 0.5 + 0.5) * window.innerHeight;
@@ -1103,12 +1669,32 @@
             tagEl.dataset.npcid = d.npcId;
             tagEl.style.display = 'block';
             tagEl.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) translate(-50%,-100%)';
-            var prefix = !qInt ? '' : (qInt.state === 'TURN_IN' ? '[? COMPLETE] ' : (qInt.state === 'OFFER' ? '[! QUEST] ' : '[...] '));
-            var borderCol = !qInt ? 'rgba(148,163,184,0.45)' : (qInt.state === 'TURN_IN' ? '#4ade80' : (qInt.quest.pinType === 'MSQ' ? '#facc15' : '#38bdf8'));
+            var qBadge = '';
+            var borderCol = 'rgba(148,163,184,0.45)';
+            var nameCol = '#e2e8f0';
+            if (qInt) {
+              if (qInt.state === 'TURN_IN') {
+                qBadge = '<span style="color:#4ade80;">[COMPLETE] </span>';
+                borderCol = '#4ade80';
+                nameCol = '#bbf7d0';
+              } else if (qInt.quest.pinType === 'MSQ') {
+                qBadge = '<span style="color:#facc15;">[MAIN QUEST] </span>';
+                borderCol = '#facc15';
+                nameCol = '#fef08a';
+              } else {
+                qBadge = '<span style="color:#38bdf8;">[SIDE QUEST] </span>';
+                borderCol = '#38bdf8';
+                nameCol = '#bae6fd';
+              }
+            }
             tagEl.style.borderColor = borderCol;
-            tagEl.style.color = (!qInt) ? '#e2e8f0' : (qInt.state === 'TURN_IN' ? '#bbf7d0' : '#fef08a');
-            var labelStr = prefix + d.name;
-            if (tagEl.textContent !== labelStr) tagEl.textContent = labelStr;
+            var htmlSig = d.npcId + ':' + (qInt ? (qInt.state + ':' + qInt.quest.pinType) : 'IDLE');
+            if (tagEl.dataset.sig !== htmlSig) {
+              tagEl.dataset.sig = htmlSig;
+              tagEl.innerHTML =
+                '<div style="color:' + nameCol + ';font-size:10px;font-weight:900;">' + qBadge + esc(d.name) + '</div>' +
+                '<div style="color:#93c5fd;font-size:8.5px;font-weight:700;">&lt;' + esc(d.title) + '&gt;</div>';
+            }
           }
         }
       }
@@ -1118,7 +1704,6 @@
       qState.overheadPool[u].style.display = 'none';
     }
 
-    /* Proximity Context Action Pill: "Talk to Watch-Captain Vane [F]" */
     qState.nearNpc = closestNpc;
     var ctxBtn = document.getElementById('context-action-pill');
     if (ctxBtn) {
@@ -1146,11 +1731,13 @@
   }
 
   /* ==========================================================================
-   * 6. INSTALL HOOKS ON WORLD MANAGER, SIM LISTENERS & FRESH RESET BUTTON
+   * 8. INSTALL HOOKS ON WORLD MANAGER, SIM LISTENERS & FRESH RESET BUTTON
    * ========================================================================== */
   function installQuestsAndNpcsStep3() {
     var WorldMod = root.LFGWorld;
     var Eng = root.LFGEngine;
+
+    injectStage3QuestAndTickerStyles();
 
     if (root.LFGOverlandSim && !root.LFGOverlandSim.__v090QuestHooked) {
       root.LFGOverlandSim.__v090QuestHooked = true;
@@ -1158,7 +1745,6 @@
       root.LFGOverlandSim.onNodeHarvest(onOverlandHarvestRecorded);
     }
 
-    /* Also count Dungeon kills toward MSQ-02! */
     if (Eng && Eng.CombatWorld && Eng.CombatWorld.prototype && !Eng.CombatWorld.prototype.__v090QuestStepPatched) {
       var CWP = Eng.CombatWorld.prototype;
       CWP.__v090QuestStepPatched = true;
@@ -1168,7 +1754,6 @@
         qState.world = this;
         if (this.saveStore) qState.saveStore = this.saveStore;
 
-        /* Apply Fresh Lv.1 Outskirts No-Gear Spawn once if starting a brand-new Lv.1 character! */
         if (this.saveStore && !this.__v090FreshChecked) {
           this.__v090FreshChecked = true;
           applyNoGearFreshOutskirtsStart(this, this.saveStore, false);
@@ -1198,8 +1783,8 @@
         var out = prevBuild.apply(this, arguments);
         if (zoneMode === 'CAMP') {
           var regId = (qState.world && qState.world.currentRegionId) ||
-            (root.LFGOpenWorld && root.LFGOpenWorld.state.activeRegionId) ||
-            'REG_01_ASHENHOLD_BASIN';
+                      (root.LFGOpenWorld && root.LFGOpenWorld.state.activeRegionId) ||
+                      'REG_01_ASHENHOLD_BASIN';
           buildRegionNpcs3D(this.THREE || root.THREE, this, worldGroup, regId);
         }
         return out;
@@ -1216,8 +1801,8 @@
 
         if (this.lastZoneMode === 'CAMP' && this.lastWorldGroup) {
           var curReg = (qState.world && qState.world.currentRegionId) ||
-            (root.LFGOpenWorld && root.LFGOpenWorld.state.builtRegionId) ||
-            'REG_01_ASHENHOLD_BASIN';
+                       (root.LFGOpenWorld && root.LFGOpenWorld.state.builtRegionId) ||
+                       'REG_01_ASHENHOLD_BASIN';
           if (qState.npcBuiltRegion !== curReg) {
             buildRegionNpcs3D(this.THREE || root.THREE, this, this.lastWorldGroup, curReg);
           }
@@ -1241,13 +1826,13 @@
         }, true);
       }
 
-      /* Hook [Reset Fresh Lv.1] in Settings so tapping it drops you onto the No-Gear Outskirts Road! */
       var rstBtn = document.getElementById('reset-save-btn');
       if (rstBtn && !rstBtn.__v090ResetHooked) {
         rstBtn.__v090ResetHooked = true;
         rstBtn.addEventListener('click', function () {
           setTimeout(function () {
             if (qState.world && qState.saveStore) {
+              qState.lastKnownInvIds = null;
               applyNoGearFreshOutskirtsStart(qState.world, qState.saveStore, true);
               syncFocusedQuestTrackerHud();
             }
@@ -1274,14 +1859,15 @@
   }
 
   root.LFGQuestsNpcs = {
-    version: '0.9.0',
+    version: '1.0.0-S3A',
     REGION_NPCS: REGION_NPCS,
     QUEST_CATALOG: QUEST_CATALOG,
     state: qState,
     getQuestRecord: getQuestRecord,
     getNpcQuestInteraction: getNpcQuestInteraction,
     openNpcDialogueModal: openNpcDialogueModal,
-    applyNoGearFreshOutskirtsStart: applyNoGearFreshOutskirtsStart
+    applyNoGearFreshOutskirtsStart: applyNoGearFreshOutskirtsStart,
+    pushChronicleTickerEntry: pushChronicleTickerEntry
   };
 
   installQuestsAndNpcsStep3();

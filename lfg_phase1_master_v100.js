@@ -1,5 +1,5 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.0 PHASE 2.3 MASTER CONTROLS, LIGHTING, CAMERA, CONTEXT & HUD
+ * LOOKING FOR GROUP (LFG) - v1.0 STAGE 3B GOTHIC TARGET CREST, SKILLS BAR TABS + RESPEC, GOLD & UPGRADE UX
  * File: lfg_phase1_master_v100.js
  * Architecture: Crash-Safe Modular Consolidation (DEC-105)
  *
@@ -69,7 +69,17 @@
  lastUiTickMs: 0,
  appliedCamLiftY: 0,
  outskirtsCamAligned: false,
- allyProjVec: null
+ allyProjVec: null,
+ ttUpVec: null,
+ compSmooth: {},
+ squadHeadingYaw: null,
+ fctLaneSeq: 0,
+ weaveHudEl: null,
+ weaveArcPath: null,
+ weaveLblEl: null,
+ bossCrestSig: '',
+ skillsObserverReady: false,
+ inSkillsDecorate: false
  };
 
  function esc(s) {
@@ -257,19 +267,42 @@
  /* ==========================================================================
  * 3. CAMERA-MATRIXWORLD JOYSTICK/WASD + UNIFIED 1:1 HERO TURNTABLE SPIN
  * ========================================================================== */
+ function extractFullCircleYawFromMesh(pm) {
+  if (!pm) return 0;
+  if (pm.quaternion) {
+   var q = pm.quaternion;
+   var sinyCosp = 2.0 * (q.w * q.y + q.x * q.z);
+   var cosyCosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z);
+   var yAngle = Math.atan2(sinyCosp, cosyCosp);
+   if (Number.isFinite(yAngle)) return yAngle;
+  }
+  return (pm.rotation && Number.isFinite(pm.rotation.y)) ? pm.rotation.y : 0;
+ }
+
+ function applyAuthoritativeTurntableQuaternion(pm, yawRad) {
+  if (!pm || !Number.isFinite(yawRad)) return;
+  var T = (p1State.worldMgr && p1State.worldMgr.THREE) || root.THREE;
+  if (T && pm.quaternion && typeof pm.quaternion.setFromAxisAngle === 'function') {
+   if (!p1State.ttUpVec) p1State.ttUpVec = new T.Vector3(0, 1, 0);
+   pm.quaternion.setFromAxisAngle(p1State.ttUpVec, yawRad);
+  } else if (pm.rotation && typeof pm.rotation.set === 'function') {
+   pm.rotation.set(0, yawRad, 0);
+  }
+ }
+
  function applyTurntableYawDelta(dYaw) {
- if (!Number.isFinite(dYaw)) return;
- p1State.ttYaw += dYaw;
- var w = resolveActiveWorld();
- var h = w && w.getLocalHero ? w.getLocalHero() : null;
- if (h) {
- h.yaw = p1State.ttYaw;
- h.prevYaw = p1State.ttYaw;
- }
- var previewMesh = findLocalPreviewMeshInScene(p1State.scene);
- if (previewMesh && previewMesh.rotation) {
- previewMesh.rotation.y = p1State.ttYaw;
- }
+  if (!Number.isFinite(dYaw)) return;
+  p1State.ttYaw += dYaw;
+  var w = resolveActiveWorld();
+  var h = w && w.getLocalHero ? w.getLocalHero() : null;
+  if (h) {
+   h.yaw = p1State.ttYaw;
+   h.prevYaw = p1State.ttYaw;
+  }
+  var previewMesh = findLocalPreviewMeshInScene(p1State.scene);
+  if (previewMesh) {
+   applyAuthoritativeTurntableQuaternion(previewMesh, p1State.ttYaw);
+  }
  }
 
  function ensurePartyGroupedNearHero(w) {
@@ -439,7 +472,9 @@
  }
  }
 
- return prevStepFn.apply(this, arguments);
+ var stepOut = prevStepFn.apply(this, arguments);
+ stabilizeSquadFormationAndDetection(this, dt);
+ return stepOut;
  };
 
  if (CWP.step) CWP.step = wrappedStep;
@@ -457,17 +492,17 @@
  ttEl.style.cursor = 'grab';
 
  var syncInitialTurntableYaw = function () {
- if (p1State.ttYawInitialized) return;
- var pm = findLocalPreviewMeshInScene(p1State.scene);
- var w = resolveActiveWorld();
- var h = w && w.getLocalHero ? w.getLocalHero() : null;
- if (pm && pm.rotation) {
- p1State.ttYaw = pm.rotation.y || 0;
- p1State.ttYawInitialized = true;
- } else if (h) {
- p1State.ttYaw = h.yaw || 0;
- p1State.ttYawInitialized = true;
- }
+  if (p1State.ttYawInitialized) return;
+  var w = resolveActiveWorld();
+  var h = w && w.getLocalHero ? w.getLocalHero() : null;
+  var pm = findLocalPreviewMeshInScene(p1State.scene);
+  if (h && Number.isFinite(h.yaw)) {
+   p1State.ttYaw = h.yaw;
+   p1State.ttYawInitialized = true;
+  } else if (pm) {
+   p1State.ttYaw = extractFullCircleYawFromMesh(pm);
+   p1State.ttYawInitialized = true;
+  }
  };
 
  var startSpin = function (clientX, pointerId) {
@@ -503,16 +538,17 @@
  ttEl.style.cursor = 'grab';
  };
 
- /* Capture-phase Pointer Events cover Mouse, Pen, and Modern Mobile Touch */
- ttEl.addEventListener('pointerdown', function (e) {
- if (!isStartMenuOpen()) return;
- if (e.target && e.target.closest && e.target.closest('button, input, select, a')) return;
- e.preventDefault();
- e.stopImmediatePropagation();
- startSpin(e.clientX, e.pointerId);
- if (ttEl.setPointerCapture && e.pointerId !== undefined) {
- try { ttEl.setPointerCapture(e.pointerId); } catch (_) {}
- }
+ /* Capture-phase Pointer Events cover Mouse, Pen, and Modern Mobile Touch across the whole center stage */
+ var pgScreenEl = document.getElementById('pregame-start-screen') || ttEl;
+ pgScreenEl.addEventListener('pointerdown', function (e) {
+  if (!isStartMenuOpen()) return;
+  if (e.target && e.target.closest && e.target.closest('button, input, select, textarea, a, .pg-col')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  startSpin(e.clientX, e.pointerId);
+  if (ttEl.setPointerCapture && e.pointerId !== undefined) {
+   try { ttEl.setPointerCapture(e.pointerId); } catch (_) {}
+  }
  }, true);
 
  root.addEventListener('pointermove', function (e) {
@@ -792,7 +828,110 @@
  '.v100-en-bar { width: 100%; height: 5px; background: rgba(255,255,255,0.14); border-radius: 3px; overflow: hidden; margin-top: 2px; }',
  '.v100-en-fill { height: 100%; background: linear-gradient(90deg, #991b1b, #ef4444, #f87171); }',
 
- /* 4. Painted Gear Item Thumbnails */
+ /* 4. Stage 1B Flank-Fanning Combat Numbers & Curved Gold ESO Weave Rhythm Arc */
+ '.fct-item.v100-fct-crit {',
+ ' font-size: 16.5px !important; letter-spacing: 0.4px; color: #fde047 !important;',
+ ' text-shadow: 0 0 10px rgba(250,204,21,0.85), 0 2px 5px #000 !important;',
+ '}',
+ '.fct-item.v100-fct-heal {',
+ ' font-size: 14px !important; color: #4ade80 !important;',
+ ' text-shadow: 0 0 8px rgba(74,222,128,0.7), 0 2px 4px #000 !important;',
+ '}',
+ '.fct-item.v100-fct-hit {',
+ ' font-size: 13.5px !important; color: #ff4d4f !important;',
+ ' text-shadow: 0 0 8px rgba(239,68,68,0.75), 0 2px 4px #000 !important;',
+ '}',
+ '#v100-weave-rhythm-hud {',
+ ' position: fixed; left: calc(50% + 44px); top: 50%; transform: translateY(-50%);',
+ ' width: 88px; height: 112px; pointer-events: none; z-index: 8;',
+ ' opacity: 0; transition: opacity 0.14s ease;',
+ ' display: flex; align-items: center; justify-content: flex-start;',
+ '}',
+ '@media (max-width: 900px) {',
+ ' #v100-weave-rhythm-hud { left: calc(50% + 28px); top: 48%; transform: translateY(-50%) scale(0.92); }',
+ '}',
+ '#v100-weave-rhythm-hud.active { opacity: 1; }',
+ '#v100-weave-rhythm-hud .v100-wv-lbl {',
+ ' position: absolute; left: 30px; top: 50%; transform: translateY(-50%);',
+ ' font-size: 9px; font-weight: 900; letter-spacing: 0.45px; white-space: nowrap;',
+ ' color: #fef08a; text-shadow: 0 1px 4px #000, 0 0 8px rgba(250,204,21,0.65);',
+ ' background: rgba(10, 8, 20, 0.76); border: 1px solid rgba(250,204,21,0.55);',
+ ' border-radius: 6px; padding: 2px 5px;',
+ '}',
+ '#v100-weave-rhythm-hud.surge .v100-wv-lbl {',
+ ' color: #bbf7d0; border-color: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,0.55);',
+ '}',
+
+ /* 5. Stage 3B Gothic Stonework & Gold-Filigree Target/Boss Crest (#boss-hud) */
+ '#boss-hud {',
+ ' width: min(306px, 35vw) !important; padding: 8px 11px 8px 13px !important;',
+ ' background: linear-gradient(175deg, #211b17 0%, #14111d 55%, #1d1613 100%) !important;',
+ ' border: 2px solid #c9a24b !important; border-radius: 11px !important;',
+ ' box-shadow: 0 8px 24px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,248,220,0.22), inset 0 0 18px rgba(153,27,27,0.32) !important;',
+ '}',
+ '#boss-hud::before {',
+ ' content: ""; position: absolute; inset: 2px; border: 1px solid rgba(250,204,21,0.26);',
+ ' border-radius: 8px; pointer-events: none;',
+ '}',
+ '#v100-boss-crest-top {',
+ ' display: flex; align-items: center; gap: 8px; margin-bottom: 4px; position: relative; z-index: 1;',
+ '}',
+ '.v100-boss-lv-diamond {',
+ ' width: 25px; height: 25px; transform: rotate(45deg); flex-shrink: 0;',
+ ' background: linear-gradient(135deg, #7f1d1d, #3b0613); border: 1.5px solid #fde047;',
+ ' display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.8);',
+ '}',
+ '.v100-boss-lv-diamond span {',
+ ' transform: rotate(-45deg); font-size: 9.5px; font-weight: 900; color: #fef08a;',
+ '}',
+ '#v100-boss-archetype-sub {',
+ ' font-size: 8.8px; font-weight: 800; color: #d6c5a3; letter-spacing: 0.45px; text-transform: uppercase;',
+ '}',
+ '#boss-hud #boss-hp-fill {',
+ ' background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 55%, #f87171 100%) !important;',
+ ' box-shadow: inset 0 1px 0 rgba(255,255,255,0.32);',
+ '}',
+ '#boss-hud .bar-track {',
+ ' height: 10px !important; border: 1px solid rgba(212,175,55,0.36); background: rgba(6,5,12,0.85) !important;',
+ ' position: relative;',
+ '}',
+
+ /* 6. Stage 3B Skills Tome Dual-Bar Switcher & Visual 5-Slot Loadout Strip */
+ '.v100-sk-bar-tabs {',
+ ' display: flex; gap: 6px; width: 100%; margin-bottom: 6px; flex-wrap: wrap;',
+ '}',
+ '.v100-sk-bar-tab {',
+ ' flex: 1; min-width: 155px; padding: 7px 10px !important; font-size: 11px !important;',
+ ' display: flex; align-items: center; justify-content: space-between; border-radius: 9px !important;',
+ '}',
+ '.v100-sk-5slot-grid {',
+ ' display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%;',
+ '}',
+ '@media (max-width: 600px) {',
+ ' .v100-sk-5slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
+ '}',
+ '.v100-sk-slot-card {',
+ ' background: rgba(13, 12, 26, 0.92); border: 1px solid rgba(212,175,55,0.42); border-radius: 8px;',
+ ' padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0;',
+ '}',
+ '.v100-sk-slot-card.ult { border-color: #c084fc; background: rgba(38, 14, 78, 0.72); }',
+ '.v100-sk-sec-banner {',
+ ' grid-column: 1 / -1; padding: 5px 9px; border-radius: 7px; font-size: 10.5px; font-weight: 900;',
+ ' letter-spacing: 0.5px; background: linear-gradient(90deg, rgba(120,53,15,0.45), rgba(15,23,42,0.85));',
+ ' border-left: 3.5px solid #facc15; color: #fef08a; margin-top: 2px;',
+ '}',
+ '.v100-upg-badge {',
+ ' display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 5px;',
+ ' background: rgba(6, 95, 70, 0.90); border: 1px solid #4ade80; color: #bbf7d0;',
+ ' font-size: 8.8px; font-weight: 900; margin-left: 5px; white-space: nowrap;',
+ '}',
+ '#v100-gd-wallet-bar {',
+ ' display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;',
+ ' padding: 6px 9px; border-radius: 9px; background: linear-gradient(90deg, rgba(66,32,6,0.48), rgba(15,23,42,0.92));',
+ ' border: 1px solid rgba(250,204,21,0.52); font-size: 10.5px; font-weight: 800;',
+ '}',
+
+ /* 7. Painted Gear Item Thumbnails */
  '.v100-item-thumb {',
  ' width: 34px; height: 34px; border-radius: 6px; flex-shrink: 0;',
  ' border: 1px solid rgba(250,204,21,0.5); box-shadow: 0 2px 6px rgba(0,0,0,0.65);',
@@ -863,6 +1002,11 @@
  btns[bi].style.backgroundImage = '';
  }
  }
+
+ applyCustomCompanionNamesToParty(w, ss);
+ upgradeGothicBossTargetHud();
+ syncGearDrawerGoldWalletAndUpgradeBadges();
+ ensureCustomSquadNamingBarOnStartMenu();
 
  /* 5C. Paint Gear Item Thumbnails inside Gear & Vault Drawer */
  var gd = document.getElementById('gear-drawer');
@@ -1159,10 +1303,10 @@
 
    var menuOpen = isStartMenuOpen();
 
-   /* Apply authoritative Start Menu Turntable yaw directly to preview mesh right before WebGL render! */
+   /* Apply unclamped 360-deg Quaternion Turntable yaw directly to preview mesh & localHero right before WebGL render! */
    if (menuOpen && scene) {
     var pm = findLocalPreviewMeshInScene(scene);
-    if (pm && pm.rotation) {
+    if (pm) {
      var curCls = pm.userData && pm.userData.classId ? String(pm.userData.classId) : '';
      if (curCls && p1State.ttLastClassId && curCls !== p1State.ttLastClassId) {
       p1State.ttYaw = 0;
@@ -1170,10 +1314,13 @@
      }
      if (curCls) p1State.ttLastClassId = curCls;
      if (!p1State.ttYawInitialized) {
-      p1State.ttYaw = pm.rotation.y || 0;
+      p1State.ttYaw = extractFullCircleYawFromMesh(pm);
       p1State.ttYawInitialized = true;
      }
-     pm.rotation.y = p1State.ttYaw;
+     var wMenu = resolveActiveWorld();
+     var hMenu = wMenu && wMenu.getLocalHero ? wMenu.getLocalHero() : null;
+     if (hMenu) { hMenu.yaw = p1State.ttYaw; hMenu.prevYaw = p1State.ttYaw; }
+     applyAuthoritativeTurntableQuaternion(pm, p1State.ttYaw);
     }
    }
 
@@ -1195,13 +1342,15 @@
    updateEnemyReadabilityRingsAndPlates(this.THREE || root.THREE, scene, camera, clockSec);
    reprojectAllyPillsToTerrainHeight(this.THREE || root.THREE, camera);
 
-   /* Re-assert preview mesh yaw after prevRender in case an inner render hook overwrote mesh.rotation.y */
+   /* Re-assert unclamped 360-deg quaternion yaw after prevRender + step Flank FCT & ESO Weave Arc */
    if (menuOpen && scene && p1State.ttYawInitialized) {
     var pmPost = findLocalPreviewMeshInScene(scene);
-    if (pmPost && pmPost.rotation) {
-     pmPost.rotation.y = p1State.ttYaw;
+    if (pmPost) {
+     applyAuthoritativeTurntableQuaternion(pmPost, p1State.ttYaw);
     }
    }
+   stepFlankFanningFctAndWeaveArc(now);
+   suppressDistantOverlandBossHud();
 
    if (now - p1State.lastUiTickMs >= 80) {
     p1State.lastUiTickMs = now;
@@ -1373,37 +1522,445 @@
  /* ==========================================================================
   * 8. BUG-VF4-06..10 UNIFIED CONTEXT PILL, QUEST/BAR GUARD, NORTH CAM & FCT Y
   * ========================================================================== */
+ function shortestAngleStep(fromRad, toRad, t) {
+  var diff = ((toRad - fromRad + Math.PI) % (Math.PI * 2));
+  if (diff < 0) diff += Math.PI * 2;
+  diff -= Math.PI;
+  return fromRad + diff * Math.min(1.0, Math.max(0.0, t));
+ }
+
+ function getHeroOverlandLockRange(lh) {
+  var wId = (lh && lh.weaponId) ? String(lh.weaponId) : '';
+  var isRanged = (wId.indexOf('staff') >= 0 || wId.indexOf('rod') >= 0 || wId.indexOf('bow') >= 0);
+  return isRanged ? 22.5 : 18.0;
+ }
+
+ function pickBestEnemyInDetectionCone(w, lh, maxRange) {
+  if (!w || !lh || !Array.isArray(w.enemies)) return null;
+  var cam = p1State.camera;
+  var fx = Math.sin(lh.yaw || 0), fz = Math.cos(lh.yaw || 0);
+  if (cam && cam.matrixWorld && cam.matrixWorld.elements) {
+   var me = cam.matrixWorld.elements;
+   var cfx = -me[8], cfz = -me[10];
+   var cLen = Math.hypot(cfx, cfz);
+   if (cLen > 0.001) { fx = cfx / cLen; fz = cfz / cLen; }
+  }
+  var best = null;
+  var bestScore = -1e9;
+  for (var i = 0; i < w.enemies.length; i++) {
+   var en = w.enemies[i];
+   if (!en || en.hp <= 0) continue;
+   var dx = (en.x || 0) - (lh.x || 0);
+   var dz = (en.z || 0) - (lh.z || 0);
+   var dist = Math.hypot(dx, dz);
+   var lim = (en.maxHp > 0 && en.hp < en.maxHp * 0.995) ? Math.max(maxRange, 25.0) : maxRange;
+   if (dist > lim) continue;
+   var dot = dist > 0.05 ? ((dx / dist) * fx + (dz / dist) * fz) : 1.0;
+   /* Reject targets behind camera unless within immediate 5.5m melee threat */
+   if (dot < -0.25 && dist > 5.5) continue;
+   var score = dot * 12.0 - dist * 0.65 + (en.isBoss ? 3.5 : 0);
+   if (score > bestScore) {
+    bestScore = score;
+    best = en;
+   }
+  }
+  return best;
+ }
+
+ function suppressDistantOverlandBossHud() {
+  if (typeof document === 'undefined') return;
+  var w = resolveActiveWorld();
+  if (!w || w.zone !== 'CAMP') return;
+  var bossHud = document.getElementById('boss-hud');
+  if (!bossHud || !bossHud.classList.contains('active')) return;
+  var lh = w.getLocalHero ? w.getLocalHero() : null;
+  if (!lh || !Array.isArray(w.enemies)) return;
+
+  /* Mirror lfg_render_hud.js target lookup and hide if it grabbed a distant unengaged Field Boss (> 24m) */
+  var shown = null;
+  for (var i = 0; i < w.enemies.length; i++) {
+   if (w.enemies[i] && w.enemies[i].isBoss && w.enemies[i].hp > 0) { shown = w.enemies[i]; break; }
+  }
+  if (!shown && w.selectedUnitId) {
+   for (var j = 0; j < w.enemies.length; j++) {
+    if (w.enemies[j] && w.enemies[j].id === w.selectedUnitId && w.enemies[j].hp > 0) { shown = w.enemies[j]; break; }
+   }
+  }
+  if (!shown) return;
+  var d = Math.hypot((shown.x || 0) - (lh.x || 0), (shown.z || 0) - (lh.z || 0));
+  var damaged = (shown.maxHp > 0 && shown.hp < shown.maxHp * 0.995);
+  if (d > (damaged ? 28.0 : 22.5)) {
+   bossHud.classList.remove('active');
+  }
+ }
+
+ function installOverlandDetectionLockGuards() {
+  var Eng = root.LFGEngine;
+  var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+  if (!CWP || CWP.__v100DetectionConeInstalled) return;
+  CWP.__v100DetectionConeInstalled = true;
+
+  if (typeof CWP.setHardLockTarget === 'function') {
+   var origHardLock = CWP.setHardLockTarget;
+   CWP.setHardLockTarget = function (enemyId) {
+    if (this.zone === 'CAMP' && Array.isArray(this.enemies)) {
+     var lh = this.getLocalHero ? this.getLocalHero() : null;
+     if (lh) {
+      var maxR = getHeroOverlandLockRange(lh) + 2.5;
+      var cand = null;
+      for (var i = 0; i < this.enemies.length; i++) {
+       if (this.enemies[i] && this.enemies[i].id === enemyId) { cand = this.enemies[i]; break; }
+      }
+      if (cand && Math.hypot((cand.x || 0) - (lh.x || 0), (cand.z || 0) - (lh.z || 0)) > maxR) {
+       var near = pickBestEnemyInDetectionCone(this, lh, maxR);
+       if (!near) return false;
+       enemyId = near.id;
+      }
+     }
+    }
+    return origHardLock.call(this, enemyId);
+   };
+  }
+
+  if (typeof CWP.performPrimaryAction === 'function') {
+   var origPrimaryAct = CWP.performPrimaryAction;
+   CWP.performPrimaryAction = function (hero, isAuto) {
+    var lh = hero || (this.getLocalHero ? this.getLocalHero() : null);
+    if (this.zone === 'CAMP' && lh && lh.isLocal && lh.classId !== 'sanctum_cleric' && Array.isArray(this.enemies)) {
+     var maxR = getHeroOverlandLockRange(lh);
+     var curSel = null;
+     for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      if (e && e.hp > 0 && (e.id === this.hardLockedEnemyId || e.id === this.selectedUnitId)) { curSel = e; break; }
+     }
+     if (curSel) {
+      var dCur = Math.hypot((curSel.x || 0) - (lh.x || 0), (curSel.z || 0) - (lh.z || 0));
+      var allowD = (curSel.maxHp > 0 && curSel.hp < curSel.maxHp * 0.995) ? 26.5 : maxR;
+      if (dCur > allowD) {
+       if (this.hardLockedEnemyId === curSel.id && typeof this.clearHardLock === 'function') this.clearHardLock();
+       if (this.selectedUnitId === curSel.id) this.selectedUnitId = null;
+       curSel = null;
+      }
+     }
+     if (!curSel) {
+      var conePick = pickBestEnemyInDetectionCone(this, lh, maxR);
+      if (conePick) {
+       this.selectedUnitId = conePick.id;
+      } else {
+       /* Temporarily hide out-of-range overland mobs so base engine swings cleanly in front without locking 80m away */
+       var savedEnemies = this.enemies;
+       this.enemies = savedEnemies.filter(function (en) {
+        return en && en.hp > 0 && Math.hypot((en.x || 0) - (lh.x || 0), (en.z || 0) - (lh.z || 0)) <= maxR;
+       });
+       try {
+        return origPrimaryAct.apply(this, arguments);
+       } finally {
+        this.enemies = savedEnemies;
+       }
+      }
+     }
+    }
+    return origPrimaryAct.apply(this, arguments);
+   };
+  }
+ }
+
+ function stabilizeSquadFormationAndDetection(w, rawDt) {
+  if (!w || w.pausedByStartMenu) return;
+  var lh = w.getLocalHero ? w.getLocalHero() : null;
+  if (!lh) return;
+  var stepDt = Math.min(0.08, Math.max(0.016, Number(rawDt) || 0.05));
+
+  /* 1. Enforce 18m-22.5m Overland Enemy Detection & Release Distant Stale Locks */
+  if (w.zone === 'CAMP' && Array.isArray(w.enemies)) {
+   var maxR = getHeroOverlandLockRange(lh);
+   var anyNearbyThreat = false;
+   for (var ei = 0; ei < w.enemies.length; ei++) {
+    var en = w.enemies[ei];
+    if (!en || en.hp <= 0) continue;
+    var dEn = Math.hypot((en.x || 0) - (lh.x || 0), (en.z || 0) - (lh.z || 0));
+    var engagedLim = (en.maxHp > 0 && en.hp < en.maxHp * 0.995) ? 26.5 : maxR;
+    if (dEn <= engagedLim) anyNearbyThreat = true;
+    if (dEn > engagedLim) {
+     if (w.hardLockedEnemyId === en.id && typeof w.clearHardLock === 'function') w.clearHardLock();
+     if (w.selectedUnitId === en.id) w.selectedUnitId = null;
+    }
+   }
+   if (w.inCombat && !w.isSparring && !anyNearbyThreat) {
+    w.inCombat = false;
+   }
+  }
+
+  /* 2. Smooth Velocity-Damped AI Companion Formation & Anti-Scatter Combat Leash in CAMP */
+  if (w.zone !== 'CAMP' || !Array.isArray(w.party) || w.party.length < 2) return;
+  var OW = root.LFGOpenWorld;
+  var limit = (OW && OW.PLAYABLE_LIMIT) || 123.5;
+  var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+
+  var heroMoveSpd = Math.hypot(lh.vx || 0, lh.vz || 0);
+  if (p1State.squadHeadingYaw === null || !Number.isFinite(p1State.squadHeadingYaw)) {
+   p1State.squadHeadingYaw = lh.yaw || 0;
+  } else if (heroMoveSpd > 0.35) {
+   var travelHeading = Math.atan2(lh.vx || 0, lh.vz || 0);
+   p1State.squadHeadingYaw = shortestAngleStep(p1State.squadHeadingYaw, travelHeading, Math.min(1.0, stepDt * 4.2));
+  }
+
+  var formYaw = p1State.squadHeadingYaw;
+  var backX = -Math.sin(formYaw), backZ = -Math.cos(formYaw);
+  var rightX = Math.cos(formYaw), rightZ = -Math.sin(formYaw);
+  var flankLat = [-2.25, 2.25, 0.0];
+  var flankBack = [2.45, 2.45, 3.65];
+  var sIdx = 0;
+
+  for (var pi = 0; pi < w.party.length; pi++) {
+   var m = w.party[pi];
+   if (!m || m.isLocal || m.hp <= 0) continue;
+   var cs = p1State.compSmooth[m.id];
+   if (!cs || !Number.isFinite(cs.x) || !Number.isFinite(cs.z)) {
+    cs = { x: m.x || lh.x || 0, z: m.z || lh.z || 0, vx: 0, vz: 0, yaw: m.yaw || formYaw };
+    p1State.compSmooth[m.id] = cs;
+   }
+
+   var lat = flankLat[sIdx % 3];
+   var bDist = flankBack[sIdx % 3];
+   sIdx++;
+
+   if (!w.inCombat) {
+    var gx = Math.max(-limit, Math.min(limit, (lh.x || 0) + backX * bDist + rightX * lat));
+    var gz = Math.max(-limit, Math.min(limit, (lh.z || 0) + backZ * bDist + rightZ * lat));
+    var dx = gx - cs.x;
+    var dz = gz - cs.z;
+    var dGoal = Math.hypot(dx, dz);
+
+    m.prevX = cs.x;
+    m.prevZ = cs.z;
+    m.prevYaw = cs.yaw;
+
+    if (dGoal > 22.0) {
+     cs.x = gx; cs.z = gz; cs.vx = 0; cs.vz = 0; cs.yaw = lh.yaw || formYaw;
+    } else if (dGoal > 0.32) {
+     var maxFollowSpd = lh.activeMountId ? 9.4 : 6.0;
+     var desiredSpd = Math.min(maxFollowSpd, dGoal * 3.1);
+     var tvx = (dx / dGoal) * desiredSpd;
+     var tvz = (dz / dGoal) * desiredSpd;
+     var accel = Math.min(1.0, stepDt * 9.5);
+     cs.vx += (tvx - cs.vx) * accel;
+     cs.vz += (tvz - cs.vz) * accel;
+     cs.x += cs.vx * stepDt;
+     cs.z += cs.vz * stepDt;
+     var curSpd = Math.hypot(cs.vx, cs.vz);
+     if (curSpd > 0.22) {
+      var wantYaw = Math.atan2(cs.vx, cs.vz);
+      cs.yaw = shortestAngleStep(cs.yaw, wantYaw, Math.min(1.0, stepDt * 10.0));
+     }
+    } else {
+     cs.vx *= Math.exp(-10.0 * stepDt);
+     cs.vz *= Math.exp(-10.0 * stepDt);
+     if (Math.hypot(cs.vx, cs.vz) < 0.05) { cs.vx = 0; cs.vz = 0; }
+     cs.x += cs.vx * stepDt;
+     cs.z += cs.vz * stepDt;
+     cs.yaw = shortestAngleStep(cs.yaw, lh.yaw || formYaw, Math.min(1.0, stepDt * 5.5));
+    }
+
+    if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+     var colOut = OW.resolveOpenWorldColliders(regId, cs.x, cs.z, 0.42);
+     cs.x = colOut.x;
+     cs.z = colOut.z;
+    }
+    m.x = cs.x;
+    m.z = cs.z;
+    m.vx = cs.vx;
+    m.vz = cs.vz;
+    m.yaw = cs.yaw;
+   } else {
+    /* In Combat: Tether AI companions within 14.5m of player so nobody scatters across the 260m map! */
+    var dFromHero = Math.hypot((m.x || 0) - (lh.x || 0), (m.z || 0) - (lh.z || 0));
+    if (dFromHero > 14.5) {
+     var pullRatio = 13.2 / dFromHero;
+     m.prevX = m.x;
+     m.prevZ = m.z;
+     m.x = (lh.x || 0) + ((m.x || 0) - (lh.x || 0)) * pullRatio;
+     m.z = (lh.z || 0) + ((m.z || 0) - (lh.z || 0)) * pullRatio;
+     var nearHostile = pickBestEnemyInDetectionCone(w, lh, 18.5);
+     if (nearHostile) m.targetId = nearHostile.id;
+    }
+    m.prevYaw = cs.yaw;
+    cs.yaw = shortestAngleStep(cs.yaw, Number.isFinite(m.yaw) ? m.yaw : cs.yaw, Math.min(1.0, stepDt * 11.0));
+    m.yaw = cs.yaw;
+    cs.x = m.x;
+    cs.z = m.z;
+    cs.vx = m.vx || 0;
+    cs.vz = m.vz || 0;
+   }
+  }
+ }
+
  function ensureTerrainGroundedFctCallback(w) {
   if (!w || !w.callbacks || w.callbacks.__v100TerrainFctWrapped) return;
   if (typeof w.callbacks.onFct !== 'function') return;
   w.callbacks.__v100TerrainFctWrapped = true;
   var prevOnFct = w.callbacks.onFct;
+
   w.callbacks.onFct = function (xOrEv, y, z, text, color, kind) {
    var OW = root.LFGOpenWorld;
+   var isObj = !!(xOrEv && typeof xOrEv === 'object');
+   var evKind = isObj ? String(xOrEv.kind || '') : String(kind || '');
+   var evText = isObj ? String(xOrEv.text || '') : String(text || '');
+   var evCol  = isObj ? String(xOrEv.color || '') : String(color || '');
+
+   var isDialogue = evText.indexOf(': "') >= 0;
+   var isEnemyHit = (evKind === 'ENEMY_HIT_PLAYER' || evCol === '#ff3b30');
+   var isHeal     = (evKind === 'HEAL_BURST' || evKind === 'SELF_HEAL_LIGHT' || evCol === '#4ade80' || evCol === '#bbf7d0');
+   var isCrit     = (evKind === 'PLAYER_CRIT' || evText.indexOf('!') >= 0 || evText.indexOf('CRIT') >= 0);
+
+   p1State.fctLaneSeq = (p1State.fctLaneSeq + 1) % 6;
+   var flankDir = isEnemyHit ? -1 : ((p1State.fctLaneSeq % 2 === 0) ? 1 : -1);
+   var laneIdx  = p1State.fctLaneSeq % 3;
+
+   /* Slight world-space camera-right flank nudge so numbers spawn beside the silhouette, not over the chest */
+   var camRightX = 1, camRightZ = 0;
+   if (p1State.camera && p1State.camera.matrixWorld && p1State.camera.matrixWorld.elements) {
+    var me = p1State.camera.matrixWorld.elements;
+    var rl = Math.hypot(me[0], me[2]) || 1;
+    camRightX = me[0] / rl;
+    camRightZ = me[2] / rl;
+   }
+   var worldNudge = isDialogue ? 0 : (flankDir * (0.38 + laneIdx * 0.14));
+
+   var gy = 0;
    if (w.zone === 'CAMP' && OW && typeof OW.getWalkableSurfaceHeight === 'function') {
     var regId = w.currentRegionId || (OW.state && OW.state.activeRegionId) || 'REG_01_ASHENHOLD_BASIN';
     var offX = (OW.state && OW.state.inShiftedStep) ? (OW.state.shiftOffX || 0) : 0;
     var offZ = (OW.state && OW.state.inShiftedStep) ? (OW.state.shiftOffZ || 0) : 0;
-    if (xOrEv && typeof xOrEv === 'object') {
-     var tx = (Number(xOrEv.x) || 0) + offX;
-     var tz = (Number(xOrEv.z) || 0) + offZ;
-     var gy = OW.getWalkableSurfaceHeight(regId, tx, tz);
-     if (Number.isFinite(gy) && !xOrEv.__v100Yifted) {
-      var clonedEv = Object.assign({}, xOrEv, {
-       y: (xOrEv.y !== undefined ? Number(xOrEv.y) : 1.5) + gy,
-       __v100Yifted: true
-      });
-      return prevOnFct.call(this, clonedEv, y, z, text, color, kind);
-     }
-    } else if (typeof xOrEv === 'number') {
-     var gyNum = OW.getWalkableSurfaceHeight(regId, xOrEv + offX, (Number(z) || 0) + offZ);
-     if (Number.isFinite(gyNum)) {
-      return prevOnFct.call(this, xOrEv, (y !== undefined ? Number(y) : 1.5) + gyNum, z, text, color, kind);
-     }
+    var wx0 = isObj ? (Number(xOrEv.x) || 0) : (Number(xOrEv) || 0);
+    var wz0 = isObj ? (Number(xOrEv.z) || 0) : (Number(z) || 0);
+    var gSample = OW.getWalkableSurfaceHeight(regId, wx0 + offX, wz0 + offZ);
+    if (Number.isFinite(gSample)) gy = gSample;
+   }
+
+   var out;
+   if (isObj) {
+    var clonedEv = Object.assign({}, xOrEv, {
+     x: (Number(xOrEv.x) || 0) + camRightX * worldNudge,
+     y: (xOrEv.y !== undefined ? Number(xOrEv.y) : 1.5) + (xOrEv.__v100Yifted ? 0 : gy),
+     z: (Number(xOrEv.z) || 0) + camRightZ * worldNudge,
+     __v100Yifted: true
+    });
+    out = prevOnFct.call(this, clonedEv, y, z, text, color, kind);
+   } else if (typeof xOrEv === 'number') {
+    out = prevOnFct.call(
+     this,
+     xOrEv + camRightX * worldNudge,
+     (y !== undefined ? Number(y) : 1.5) + gy,
+     (Number(z) || 0) + camRightZ * worldNudge,
+     text, color, kind
+    );
+   } else {
+    out = prevOnFct.apply(this, arguments);
+   }
+
+   if (!isDialogue && typeof document !== 'undefined') {
+    var layer = document.getElementById('fct-layer');
+    var lastEl = layer && layer.lastElementChild;
+    if (lastEl && !lastEl.__v100FlankMeta) {
+     lastEl.__v100FlankMeta = {
+      bornMs: Date.now(),
+      dir: flankDir,
+      lane: laneIdx,
+      isCrit: isCrit && !isEnemyHit && !isHeal,
+      isHeal: isHeal,
+      isEnemyHit: isEnemyHit
+     };
+     if (isCrit && !isEnemyHit && !isHeal) lastEl.classList.add('v100-fct-crit');
+     else if (isHeal) lastEl.classList.add('v100-fct-heal');
+     else if (isEnemyHit) lastEl.classList.add('v100-fct-hit');
     }
    }
-   return prevOnFct.apply(this, arguments);
+   return out;
   };
+ }
+
+ function ensureWeaveRhythmArcDom() {
+  if (p1State.weaveHudEl || typeof document === 'undefined') return p1State.weaveHudEl;
+  var hudRoot = document.getElementById('hud-root') || document.body;
+  if (!hudRoot) return null;
+
+  var wrap = document.createElement('div');
+  wrap.id = 'v100-weave-rhythm-hud';
+  wrap.innerHTML =
+   '<svg viewBox="0 0 64 108" width="64" height="108" style="overflow:visible;">' +
+   ' <path d="M 14 14 A 44 44 0 0 1 14 94" fill="none" stroke="rgba(15,23,42,0.72)" stroke-width="6.5" stroke-linecap="round"/>' +
+   ' <path id="v100-weave-arc-fill" d="M 14 14 A 44 44 0 0 1 14 94" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="104" stroke-dashoffset="104" style="filter:drop-shadow(0 0 6px rgba(250,204,21,0.85));"/>' +
+   '</svg>' +
+   '<div class="v100-wv-lbl" id="v100-weave-arc-lbl">WEAVE [1-4]</div>';
+  hudRoot.appendChild(wrap);
+  p1State.weaveHudEl = wrap;
+  p1State.weaveArcPath = document.getElementById('v100-weave-arc-fill');
+  p1State.weaveLblEl = document.getElementById('v100-weave-arc-lbl');
+  return wrap;
+ }
+
+ function stepFlankFanningFctAndWeaveArc(nowMs) {
+  if (typeof document === 'undefined') return;
+
+  /* 1. Animate Parabolic Left/Right Flank-Fanning Combat Numbers */
+  var fctLayer = document.getElementById('fct-layer');
+  if (fctLayer && fctLayer.children && fctLayer.children.length > 0) {
+   var kids = fctLayer.children;
+   for (var i = 0; i < kids.length; i++) {
+    var el = kids[i];
+    var m = el && el.__v100FlankMeta;
+    if (!m) continue;
+    var t = Math.min(1.0, Math.max(0.0, (nowMs - m.bornMs) / 1050.0));
+    var dx, dy, sc = 1.0;
+    if (m.isEnemyHit) {
+     dx = -54 - m.lane * 14 - t * 30;
+     dy = 16 + m.lane * 11 + t * 26;
+    } else if (m.isHeal) {
+     dx = m.dir * (38 + m.lane * 14 + t * 34);
+     dy = -12 - Math.sin(t * Math.PI * 0.78) * 28;
+    } else {
+     dx = m.dir * (48 + m.lane * 18 + Math.pow(t, 0.72) * 58);
+     dy = (m.lane - 1) * 12 - Math.sin(t * Math.PI * 0.82) * 32;
+     if (m.isCrit) {
+      sc = t < 0.18 ? (1.0 + (t / 0.18) * 0.32) : Math.max(1.04, 1.32 - (t - 0.18) * 0.35);
+     }
+    }
+    el.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px)) scale(' + sc.toFixed(2) + ')';
+   }
+  }
+
+  /* 2. Update Curved Gold ESO Weave Rhythm Crescent */
+  var w = resolveActiveWorld();
+  var hud = ensureWeaveRhythmArcDom();
+  if (!hud || !p1State.weaveArcPath || !p1State.weaveLblEl) return;
+  if (!w || isStartMenuOpen()) {
+   hud.classList.remove('active', 'surge');
+   return;
+  }
+  var lh = w.getLocalHero ? w.getLocalHero() : null;
+  var wvWin = (lh && Number(lh.__v086WeaveWindow)) || 0;
+  var wvSurge = (lh && Number(lh.__v086WeaveSurgeSec)) || 0;
+  var isCleric = !!(lh && lh.classId === 'sanctum_cleric');
+
+  if (wvSurge > 0.65) {
+   hud.classList.add('active', 'surge');
+   p1State.weaveArcPath.setAttribute('stroke', '#4ade80');
+   p1State.weaveArcPath.setAttribute('stroke-dashoffset', '0');
+   var sTxt = isCleric ? 'WEAVE MEND +15%' : 'PERFECT WEAVE +15%';
+   if (p1State.weaveLblEl.textContent !== sTxt) p1State.weaveLblEl.textContent = sTxt;
+  } else if (wvWin > 0.02) {
+   hud.classList.add('active');
+   hud.classList.remove('surge');
+   var frac = Math.min(1.0, Math.max(0.0, wvWin / 0.78));
+   var dashOff = (104.0 * (1.0 - frac)).toFixed(1);
+   p1State.weaveArcPath.setAttribute('stroke', '#facc15');
+   p1State.weaveArcPath.setAttribute('stroke-dashoffset', dashOff);
+   var wTxt = isCleric ? 'WEAVE MEND [1-4]' : 'WEAVE NOW [1-4]';
+   if (p1State.weaveLblEl.textContent !== wTxt) p1State.weaveLblEl.textContent = wTxt;
+  } else {
+   hud.classList.remove('active', 'surge');
+  }
  }
 
  function reprojectAllyPillsToTerrainHeight(THREE, camera) {
@@ -1675,6 +2232,448 @@
   }
  }
 
+ 
+ /* ==========================================================================
+  * 9. STAGE 3B: GOTHIC TARGET CREST, SKILLS BAR TABS + RESPEC, GOLD & SQUAD UX
+  * ========================================================================== */
+ var SQUAD_LORE_POOL = {
+  ironclad_vanguard: ['Garrick Iron-Bell', 'Ser Vaelen', 'Bram Ash-Shield', 'Torin Highward', 'Dame Astrid'],
+  sanctum_cleric:    ['Sister Elara', 'Votary Lyra', 'Brother Solon', 'Miriam Dawn-Bell', 'Acolyte Sera'],
+  arcane_magus:      ['Magister Vaelen', 'Caelum Star-Ash', 'Nadia Glass-Pyre', 'Orion Vel', 'Soren Ember-Writ'],
+  shadow_skirmisher: ['Kael Dusk-Runner', 'Riven Gale-Blade', 'Nyx Briar-Thorn', 'Zev Corsair', 'Aylin Swift-Step']
+ };
+
+ function applyCustomCompanionNamesToParty(w, ss) {
+  if (!w || !ss || !ss.profile || !Array.isArray(w.party)) return;
+  var map = ss.profile.customCompanionNames;
+  if (!map || typeof map !== 'object') return;
+  for (var i = 0; i < w.party.length; i++) {
+   var m = w.party[i];
+   if (!m || m.isLocal) continue;
+   var custom = map[m.classId];
+   if (custom && String(custom).trim() && m.name !== String(custom).trim()) {
+    m.name = String(custom).trim();
+   }
+  }
+ }
+
+ function ensureCustomSquadNamingBarOnStartMenu() {
+  if (typeof document === 'undefined') return;
+  var coopStatus = document.getElementById('pg-coop-status');
+  if (!coopStatus || document.getElementById('v100-squad-names-box')) return;
+
+  var box = document.createElement('div');
+  box.id = 'v100-squad-names-box';
+  box.className = 'slot-row';
+  box.style.cssText = 'flex-direction:column;align-items:stretch;gap:5px;padding:7px 8px;';
+  box.innerHTML =
+   '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+    '<strong style="font-size:10.5px;color:#fde047;">Your 3 AI Soul-Echo Squad Names</strong>' +
+    '<button type="button" class="btn" id="v100-roll-squad-names-btn" style="padding:2px 7px;font-size:9.5px;">Roll Unique Names</button>' +
+   '</div>' +
+   '<div id="v100-squad-inputs-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;"></div>';
+  coopStatus.parentNode.insertBefore(box, coopStatus.nextSibling);
+
+  var renderInputs = function () {
+   var ss = resolveActiveSaveStore();
+   if (!ss || !ss.profile) return;
+   if (!ss.profile.customCompanionNames) ss.profile.customCompanionNames = {};
+   var activeCid = ss.profile.activeClassId || 'ironclad_vanguard';
+   var grid = document.getElementById('v100-squad-inputs-grid');
+   if (!grid) return;
+
+   var defaults = {
+    ironclad_vanguard: 'Garrick',
+    sanctum_cleric: 'Elara',
+    arcane_magus: 'Vaelen',
+    shadow_skirmisher: 'Kael'
+   };
+   var roleLabels = {
+    ironclad_vanguard: 'Tank',
+    sanctum_cleric: 'Healer',
+    arcane_magus: 'Magus',
+    shadow_skirmisher: 'Skirmisher'
+   };
+
+   var offClasses = ['ironclad_vanguard', 'sanctum_cleric', 'arcane_magus', 'shadow_skirmisher'].filter(function (c) { return c !== activeCid; });
+   grid.innerHTML = offClasses.map(function (cid) {
+    var val = ss.profile.customCompanionNames[cid] || defaults[cid];
+    return '<label style="display:flex;align-items:center;gap:4px;font-size:9.5px;color:#cbd5e1;">' +
+     '<span style="width:48px;color:#fde68a;font-weight:800;">' + roleLabels[cid] + ':</span>' +
+     '<input type="text" maxlength="16" data-v100compcid="' + cid + '" value="' + esc(val) + '" ' +
+      'style="flex:1;min-width:0;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:2px 5px;font-size:10px;" />' +
+    '</label>';
+   }).join('');
+
+   grid.querySelectorAll('[data-v100compcid]').forEach(function (inp) {
+    inp.addEventListener('change', function () {
+     var curSs = resolveActiveSaveStore();
+     var curW = resolveActiveWorld();
+     if (!curSs || !curSs.profile) return;
+     if (!curSs.profile.customCompanionNames) curSs.profile.customCompanionNames = {};
+     var v = String(inp.value || '').trim();
+     var k = inp.getAttribute('data-v100compcid');
+     if (v) curSs.profile.customCompanionNames[k] = v;
+     curSs.save();
+     applyCustomCompanionNamesToParty(curW, curSs);
+    });
+   });
+  };
+
+  document.getElementById('v100-roll-squad-names-btn').addEventListener('click', function () {
+   var ss = resolveActiveSaveStore();
+   var w = resolveActiveWorld();
+   if (!ss || !ss.profile) return;
+   if (!ss.profile.customCompanionNames) ss.profile.customCompanionNames = {};
+   Object.keys(SQUAD_LORE_POOL).forEach(function (cid) {
+    var pool = SQUAD_LORE_POOL[cid];
+    ss.profile.customCompanionNames[cid] = pool[Math.floor(Math.random() * pool.length)];
+   });
+   ss.save();
+   applyCustomCompanionNamesToParty(w, ss);
+   renderInputs();
+  });
+
+  var heroList = document.getElementById('pg-hero-list');
+  if (heroList) {
+   heroList.addEventListener('click', function () { setTimeout(renderInputs, 40); });
+  }
+  setTimeout(renderInputs, 120);
+ }
+
+ function upgradeGothicBossTargetHud() {
+  if (typeof document === 'undefined') return;
+  var bossHud = document.getElementById('boss-hud');
+  if (!bossHud) return;
+
+  var nameEl = document.getElementById('boss-name-text');
+  var pctEl  = document.getElementById('boss-hp-pct');
+  if (!nameEl || !pctEl) return;
+
+  /* 9A. Inject Gothic Cathedral Crest Header Wrapper once while keeping #boss-name-text & #boss-hp-pct IDs intact! */
+  if (!document.getElementById('v100-boss-crest-top')) {
+   var origRow = nameEl.parentElement;
+   var crestTop = document.createElement('div');
+   crestTop.id = 'v100-boss-crest-top';
+   crestTop.innerHTML =
+    '<div class="v100-boss-lv-diamond"><span id="v100-boss-lv-num">1</span></div>' +
+    '<div style="flex:1;min-width:0;display:flex;flex-direction:column;">' +
+     '<div id="v100-boss-title-slot" style="display:flex;justify-content:space-between;align-items:center;gap:6px;"></div>' +
+     '<div id="v100-boss-archetype-sub">OVERLAND HOSTILE</div>' +
+    '</div>';
+   bossHud.insertBefore(crestTop, origRow);
+   var slot = document.getElementById('v100-boss-title-slot');
+   slot.appendChild(nameEl);
+   slot.appendChild(pctEl);
+   if (origRow && origRow.children.length === 0) origRow.style.display = 'none';
+   nameEl.style.fontFamily = 'Georgia, "Times New Roman", serif';
+   nameEl.style.fontSize = '12.5px';
+   nameEl.style.color = '#fffbeb';
+  }
+
+  if (!bossHud.classList.contains('active')) return;
+  var w = resolveActiveWorld();
+  if (!w || !Array.isArray(w.enemies)) return;
+
+  var target = null;
+  if (w.hardLockedEnemyId || w.selectedUnitId) {
+   var tid = w.hardLockedEnemyId || w.selectedUnitId;
+   for (var i = 0; i < w.enemies.length; i++) {
+    if (w.enemies[i] && w.enemies[i].id === tid && w.enemies[i].hp > 0) { target = w.enemies[i]; break; }
+   }
+  }
+  if (!target) {
+   for (var j = 0; j < w.enemies.length; j++) {
+    if (w.enemies[j] && w.enemies[j].isBoss && w.enemies[j].hp > 0) { target = w.enemies[j]; break; }
+   }
+  }
+  if (!target) return;
+
+  var rawNm = String(target.name || nameEl.textContent || 'Hostile');
+  var lvMatch = rawNm.match(/^Lv\.(\d+)\s+(.+)$/i);
+  var lvVal = lvMatch ? lvMatch[1] : String(target.level || 1);
+  var cleanNm = lvMatch ? lvMatch[2] : rawNm;
+
+  var lvSpan = document.getElementById('v100-boss-lv-num');
+  var subEl  = document.getElementById('v100-boss-archetype-sub');
+  if (lvSpan && lvSpan.textContent !== lvVal) lvSpan.textContent = lvVal;
+  if (nameEl.textContent !== cleanNm) nameEl.textContent = cleanNm;
+
+  if (subEl) {
+   var sh = String(target.shape || 'KNIGHT').replace(/_/g, ' ');
+   var rankTxt = target.isBoss
+    ? (w.zone === 'DUNGEON' ? 'DUNGEON SOVEREIGN BOSS' : 'REGIONAL FIELD BOSS')
+    : ('HOSTILE ' + sh);
+   if (subEl.textContent !== rankTxt) subEl.textContent = rankTxt;
+   subEl.style.color = target.isBoss ? '#fde047' : '#d6c5a3';
+  }
+ }
+
+ function computeEffectiveItemPowerScore(it, isCleric) {
+  if (!it || it.isRagtag || it.rarity === 'RAGTAG_WORN') return 0;
+  var rarBonus = { COMMON_IRON: 4, RARE_BLUE: 14, EPIC_PURPLE: 28, LEGENDARY_GOLD: 46 }[it.rarity] || 4;
+  var lvScore = (Number(it.itemLevel) || 1) * 18; /* Item Level is primary MMORPG scaling floor! */
+  var bp = Number(it.basePower) || 0;
+  var atk = Number(it.atk !== undefined ? it.atk : it.atkBonus) || 0;
+  var df = Number(it.def !== undefined ? it.def : it.defBonus) || 0;
+  var hp = Number(it.hpBonus) || 0;
+  return lvScore + rarBonus + bp + (isCleric ? atk * 1.4 : atk * 1.5) + df * 1.2 + Math.round(hp * 0.12);
+ }
+
+ function syncGearDrawerGoldWalletAndUpgradeBadges() {
+  if (typeof document === 'undefined') return;
+  var gd = document.getElementById('gear-drawer');
+  if (!gd || !gd.classList.contains('open')) return;
+  var ss = resolveActiveSaveStore();
+  if (!ss || !ss.profile) return;
+
+  var p = ss.profile;
+  var cid = p.activeClassId || 'ironclad_vanguard';
+  var isCleric = (cid === 'sanctum_cleric');
+
+  /* 9B. Live Gold, Schmeckles & Salvage Materials Wallet Bar right at the top of Gear & Forge Drawer! */
+  var wallet = document.getElementById('v100-gd-wallet-bar');
+  if (!wallet) {
+   wallet = document.createElement('div');
+   wallet.id = 'v100-gd-wallet-bar';
+   var modeTabs = document.getElementById('v086-gd-mode-tabs');
+   if (modeTabs && modeTabs.parentNode === gd) {
+    gd.insertBefore(wallet, modeTabs);
+   } else if (gd.children.length > 1) {
+    gd.insertBefore(wallet, gd.children[1]);
+   } else {
+    gd.appendChild(wallet);
+   }
+  }
+  var goldAmt = Math.floor(Number(p.gold) || 0);
+  var oreAmt  = Math.floor(Number(p.aetherIronOre) || 0);
+  var ashAmt  = Math.floor(Number(p.temperingFlux) || 0);
+  var talAmt  = Math.floor(Number(p.artisanTallies) || 0);
+  var wSig = goldAmt + ':' + oreAmt + ':' + ashAmt + ':' + talAmt;
+  if (wallet.dataset.sig !== wSig) {
+   wallet.dataset.sig = wSig;
+   wallet.innerHTML =
+    '<span style="color:#fde047;">Purse: <strong>' + goldAmt + 'g</strong></span>' +
+    '<span style="color:#cbd5e1;font-size:9.8px;">Bell-Iron: <strong style="color:#fbbf24;">' + oreAmt + '</strong> | Cinder-Ash: <strong style="color:#fb923c;">' + ashAmt + '</strong> | Tallies: <strong style="color:#4ade80;">' + talAmt + '</strong></span>';
+  }
+
+  /* Clarify Tavern Meal & Supply Crate spend labels with affordability cue */
+  var mealBtn = document.getElementById('gd-buy-meal-btn');
+  if (mealBtn) {
+   var mTxt = 'Spend 150g: Tavern Meal (+8% Combat Buff)';
+   if (mealBtn.textContent !== mTxt) mealBtn.textContent = mTxt;
+   mealBtn.disabled = (goldAmt < 150);
+  }
+  var crateBtn = document.getElementById('gd-buy-crate-btn');
+  if (crateBtn) {
+   var cTxt = 'Spend 450g: Forge Supply Crate (+Iron & Ash)';
+   if (crateBtn.textContent !== cTxt) crateBtn.textContent = cTxt;
+   crateBtn.disabled = (goldAmt < 450);
+  }
+
+  /* 9C. Annotate Bag / Vault Items with Green [+Power Upgrade] Badges vs Currently Equipped Slot! */
+  var eqW = (p.equippedWeapons && p.equippedWeapons[cid]) || null;
+  var eqA = (p.equippedArmor && p.equippedArmor[cid]) || {};
+  var bagList = document.getElementById('gd-bag-list');
+  if (!bagList) return;
+
+  var bagRows = bagList.querySelectorAll('[data-inspectbag]');
+  for (var i = 0; i < bagRows.length; i++) {
+   var row = bagRows[i];
+   if (row.querySelector('.v100-upg-badge')) continue;
+   var iid = row.getAttribute('data-inspectbag');
+   var item = (p.inventory || []).find(function (x) { return x && (x.itemId === iid || x.id === iid); }) ||
+              (p.houseVault || []).find(function (x) { return x && (x.itemId === iid || x.id === iid); });
+   if (!item) continue;
+   if (item.classId && item.classId !== cid) continue;
+   if (item.requiredClassId && item.requiredClassId !== cid) continue;
+
+   var slotKey = String(item.slot || (item.weaponId ? 'WEAPON' : 'CHEST')).toUpperCase();
+   var curEq = (slotKey === 'WEAPON') ? eqW : (eqA[slotKey] || null);
+   var candScore = computeEffectiveItemPowerScore(item, isCleric);
+   var curScore  = computeEffectiveItemPowerScore(curEq, isCleric);
+   var diff = Math.round(candScore - curScore);
+   if (diff > 0) {
+    var strongEl = row.querySelector('strong');
+    if (strongEl) {
+     var b = document.createElement('span');
+     b.className = 'v100-upg-badge';
+     b.textContent = 'UPGRADE +' + diff;
+     strongEl.appendChild(b);
+    }
+   }
+  }
+ }
+
+ function installSkillsTomeBarSwitcherAndFullRespec() {
+  if (typeof document === 'undefined') return;
+  var Eng = root.LFGEngine;
+
+  /* 9D. Patch SaveStore.respecClassFree so Free Shrine Respec (0g) ALSO refunds ALL Health/Magicka/Stamina Attribute Points! */
+  var patchSaveStoreRespec = function (ss) {
+   if (!ss || ss.__v100FullAttrRespecPatched || typeof ss.respecClassFree !== 'function') return;
+   ss.__v100FullAttrRespecPatched = true;
+   var origRespec = ss.respecClassFree.bind(ss);
+   ss.respecClassFree = function (classId, inCombat) {
+    var cid = classId || (ss.profile && ss.profile.activeClassId) || 'ironclad_vanguard';
+    var cpBefore = ss.getClassProgress ? ss.getClassProgress(cid) : null;
+    var spentAttr = 0;
+    if (cpBefore && cpBefore.attributes) {
+     spentAttr = (Number(cpBefore.attributes.health) || 0) +
+                 (Number(cpBefore.attributes.magicka) || 0) +
+                 (Number(cpBefore.attributes.stamina) || 0);
+    }
+    var r = origRespec(cid, inCombat);
+    if (r && r.ok !== false && !inCombat) {
+     var cp = ss.getClassProgress ? ss.getClassProgress(cid) : null;
+     if (cp) {
+      var expectedAttrTotal = Math.max((Number(cp.unspentAttributePoints) || 0) + spentAttr, Math.max(0, ((Number(cp.level) || 1) - 1)));
+      cp.attributes = { health: 0, magicka: 0, stamina: 0 };
+      cp.unspentAttributePoints = expectedAttrTotal;
+      ss.save();
+     }
+     var w = resolveActiveWorld();
+     if (w) {
+      if (typeof w.rebuildLocalStatsAfterLoot === 'function') w.rebuildLocalStatsAfterLoot(true);
+      if (typeof w.rebuildPartyFromProfile === 'function') w.rebuildPartyFromProfile();
+     }
+    }
+    return r;
+   };
+  };
+
+  var ssNow = resolveActiveSaveStore();
+  if (ssNow) patchSaveStoreRespec(ssNow);
+
+  /* 9E. Observe #ab-bar-slots-box & #ab-skill-list to inject [1. Class Skills Bar] / [2. Weapon Skills Bar] Tabs & Clear Slot 1..4 / Ultimate Buttons */
+  var slotsBox = document.getElementById('ab-bar-slots-box');
+  var listBox  = document.getElementById('ab-skill-list');
+  if (!slotsBox || !listBox || p1State.skillsObserverReady) return;
+  p1State.skillsObserverReady = true;
+
+  var decorateSkillsModal = function () {
+   if (p1State.inSkillsDecorate) return;
+   var w = resolveActiveWorld();
+   var ss = resolveActiveSaveStore();
+   if (ss) patchSaveStoreRespec(ss);
+   if (!w || !ss || !ss.profile || !Eng) return;
+
+   var hero = w.getLocalHero ? w.getLocalHero() : null;
+   var cid = ss.profile.activeClassId || (hero && hero.classId) || 'ironclad_vanguard';
+   var cp = ss.getClassProgress ? ss.getClassProgress(cid) : null;
+   var cls = Eng.CLASS_MAP ? Eng.CLASS_MAP.get(cid) : null;
+   if (!cp || !cls) return;
+
+   p1State.inSkillsDecorate = true;
+   try {
+    var actBar = (hero && hero.activeBar) ? hero.activeBar : 1;
+    var eqWpnObj = (ss.profile.equippedWeapons && ss.profile.equippedWeapons[cid]) || null;
+    var eqWpnId = (eqWpnObj && eqWpnObj.weaponId) || (hero && hero.weaponId) || 'bare_fists';
+    var wpnDef = Eng.WEAPON_MAP ? Eng.WEAPON_MAP.get(eqWpnId) : null;
+    var wpnLabel = (wpnDef && wpnDef.displayName) || eqWpnId.replace(/_/g, ' ').toUpperCase();
+    var barArr = (hero && w.getBarSkillIds) ? (w.getBarSkillIds(hero, actBar) || [null,null,null,null,null]) : [null,null,null,null,null];
+
+    /* Build Interactive 2-Bar Switcher + Visual 5-Slot Loadout Preview Strip */
+    slotsBox.style.flexDirection = 'column';
+    slotsBox.style.alignItems = 'stretch';
+    slotsBox.innerHTML =
+     '<div class="v100-sk-bar-tabs">' +
+      '<button type="button" class="btn v100-sk-bar-tab' + (actBar === 1 ? ' primary' : '') + '" data-v100pickbar="1">' +
+       '<span><strong>Bar 1: Class Skills</strong> (' + esc(cls.displayName || cid) + ')</span>' +
+       '<span class="pill" style="font-size:8.8px;">' + (actBar === 1 ? 'EDITING' : 'Switch') + '</span>' +
+      '</button>' +
+      '<button type="button" class="btn v100-sk-bar-tab' + (actBar === 2 ? ' primary' : '') + '" data-v100pickbar="2">' +
+       '<span><strong>Bar 2: Weapon Skills</strong> (' + esc(wpnLabel) + ')</span>' +
+       '<span class="pill" style="font-size:8.8px;">' + (actBar === 2 ? 'EDITING' : 'Switch') + '</span>' +
+      '</button>' +
+     '</div>' +
+     '<div style="font-size:10px;color:#93c5fd;margin-bottom:4px;">Editing <strong>' + (actBar === 1 ? 'Bar 1 (Class Bar)' : 'Bar 2 (Weapon Bar)') + '</strong> -- click <strong>Put in Slot 1-4</strong> or <strong>Slot Ultimate</strong> on any unlocked ability below:</div>' +
+     '<div class="v100-sk-5slot-grid">' +
+      [0, 1, 2, 3, 4].map(function (idx) {
+       var sid = barArr[idx];
+       var sk = (sid && Eng.resolveEffectiveSkill) ? Eng.resolveEffectiveSkill(sid, cp) : (sid && Eng.SKILL_MAP ? Eng.SKILL_MAP.get(sid) : null);
+       var isUlt = (idx === 4);
+       return '<div class="v100-sk-slot-card' + (isUlt ? ' ult' : '') + '">' +
+        '<span style="font-size:8.8px;font-weight:900;color:' + (isUlt ? '#e9d5ff' : '#fde047') + ';">' + (isUlt ? 'ULTIMATE [R / 5]' : ('SLOT ' + (idx + 1) + ' [Key ' + (idx + 1) + ']')) + '</span>' +
+        '<strong style="font-size:10.5px;color:' + (sk ? '#f8fafc' : '#64748b') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(sk ? sk.displayName : 'Empty Slot') + '</strong>' +
+       '</div>';
+      }).join('') +
+     '</div>';
+
+    slotsBox.querySelectorAll('[data-v100pickbar]').forEach(function (tabBtn) {
+     tabBtn.addEventListener('click', function () {
+      var targetBar = Number(tabBtn.getAttribute('data-v100pickbar')) || 1;
+      var curW = resolveActiveWorld();
+      var lh = curW && curW.getLocalHero ? curW.getLocalHero() : null;
+      if (lh && lh.activeBar !== targetBar) {
+       if (typeof curW.swapHeroBar === 'function') {
+        curW.swapHeroBar(lh);
+        if (lh.activeBar !== targetBar) lh.activeBar = targetBar;
+       } else {
+        lh.activeBar = targetBar;
+       }
+      }
+      /* Re-trigger base refreshSkillsModal neatly via skills-open-btn */
+      var openSkBtn = document.getElementById('skills-open-btn');
+      if (openSkBtn) openSkBtn.click();
+     });
+    });
+
+    /* Replace cryptic S1/S2/S3/S4 buttons with clear "Slot 1..4" & group Class vs Weapon Skills! */
+    var classSet = {};
+    (cls.classBarSkills || []).forEach(function (id) { classSet[id] = true; });
+    var insertedClassHdr = false;
+    var insertedWpnHdr = false;
+
+    var cards = Array.prototype.slice.call(listBox.querySelectorAll('.slot-row'));
+    for (var ci = 0; ci < cards.length; ci++) {
+     var card = cards[ci];
+     var anyBtn = card.querySelector('[data-slotsk], [data-unlocksk], [data-morphsk]');
+     var sidCard = anyBtn && (anyBtn.getAttribute('data-slotsk') || anyBtn.getAttribute('data-unlocksk') || anyBtn.getAttribute('data-morphsk'));
+     if (sidCard) {
+      if (classSet[sidCard] && !insertedClassHdr) {
+       insertedClassHdr = true;
+       var chdr = document.createElement('div');
+       chdr.className = 'v100-sk-sec-banner';
+       chdr.textContent = (cls.displayName || 'CLASS').toUpperCase() + ' DISCIPLINE ABILITIES';
+       listBox.insertBefore(chdr, card);
+      } else if (!classSet[sidCard] && !insertedWpnHdr) {
+       insertedWpnHdr = true;
+       var whdr = document.createElement('div');
+       whdr.className = 'v100-sk-sec-banner';
+       whdr.style.borderLeftColor = '#38bdf8';
+       whdr.style.color = '#bae6fd';
+       whdr.textContent = 'EQUIPPED WEAPON ABILITIES (' + wpnLabel.toUpperCase() + ')';
+       listBox.insertBefore(whdr, card);
+      }
+     }
+
+     var sBtns = card.querySelectorAll('[data-slotsk]');
+     for (var bi = 0; bi < sBtns.length; bi++) {
+      var sb = sBtns[bi];
+      var sIdx = Number(sb.getAttribute('data-idx'));
+      var skId = sb.getAttribute('data-slotsk');
+      var isEquippedHere = (barArr[sIdx] === skId);
+      if (sIdx === 4) {
+       sb.textContent = isEquippedHere ? 'Slotted: Ultimate' : 'Put in Ultimate';
+      } else {
+       sb.textContent = isEquippedHere ? ('In Slot ' + (sIdx + 1)) : ('Slot ' + (sIdx + 1));
+      }
+      sb.classList.toggle('primary', isEquippedHere);
+      sb.style.padding = '3px 7px';
+     }
+    }
+   } finally {
+    p1State.inSkillsDecorate = false;
+   }
+  };
+
+  var mo = new MutationObserver(function () { decorateSkillsModal(); });
+  mo.observe(listBox, { childList: true });
+  var skBtn = document.getElementById('skills-open-btn');
+  if (skBtn) skBtn.addEventListener('click', function () { setTimeout(decorateSkillsModal, 15); });
+ }
+
  function bootPhase1Master() {
  injectPhase1Styles();
  calibrateOpenWorldPalettes();
@@ -1684,6 +2683,9 @@
   installDirect3dNpcTapRaycaster();
   installQuestDialogueBgmDucking();
  installUnifiedContextAndHudProtection();
+ installOverlandDetectionLockGuards();
+ installSkillsTomeBarSwitcherAndFullRespec();
+ ensureCustomSquadNamingBarOnStartMenu();
  hookWorldRenderLoop();
  var wm = p1State.worldMgr || (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.worldMgr);
  if (wm && wm.lastZoneMode === 'CAMP' && wm.lastWorldGroup && wm.lastScene) {
@@ -1693,7 +2695,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.0-P2.3',
+  version: '1.0.0-S3B',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

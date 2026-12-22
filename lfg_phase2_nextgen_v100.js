@@ -1,5 +1,5 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.0 PHASE 2.3 NEXT-GEN 3D GRAPHICS & .GLB ENGINE
+ * LOOKING FOR GROUP (LFG) - v1.0 STAGE 4 OVERLAND CAMPS & TELEGRAPHS, 6 3D ESTATES, 12 EMPORIUM PROPS & DECOR DOCK
  * File: lfg_phase2_nextgen_v100.js
  * Architecture: Authoritative Next-Gen 3D Render & Skeletal .GLB Pipeline
  *
@@ -58,7 +58,18 @@
     windUniform: { value: 0.0 },
     grassRegionBuilt: null,
     grassMesh: null,
-    shadowConfigured: false
+    shadowConfigured: false,
+    slashPool: [],
+    slashGroup: null,
+    chestsByRegion: {},
+    chestsGroup: null,
+    chestsBuiltRegion: null,
+    nearChest: null,
+    keenEyeBeacons: [],
+    overlandTgSeq: 4000,
+    estateAnimNodes: [],
+    lastDecorDockSig: '',
+    decorIconCache: {}
   };
 
   var DEFAULT_MANIFEST = {
@@ -296,11 +307,120 @@
     return loader;
   }
 
+  /*Stage 1A: Zero-Drift In-Place Root-Motion Stripper for Mixamo / Custom .GLB Clips
+   * Projects Hips / Pelvis / Root / Armature .position tracks onto world-Up (+Y) in
+   * parent-bone space so 100% of vertical stride bob is preserved while 100% of
+   * horizontal X/Z forward root-motion snap-back drift is eliminated! */
+  function stripHorizontalRootMotionFromClips(THREE, scene, animations, isQuadruped) {
+    if (!THREE || !scene || !Array.isArray(animations) || animations.length === 0) return;
+    scene.updateMatrixWorld(true);
+
+    var boneLookup = {};
+    var hipsNode = null;
+    scene.traverse(function (n) {
+      if (!n || !n.name) return;
+      boneLookup[n.name] = n;
+      var bare = n.name.replace(/^.*[:|]/, '');
+      if (!boneLookup[bare]) boneLookup[bare] = n;
+      if (!hipsNode && /(hips|pelvis)$/i.test(bare)) hipsNode = n;
+    });
+
+    var worldUp = new THREE.Vector3(0, 1, 0);
+    var parentQuat = new THREE.Quaternion();
+    var upInParent = new THREE.Vector3();
+
+    for (var ci = 0; ci < animations.length; ci++) {
+      var clip = animations[ci];
+      if (!clip || !Array.isArray(clip.tracks) || clip.__lfgRootMotionStripped) continue;
+      clip.__lfgRootMotionStripped = true;
+
+      for (var ti = 0; ti < clip.tracks.length; ti++) {
+        var tr = clip.tracks[ti];
+        if (!tr || !tr.name || !tr.values || tr.values.length < 6) continue;
+        if (tr.name.slice(-9) !== '.position') continue;
+
+        var rawTarget = tr.name.slice(0, -9);
+        var cleanTarget = rawTarget.replace(/^.*[|/]/, '');
+        var cleanBare = cleanTarget.replace(/^.*:/, '');
+        var isRootTrack = /(hips|pelvis|root|armature|character|mixamo)/i.test(cleanBare);
+        if (!isRootTrack && !isQuadruped) continue;
+
+        var targetObj = boneLookup[rawTarget] || boneLookup[cleanTarget] || boneLookup[cleanBare] || hipsNode || scene;
+        if (targetObj && targetObj.parent) {
+          targetObj.parent.getWorldQuaternion(parentQuat);
+          upInParent.copy(worldUp).applyQuaternion(parentQuat.invert()).normalize();
+        } else {
+          upInParent.set(0, 1, 0);
+        }
+
+        var vals = tr.values;
+        var itemSize = (typeof tr.getValueSize === 'function') ? tr.getValueSize() : 3;
+        if (itemSize !== 3) continue;
+
+        /* For quadrupeds, only strip if horizontal drift exceeds 0.30 units across clip */
+        var x0 = vals[0], y0 = vals[1], z0 = vals[2];
+        if (isQuadruped) {
+          var maxHorizSq = 0;
+          for (var qk = 3; qk < vals.length; qk += 3) {
+            var qdx = vals[qk] - x0, qdy = vals[qk + 1] - y0, qdz = vals[qk + 2] - z0;
+            var qv = qdx * upInParent.x + qdy * upInParent.y + qdz * upInParent.z;
+            var qhx = qdx - upInParent.x * qv;
+            var qhy = qdy - upInParent.y * qv;
+            var qhz = qdz - upInParent.z * qv;
+            var hSq = qhx * qhx + qhy * qhy + qhz * qhz;
+            if (hSq > maxHorizSq) maxHorizSq = hSq;
+          }
+          if (maxHorizSq < 0.09) continue;
+        }
+
+        for (var k = 3; k < vals.length; k += 3) {
+          var dx = vals[k] - x0;
+          var dy = vals[k + 1] - y0;
+          var dz = vals[k + 2] - z0;
+          var vertComp = dx * upInParent.x + dy * upInParent.y + dz * upInParent.z;
+          vals[k]     = x0 + upInParent.x * vertComp;
+          vals[k + 1] = y0 + upInParent.y * vertComp;
+          vals[k + 2] = z0 + upInParent.z * vertComp;
+        }
+      }
+    }
+  }
+
+  /* Smart Expanded-Sphere Frustum Culling for Non-Local Rigs (Monsters, NPCs, Companions) */
+  function configureRigFrustumCulling(THREE, rigRoot, clonedScene, keepAlwaysUnculled) {
+    if (!THREE || !clonedScene) return;
+    rigRoot.updateMatrixWorld(true);
+    var vScale = new THREE.Vector3();
+    clonedScene.traverse(function (n) {
+      if (!(n.isMesh || n.isSkinnedMesh)) return;
+      if (keepAlwaysUnculled) {
+        n.frustumCulled = false;
+        return;
+      }
+      n.getWorldScale(vScale);
+      var minAxisScale = Math.max(0.0001, Math.min(Math.abs(vScale.x) || 1, Math.abs(vScale.y) || 1, Math.abs(vScale.z) || 1));
+      var safeLocalRad = 3.6 / minAxisScale;
+      if (n.geometry) {
+        if (!n.geometry.boundingSphere) {
+          n.geometry.computeBoundingSphere();
+        }
+        if (n.geometry.boundingSphere && n.geometry.boundingSphere.radius < safeLocalRad) {
+          n.geometry.boundingSphere = new THREE.Sphere(
+            n.geometry.boundingSphere.center ? n.geometry.boundingSphere.center.clone() : new THREE.Vector3(0, safeLocalRad * 0.25, 0),
+            safeLocalRad
+          );
+        }
+      }
+      n.frustumCulled = true;
+    });
+  }
+
   function calibrateLoadedGltf(THREE, gltf, isQuadruped, isCustomLocal) {
     var scene = gltf.scene || (gltf.scenes && gltf.scenes[0]);
     if (!scene) return null;
 
     var animations = gltf.animations || [];
+    stripHorizontalRootMotionFromClips(THREE, scene, animations, isQuadruped);
     if (animations.length > 0 && THREE.AnimationMixer) {
       try {
         var tmpMixer = new THREE.AnimationMixer(scene);
@@ -1124,8 +1244,14 @@
       fadeMaterials: fadeMaterials,
       appliedOpacity: 1.0,
       appliedRimMix: 0.0,
-      phaseOffset: Math.random() * 6.28
+      phaseOffset: Math.random() * 6.28,
+      __prevWorldX: (entity && Number.isFinite(entity.x)) ? entity.x : NaN,
+      __prevWorldZ: (entity && Number.isFinite(entity.z)) ? entity.z : NaN,
+      __smoothSpd: 0.0,
+      __lastComboTrig: '',
+      __mountSmoothY: NaN
     };
+    configureRigFrustumCulling(THREE, rootGrp, clonedScene, !!(entity && entity.isLocal));
     return rootGrp;
   }
 
@@ -1173,7 +1299,24 @@
     var stepDt = Math.min(0.06, Math.max(0.001, Number(dt) || 0.016));
     var vx = hero.vx !== undefined ? hero.vx : 0;
     var vz = hero.vz !== undefined ? hero.vz : 0;
-    var spd = Math.hypot(vx, vz);
+    var velSpd = Math.hypot(vx, vz);
+    var curWX = hero._renderX !== undefined ? hero._renderX : (hero.x !== undefined ? hero.x : mesh.position.x);
+    var curWZ = hero._renderZ !== undefined ? hero._renderZ : (hero.z !== undefined ? hero.z : mesh.position.z);
+    var dispSpd = 0;
+    if (Number.isFinite(ud.__prevWorldX) && Number.isFinite(ud.__prevWorldZ) && Number.isFinite(curWX) && Number.isFinite(curWZ)) {
+      var stepMove = Math.hypot(curWX - ud.__prevWorldX, curWZ - ud.__prevWorldZ);
+      if (stepMove < 3.5) {
+        dispSpd = stepMove / stepDt;
+      }
+    }
+    ud.__prevWorldX = curWX;
+    ud.__prevWorldZ = curWZ;
+    var rawSpd = Math.max(velSpd, dispSpd);
+    if (!Number.isFinite(ud.__smoothSpd)) ud.__smoothSpd = 0;
+    var dampRate = rawSpd > ud.__smoothSpd ? 14.0 : 9.5;
+    ud.__smoothSpd += (rawSpd - ud.__smoothSpd) * Math.min(1.0, stepDt * dampRate);
+    if (ud.__smoothSpd < 0.05) ud.__smoothSpd = 0;
+    var spd = ud.__smoothSpd;
 
     var pg = typeof document !== 'undefined' ? document.getElementById('pregame-start-screen') : null;
     var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
@@ -1198,12 +1341,26 @@
 
     if (ud.mountRig) {
       ud.mountRig.visible = mounted;
-      if (mounted && ud.mountRig.userData && ud.mountRig.userData.isPhase2GlbHorse && ud.mountRig.userData.mixer) {
-        var hAct = ud.mountRig.userData.gallopAction;
-        if (hAct) {
-          hAct.setEffectiveTimeScale(spd > 0.35 ? Math.min(1.65, 0.45 + spd * 0.14) : 0.06);
+      if (mounted) {
+        if (ud.mountRig.userData && ud.mountRig.userData.isPhase2GlbHorse && ud.mountRig.userData.mixer) {
+          var hAct = ud.mountRig.userData.gallopAction;
+          if (hAct) {
+            hAct.setEffectiveTimeScale(spd > 0.30 ? Math.min(1.55, 0.48 + spd * 0.115) : 0.05);
+          }
+          ud.mountRig.userData.mixer.update(stepDt);
         }
-        ud.mountRig.userData.mixer.update(stepDt);
+        /* Smooth horse terrain slope pitch so galloping over hills feels grounded & fluid */
+        var OWm = root.LFGOpenWorld;
+        if (OWm && w && w.zone === 'CAMP' && typeof OWm.getWalkableSurfaceHeight === 'function') {
+          var mReg = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+          var hYaw = hero.yaw || 0;
+          var aheadY = OWm.getWalkableSurfaceHeight(mReg, curWX + Math.sin(hYaw) * 0.9, curWZ + Math.cos(hYaw) * 0.9);
+          var behindY = OWm.getWalkableSurfaceHeight(mReg, curWX - Math.sin(hYaw) * 0.9, curWZ - Math.cos(hYaw) * 0.9);
+          var targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(aheadY - behindY, 1.8) * 0.72));
+          ud.mountRig.rotation.x += (targetPitch - (ud.mountRig.rotation.x || 0)) * Math.min(1.0, stepDt * 9.0);
+        }
+      } else {
+        ud.mountRig.rotation.x = 0;
       }
     }
 
@@ -1290,13 +1447,22 @@
         var sw = Math.sin(Math.min(1.0, ap * 1.35) * Math.PI);
         var step = act.comboStep || (act.mode === 'COMBO_2' || act.mode === 'FIST_LEFT' ? 2 : 1);
         var dir = (step === 2) ? 1 : -1;
+        var trigKey = act.mode + ':' + step;
+        if (ap < 0.36 && ud.__lastComboTrig !== trigKey) {
+          ud.__lastComboTrig = trigKey;
+          spawnWeaponSwingSlashVfx(THREE, mesh, hero, ud.classId, wId, step, dir);
+        }
         applyRootSpaceBoneDelta(THREE, B.chest, PQ.chest, 0.16 * sw, dir * 0.42 * sw, 0);
         if (act.mode === 'FIST_LEFT') {
           applyRootSpaceBoneDelta(THREE, B.leftArm, PQ.leftArm, -1.18 * sw, -0.22 * sw, 0.14);
         } else {
           applyRootSpaceBoneDelta(THREE, B.rightArm, PQ.rightArm, -1.24 * sw, dir * 0.38 * sw, -0.14);
         }
-      } else if (wId !== 'bare_fists') {
+        if (ap > 0.72) ud.__lastComboTrig = '';
+      } else {
+        ud.__lastComboTrig = '';
+      }
+      if (!hero.isBlocking && !(act.timer > 0) && wId !== 'bare_fists') {
         applyRootSpaceBoneDelta(THREE, B.rightArm,     PQ.rightArm,     isStaff ? -0.38 : -0.22, 0, -0.08);
         applyRootSpaceBoneDelta(THREE, B.rightForeArm, PQ.rightForeArm, isStaff ? -0.44 : -0.28, 0,  0);
         if (wId === 'sword_shield' || wId === 'dual_blades') {
@@ -1455,6 +1621,10 @@
     donor.userData.boneMap = boneMap;
     donor.userData.sockets = { head: sockHead, chest: sockChest, rightHand: sockHandR, leftHand: sockHandL };
     donor.userData.parentQuats = parentQuats;
+    donor.userData.__prevWorldX = (enemy && Number.isFinite(enemy.x)) ? enemy.x : NaN;
+    donor.userData.__prevWorldZ = (enemy && Number.isFinite(enemy.z)) ? enemy.z : NaN;
+    donor.userData.__smoothSpd = 0.0;
+    configureRigFrustumCulling(THREE, donor, cloned, false);
     return donor;
   }
 
@@ -1783,10 +1953,1593 @@
     }
   }
 
+
+  /* ==========================================================================
+   * 6B. STAGE 1A: 3D WEAPON SLASH ARCS, ESO KEEN-EYE HARVEST PLUMES & 3D CHESTS
+   * ========================================================================== */
+  function spawnWeaponSwingSlashVfx(THREE, heroMesh, hero, clsId, weaponId, comboStep, dirSign) {
+    var sc = p2State.mainScene;
+    if (!THREE || !sc || !heroMesh) return;
+    if (!p2State.slashGroup || p2State.slashGroup.parent !== sc) {
+      p2State.slashGroup = new THREE.Group();
+      p2State.slashGroup.name = 'LFG_V100_WeaponSlashGroup';
+      sc.add(p2State.slashGroup);
+    }
+
+    var isCleric = (clsId === 'sanctum_cleric');
+    var isLocal = !!(hero && hero.isLocal);
+    if (!isLocal && p2State.slashPool.length > 10) return;
+
+    var hx = heroMesh.position.x;
+    var hy = heroMesh.position.y;
+    var hz = heroMesh.position.z;
+    var yaw = (hero && Number.isFinite(hero.yaw)) ? hero.yaw : heroMesh.rotation.y;
+
+    if (isCleric) {
+      /* DEC-007: Sanctum Cleric emits a purely restorative golden-emerald Sanctuary pulse (0.0 enemy dmg) */
+      var haloGeo = new THREE.RingGeometry(0.45, 0.78, 28);
+      haloGeo.rotateX(-Math.PI / 2);
+      var haloMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047, transparent: true, opacity: 0.72,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      var halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.set(hx, hy + 0.14, hz);
+      p2State.slashGroup.add(halo);
+      p2State.slashPool.push({ mesh: halo, age: 0, dur: 0.36, kind: 'CLERIC_RIPPLE' });
+      return;
+    }
+
+    var hexMain = 0xfef08a;
+    if (clsId === 'shadow_skirmisher') hexMain = (comboStep === 3) ? 0x4ade80 : 0x86efac;
+    else if (clsId === 'arcane_magus') hexMain = (String(weaponId).indexOf('lightning') >= 0) ? 0x38bdf8 : 0xf97316;
+    else hexMain = (comboStep === 3) ? 0xfacc15 : 0xfde68a;
+
+    var radius = (comboStep === 3) ? 1.58 : 1.28;
+    var arcSweep = (comboStep === 3) ? Math.PI * 1.18 : Math.PI * 0.88;
+    var arcGeo = new THREE.RingGeometry(radius * 0.62, radius, 22, 1, -arcSweep * 0.5, arcSweep);
+    arcGeo.rotateX(-Math.PI / 2);
+
+    var arcMat = new THREE.MeshBasicMaterial({
+      color: hexMain, transparent: true, opacity: isLocal ? 0.86 : 0.48,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    var slash = new THREE.Mesh(arcGeo, arcMat);
+    slash.position.set(hx + Math.sin(yaw) * 0.42, hy + 1.06, hz + Math.cos(yaw) * 0.42);
+    /* Rotate +Z forward and tilt slash plane dynamically by combo step */
+    slash.rotation.order = 'YXZ';
+    slash.rotation.y = yaw - Math.PI * 0.5;
+    slash.rotation.z = (comboStep === 3) ? 0.08 : (dirSign * 0.34);
+    slash.rotation.x = (comboStep === 2) ? -0.18 : 0.18;
+
+    p2State.slashGroup.add(slash);
+    p2State.slashPool.push({ mesh: slash, age: 0, dur: (comboStep === 3) ? 0.28 : 0.21, kind: 'SLASH', dir: dirSign });
+  }
+
+  function stepWeaponSlashPool(dt) {
+    if (!p2State.slashGroup || p2State.slashPool.length === 0) return;
+    for (var i = p2State.slashPool.length - 1; i >= 0; i--) {
+      var s = p2State.slashPool[i];
+      s.age += dt;
+      var t = s.age / Math.max(0.05, s.dur);
+      if (t >= 1.0) {
+        p2State.slashGroup.remove(s.mesh);
+        if (s.mesh.geometry) s.mesh.geometry.dispose();
+        if (s.mesh.material) s.mesh.material.dispose();
+        p2State.slashPool.splice(i, 1);
+      } else if (s.kind === 'CLERIC_RIPPLE') {
+        var sc = 1.0 + t * 2.1;
+        s.mesh.scale.set(sc, 1, sc);
+        s.mesh.material.opacity = 0.72 * (1.0 - t);
+      } else {
+        var grow = 0.88 + t * 0.38;
+        s.mesh.scale.set(grow, 1, grow);
+        s.mesh.rotation.y += (s.dir || 1) * dt * 4.8;
+        s.mesh.material.opacity = 0.85 * (1.0 - t * t);
+      }
+    }
+  }
+
+  function hashChest(a, b, seed) {
+    var n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295.0;
+  }
+
+  function ensureRegionTreasureChests(regionId) {
+    if (p2State.chestsByRegion[regionId]) return p2State.chestsByRegion[regionId];
+    var OW = root.LFGOpenWorld;
+    var spec = (OW && OW.REGION_SPECS && OW.REGION_SPECS[regionId]) || null;
+    var seed = spec ? spec.seed : 101;
+    var waterLv = spec ? spec.waterLevel : -1.35;
+    var list = [];
+
+    /* Chest 0: Guaranteed Roadside Outrider Cache near South Outskirts / Stone Bridge (-6.4, 39.0) */
+    list.push({
+      id: regionId + '_chest_0',
+      label: 'Ironbound Outrider Chest',
+      x: -6.4,
+      z: 39.0,
+      respawnAtMs: 0,
+      openedAnim: 0,
+      mesh: null,
+      lidPivot: null,
+      beacon: null
+    });
+
+    var angles = [0.72, 1.84, 2.96, 4.12, 5.24];
+    for (var i = 0; i < angles.length; i++) {
+      var ang = angles[i] + (hashChest(i, 31, seed) - 0.5) * 0.25;
+      var rad = 36.0 + (i % 3) * 23.0 + hashChest(i, 32, seed) * 9.0;
+      var cx = Math.cos(ang) * rad;
+      var cz = Math.sin(ang) * rad;
+      if (OW && spec) {
+        var gy = OW.getTerrainHeight(regionId, cx, cz);
+        if (gy < waterLv + 0.45) { cx *= 1.14; cz *= 1.14; }
+      }
+      list.push({
+        id: regionId + '_chest_' + (i + 1),
+        label: (i === 4) ? 'Gilded Reliquary Coffer' : 'Ironbound Treasure Chest',
+        isGilded: (i === 4),
+        x: cx,
+        z: cz,
+        respawnAtMs: 0,
+        openedAnim: 0,
+        mesh: null,
+        lidPivot: null,
+        beacon: null
+      });
+    }
+    p2State.chestsByRegion[regionId] = list;
+    return list;
+  }
+
+  function enhanceKeenEyeHarvestAndChests3D(THREE, worldGroup, regionId) {
+    if (!THREE || !worldGroup) return;
+
+    /* 1. Attach ESO Keen-Eye Shimmering Vertical Plumes + Floating Gems to Field Harvest Nodes */
+    var nodesGrp = worldGroup.getObjectByName('LFG_V090_FieldHarvestNodes');
+    if (nodesGrp && !nodesGrp.userData.__v100KeenEyeEnhanced) {
+      nodesGrp.userData.__v100KeenEyeEnhanced = true;
+      p2State.keenEyeBeacons = [];
+
+      var OS = root.LFGOverlandSim;
+      var nodeList = (OS && typeof OS.ensureRegionFieldNodes === 'function') ? OS.ensureRegionFieldNodes(regionId) : [];
+
+      for (var ni = 0; ni < nodesGrp.children.length; ni++) {
+        var nMesh = nodesGrp.children[ni];
+        var ndMeta = nodeList[ni] || {};
+        var kind = ndMeta.kind || (ni % 3 === 0 ? 'ORE' : (ni % 3 === 1 ? 'PLANT' : 'WOOD'));
+        var glowHex = (kind === 'ORE') ? 0xf59e0b : ((kind === 'PLANT') ? 0x2dd4bf : 0xa3e635);
+
+        var plume = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.34, 2.55, 12, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: glowHex, transparent: true, opacity: 0.28,
+            side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+          })
+        );
+        plume.position.y = 1.32;
+
+        var ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.56, 0.72, 22),
+          new THREE.MeshBasicMaterial({
+            color: glowHex, transparent: true, opacity: 0.52,
+            side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+          })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.05;
+
+        var spark = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.14, 0),
+          new THREE.MeshBasicMaterial({ color: glowHex })
+        );
+        spark.position.y = 1.65;
+
+        nMesh.add(plume, ring, spark);
+        p2State.keenEyeBeacons.push({ nMesh: nMesh, plume: plume, spark: spark, phase: ni * 1.1 });
+      }
+    }
+
+    /* 2. Build 6 Interactive 3D Ironbound Overland Treasure Chests */
+    if (!worldGroup.getObjectByName('LFG_V100_OverlandChestsGroup')) {
+      var OW = root.LFGOpenWorld;
+      var chests = ensureRegionTreasureChests(regionId);
+      var cGrp = new THREE.Group();
+      cGrp.name = 'LFG_V100_OverlandChestsGroup';
+
+      var oakMat = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.72, metalness: 0.10 });
+      var ironMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.82 });
+      var goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.88 });
+
+      for (var ci = 0; ci < chests.length; ci++) {
+        var ch = chests[ci];
+        var gy = (OW && typeof OW.getWalkableSurfaceHeight === 'function')
+          ? OW.getWalkableSurfaceHeight(regionId, ch.x, ch.z)
+          : 0;
+        var rootC = new THREE.Group();
+        rootC.position.set(ch.x, gy, ch.z);
+        rootC.rotation.y = Math.atan2(-ch.x, -ch.z);
+
+        var box = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.50, 0.60), oakMat);
+        box.position.y = 0.25;
+        box.castShadow = true;
+        box.receiveShadow = true;
+
+        var bandL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.52, 0.64), ch.isGilded ? goldMat : ironMat);
+        bandL.position.set(-0.28, 0.26, 0);
+        var bandR = bandL.clone();
+        bandR.position.x = 0.28;
+        var lockPlate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, 0.06), goldMat);
+        lockPlate.position.set(0, 0.34, 0.31);
+
+        var lidPivot = new THREE.Group();
+        lidPivot.position.set(0, 0.50, -0.28);
+        var lidBox = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.22, 0.62), oakMat);
+        lidBox.position.set(0, 0.11, 0.28);
+        lidBox.castShadow = true;
+        var lidTrim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.64), ch.isGilded ? goldMat : ironMat);
+        lidTrim.position.set(0, 0.03, 0.28);
+        lidPivot.add(lidBox, lidTrim);
+
+        var beacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.44, 3.1, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: ch.isGilded ? 0xfde047 : 0xfbbf24, transparent: true, opacity: 0.34,
+            side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+          })
+        );
+        beacon.position.y = 1.65;
+
+        rootC.add(box, bandL, bandR, lockPlate, lidPivot, beacon);
+        ch.mesh = rootC;
+        ch.lidPivot = lidPivot;
+        ch.beacon = beacon;
+        cGrp.add(rootC);
+      }
+
+      worldGroup.add(cGrp);
+      p2State.chestsGroup = cGrp;
+      p2State.chestsBuiltRegion = regionId;
+    }
+  }
+
+  function unsealOverlandTreasureChest(chest) {
+    var w = resolveLiveWorld();
+    var ss = (w && w.saveStore) || p2State.saveStore;
+    if (!chest || !w || !ss || !ss.profile) return false;
+    var nowMs = Date.now();
+    if (nowMs < (chest.respawnAtMs || 0)) return false;
+
+    chest.respawnAtMs = nowMs + 120000; /* 2-minute chest respawn */
+    chest.openedAnim = 1.0;
+
+    var p = ss.profile;
+    var cid = p.activeClassId || 'ironclad_vanguard';
+    var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
+    var lv = Math.max(1, (cp && cp.level) || 1);
+    var goldAmt = (chest.isGilded ? 65 : 35) + lv * 8;
+    var xpAmt = (chest.isGilded ? 85 : 48) + lv * 6;
+
+    p.gold = (Number(p.gold) || 0) + goldAmt;
+    p.aetherIronOre = (Number(p.aetherIronOre) || 0) + 2;
+    p.resonantCatalysts = (Number(p.resonantCatalysts) || 0) + 1;
+    if (typeof ss.grantClassXp === 'function') ss.grantClassXp(cid, xpAmt);
+
+    var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+    var eqMap = (p.equippedArmor && p.equippedArmor[cid]) || {};
+    var missing = slots.filter(function (sl) { return !eqMap[sl] || eqMap[sl].isRagtag || eqMap[sl].rarity === 'RAGTAG_WORN'; });
+    var pickSl = missing.length > 0 ? missing[Math.floor(Math.random() * missing.length)] : slots[Math.floor(Math.random() * slots.length)];
+    var rar = (chest.isGilded || Math.random() < 0.35) ? 'EPIC_PURPLE' : 'RARE_BLUE';
+    var slotTitles = { HEAD: 'Greathelm', SHOULDERS: 'Pauldrons', CHEST: 'Brigandine', BREECHES: 'Greaves', SHOES: 'Sabatons' };
+    var itemTitle = (chest.isGilded ? 'Sovereign Coffer ' : 'Outrider Cache ') + slotTitles[pickSl];
+
+    var dropItem = {
+      id: 'chest_arm_' + nowMs + '_' + Math.floor(Math.random() * 999),
+      itemId: 'chest_arm_' + nowMs + '_' + Math.floor(Math.random() * 999),
+      slot: pickSl,
+      kind: 'ARMOR',
+      classId: cid,
+      requiredClassId: cid,
+      setTier: 'OVERLAND',
+      tier: 'OVERLAND',
+      biomeThemeId: 'ASHENHOLD_RELIQUARY',
+      name: itemTitle,
+      itemName: itemTitle,
+      rarity: rar,
+      itemLevel: lv,
+      atk: (rar === 'EPIC_PURPLE' ? 16 : 12) + lv * 2,
+      atkBonus: (rar === 'EPIC_PURPLE' ? 16 : 12) + lv * 2,
+      def: (rar === 'EPIC_PURPLE' ? 24 : 18) + lv * 3,
+      defBonus: (rar === 'EPIC_PURPLE' ? 24 : 18) + lv * 3,
+      hpBonus: (rar === 'EPIC_PURPLE' ? 65 : 48) + lv * 16
+    };
+    if (root.LFGQaGrindFixV091 && typeof root.LFGQaGrindFixV091.normalizeSingleRelicItem === 'function') {
+      root.LFGQaGrindFixV091.normalizeSingleRelicItem(dropItem, cid);
+    }
+    if (!Array.isArray(p.inventory)) p.inventory = [];
+    p.inventory.unshift(dropItem);
+
+    if (w.callbacks && typeof w.callbacks.onLoot === 'function') {
+      try { w.callbacks.onLoot({ item: dropItem, items: [dropItem] }); } catch (_) {}
+    }
+    if (w.callbacks && typeof w.callbacks.onFct === 'function') {
+      w.callbacks.onFct({ x: chest.x, y: 1.5, z: chest.z, text: '+' + goldAmt + 'g  [' + itemTitle + ' Lv.' + lv + ']', color: '#fde047' });
+    }
+    ss.save();
+
+    if (typeof document !== 'undefined') {
+      var toast = document.getElementById('combat-toast');
+      if (toast) {
+        toast.textContent = 'Unsealed ' + chest.label + ': [' + itemTitle + ' Lv.' + lv + '] +' + goldAmt + 'g +' + xpAmt + ' XP!';
+        toast.style.display = 'block';
+      }
+    }
+    return true;
+  }
+
+  function stepKeenEyeAndTreasureChests(dt, clockSec) {
+    var w = resolveLiveWorld();
+    if (!w || w.zone !== 'CAMP' || w.pausedByStartMenu) {
+      p2State.nearChest = null;
+      return;
+    }
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    var hx = lh ? (lh.x || 0) : 0;
+    var hz = lh ? (lh.z || 0) : 0;
+
+    /* Animate Keen-Eye Harvest Plumes (fade cleanly beyond 38m so distant skyline stays crisp) */
+    for (var bi = 0; bi < p2State.keenEyeBeacons.length; bi++) {
+      var kb = p2State.keenEyeBeacons[bi];
+      if (!kb || !kb.nMesh || !kb.nMesh.visible) continue;
+      var distN = Math.hypot(kb.nMesh.position.x - hx, kb.nMesh.position.z - hz);
+      var vis = distN <= 40.0;
+      kb.plume.visible = vis;
+      kb.spark.visible = vis;
+      if (vis) {
+        var fade = Math.max(0.08, 1.0 - (distN / 40.0));
+        kb.plume.material.opacity = (0.20 + Math.sin(clockSec * 3.1 + kb.phase) * 0.08) * fade;
+        kb.spark.position.y = 1.45 + Math.sin(clockSec * 2.6 + kb.phase) * 0.22;
+        kb.spark.rotation.y = clockSec * 2.2;
+      }
+    }
+
+    var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+    var chests = p2State.chestsByRegion[regId] || [];
+    var nowMs = Date.now();
+    var bestChest = null;
+    var bestDist = 3.35;
+
+    for (var ci = 0; ci < chests.length; ci++) {
+      var ch = chests[ci];
+      if (!ch || !ch.mesh) continue;
+      var ready = (nowMs >= (ch.respawnAtMs || 0));
+      if (ready) {
+        ch.mesh.visible = true;
+        if (ch.lidPivot) ch.lidPivot.rotation.x = 0;
+        if (ch.beacon) {
+          var dc = Math.hypot(ch.x - hx, ch.z - hz);
+          ch.beacon.visible = (dc <= 48.0);
+          if (ch.beacon.visible) {
+            ch.beacon.material.opacity = (0.26 + Math.sin(clockSec * 3.6 + ci) * 0.09) * Math.max(0.15, 1.0 - dc / 48.0);
+          }
+          if (!w.inCombat && dc < bestDist) {
+            bestDist = dc;
+            bestChest = ch;
+          }
+        }
+      } else {
+        if (ch.beacon) ch.beacon.visible = false;
+        if (ch.lidPivot) {
+          ch.lidPivot.rotation.x += (-1.18 - ch.lidPivot.rotation.x) * Math.min(1.0, dt * 8.5);
+        }
+        /* Hide empty chest 6s after opening until respawn completes */
+        ch.mesh.visible = ((ch.respawnAtMs - nowMs) > 114000);
+      }
+    }
+    p2State.nearChest = bestChest;
+  }
+
   /* ==========================================================================
    * 7. INSTALL PHASE 2.2 HOOKS ON LFGModels, LFGWorld & QUICK MENU
    * ========================================================================== */
+  
+  /* ==========================================================================
+   * 8. STAGE 4: DENSE OVERLAND CAMPS & TELEGRAPHS, 6 DISTINCT 3D REGIONAL
+   *    ESTATES, +12 ARTISAN EMPORIUM PROPS & VISUAL OWNED DECOR DOCK
+   * ========================================================================== */
+  var STAGE4_NEW_FURNISHINGS = [
+    {
+      furnId: 'BLACKSMITH_RUNE_ANVIL',
+      label: 'Songsmith Master Rune-Anvil',
+      desc: 'Heavy horned living-iron anvil set upon an oak block with a glowing ingot and smithing hammer.',
+      tier: 'EARNABLE', stampCost: 1, baseSchmeckles: 0, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 0.75, hz: 0.55
+    },
+    {
+      furnId: 'WEAPON_ARMORY_RACK',
+      label: 'Watch-Captain Steel Weapon Rack',
+      desc: 'Carved oak military rack displaying polished broadswords, a winged halberd, and an Ashenhold kite shield.',
+      tier: 'EARNABLE', stampCost: 1, baseSchmeckles: 0, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 0.95, hz: 0.48
+    },
+    {
+      furnId: 'OAK_TAVERN_BARREL_COUNTER',
+      label: 'Ashenhold Hearth-Mead Bar & Casks',
+      desc: 'Sturdy tavern counter stocked with iron-hooped mead casks and brass tankards for party celebrations.',
+      tier: 'EARNABLE', stampCost: 1, baseSchmeckles: 0, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.25, hz: 0.65
+    },
+    {
+      furnId: 'ROYAL_FOUR_POSTER_BED',
+      label: 'Sovereign Canopy Four-Poster Bed',
+      desc: 'Monumental carved walnut four-poster bed draped in crimson velvet curtains and gold-leaf bolsters.',
+      tier: 'SIGNATURE', stampCost: 0, baseSchmeckles: 180, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.25, hz: 1.45
+    },
+    {
+      furnId: 'GRAND_LIBRARY_BOOKCASE',
+      label: 'Qamarid Illuminated Tome Bookcase',
+      desc: 'Tall arched scholar bookcase filled with gilded Six Lands chronicles, scrolls, and a brass reading candle.',
+      tier: 'ARTISAN', stampCost: 0, baseSchmeckles: 140, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.05, hz: 0.45
+    },
+    {
+      furnId: 'ALCHEMY_APOTHECARY_BENCH',
+      label: 'Reedhaven Alembic Alchemy Table',
+      desc: 'Botanist workbench bubbling with emerald and cerulean glass retorts, mortar, and glowing Briar-Flax phials.',
+      tier: 'ARTISAN', stampCost: 0, baseSchmeckles: 150, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.10, hz: 0.62
+    },
+    {
+      furnId: 'GILDED_THRONE_DAIS',
+      label: 'Highward Sovereign Throne & Dais',
+      desc: 'Stepped marble dais crowned with a high-backed gilded cathedral throne and crimson velvet runner.',
+      tier: 'MASTERPIECE', stampCost: 0, baseSchmeckles: 220, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.10, hz: 1.10
+    },
+    {
+      furnId: 'CELESTIAL_GLOBE_STAND',
+      label: 'Thalassa Navigator Celestial Globe',
+      desc: 'Polished brass meridian cradle housing a rotating sapphire globe of the Six Lands and outer seas.',
+      tier: 'SIGNATURE', stampCost: 0, baseSchmeckles: 160, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 0.68, hz: 0.68
+    },
+    {
+      furnId: 'QADIRAN_FOUNTAIN_BASIN',
+      label: 'Oasis Mosaic Tiered Fountain',
+      desc: 'Octagonal saffron-and-turquoise mosaic courtyard fountain with three cascading water bowls.',
+      tier: 'MASTERPIECE', stampCost: 0, baseSchmeckles: 200, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 1.28, hz: 1.28
+    },
+    {
+      furnId: 'FROSTBRIDGE_AURORA_CHANDELIER',
+      label: 'Rime-Crystal Standing Chandelier',
+      desc: 'Arched wrought-iron candelabra tree suspending five glowing Frostbridge aurora ice-prisms.',
+      tier: 'SIGNATURE', stampCost: 0, baseSchmeckles: 190, seasonTag: 'SOLSTICE', interactiveKind: 'NONE', isBundle: false, hx: 0.78, hz: 0.78
+    },
+    {
+      furnId: 'STEPPE_FULGURITE_TOTEM',
+      label: 'Kurgan Storm-Coil Obelisk',
+      desc: 'Carved Ward-Salt obelisk encircled by levitating copper fulgurite rings crackling with storm light.',
+      tier: 'MASTERPIECE', stampCost: 0, baseSchmeckles: 210, seasonTag: 'YEAR_ROUND', interactiveKind: 'REST_HEARTH', isBundle: false, hx: 0.76, hz: 0.76
+    },
+    {
+      furnId: 'WORLD_TREE_BONSAI_SHRINE',
+      label: 'Silverwood Zen Bonsai Pedestal',
+      desc: 'Sculpted goldenwood bonsai shrine with luminous emerald foliage and a tranquil stone lantern.',
+      tier: 'SIGNATURE', stampCost: 0, baseSchmeckles: 170, seasonTag: 'YEAR_ROUND', interactiveKind: 'NONE', isBundle: false, hx: 0.82, hz: 0.82
+    }
+  ];
+
+  function escS4(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .split('"').join('&quot;');
+  }
+
+  function injectStage4Styles() {
+    if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v100-stage4-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'lfg-v100-stage4-styles';
+    st.textContent = [
+      '#furniture-studio-bar {',
+      '  width: min(860px, 96vw) !important; padding: 8px 11px !important; gap: 6px !important;',
+      '  background: linear-gradient(180deg, rgba(16,14,30,0.96), rgba(10,8,20,0.98)) !important;',
+      '  box-shadow: 0 10px 28px rgba(0,0,0,0.85) !important;',
+      '}',
+      '#v100-furn-owned-dock {',
+      '  display: flex; flex-direction: column; gap: 4px;',
+      '  padding-bottom: 6px; border-bottom: 1px solid rgba(212,175,55,0.28);',
+      '}',
+      '#v100-furn-dock-ribbon {',
+      '  display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px 2px;',
+      '  scrollbar-width: thin;',
+      '}',
+      '.v100-dock-card {',
+      '  flex: 0 0 auto; width: 142px; display: flex; align-items: center; gap: 6px;',
+      '  background: rgba(22, 19, 42, 0.94); border: 1px solid rgba(212,175,55,0.42);',
+      '  border-radius: 8px; padding: 4px 6px;',
+      '}',
+      '.v100-dock-card.depleted { opacity: 0.52; border-color: rgba(148,163,184,0.25); }',
+      '.v100-dock-thumb {',
+      '  width: 32px; height: 32px; border-radius: 6px; object-fit: cover; flex-shrink: 0;',
+      '  background: radial-gradient(circle, #2e2658, #0f0d1e); border: 1px solid rgba(250,204,21,0.45);',
+      '}',
+      '.v100-dock-place-btn {',
+      '  background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;',
+      '  border: 1px solid #6ee7b7; border-radius: 5px; padding: 2px 6px;',
+      '  font-size: 8.8px; font-weight: 900; cursor: pointer; margin-top: 2px;',
+      '}',
+      '.v100-dock-place-btn:disabled { opacity: 0.4; cursor: not-allowed; }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  /* --------------------------------------------------------------------------
+   * 8A. EXPANDED OVERLAND MONSTER CAMPS (15 CAMPS + 2 FIELD BOSSES / 55S) &
+   *     TERRAIN-GROUNDED HEAVY-ATTACK CRIMSON TELEGRAPHS
+   * -------------------------------------------------------------------------- */
+  function installDenseOverlandCampsAndTelegraphs() {
+    var OS = root.LFGOverlandSim;
+    var Eng = root.LFGEngine;
+
+    if (OS && typeof OS.ensureRegionMonsterCamps === 'function' && !OS.__v100DenseCampsPatched) {
+      OS.__v100DenseCampsPatched = true;
+      /* Clear initial 9-camp cache so all 6 regions immediately populate 17 lively encounter sites! */
+      if (OS.state && OS.state.campsByRegion) {
+        OS.state.campsByRegion = {};
+      }
+      var origEnsureCamps = OS.ensureRegionMonsterCamps;
+      OS.ensureRegionMonsterCamps = function (regionId) {
+        var camps = origEnsureCamps.call(this, regionId);
+        if (!Array.isArray(camps) || camps.__v100Expanded) return camps;
+        camps.__v100Expanded = true;
+
+        var OW = root.LFGOpenWorld;
+        var spec = (OW && OW.REGION_SPECS && OW.REGION_SPECS[regionId]) || null;
+        var seed = spec ? spec.seed : 101;
+        var waterLv = spec ? spec.waterLevel : -1.35;
+
+        /* Upgrade existing camps to 2-3 monsters so packs feel fuller */
+        for (var c0 = 1; c0 < camps.length; c0++) {
+          if (!camps[c0].isMiniBoss && camps[c0].packSize < 3 && (c0 % 2 === 1)) {
+            camps[c0].packSize = 3;
+          }
+        }
+
+        /* Add 7 Additional Outer-Field, Ridge, Ruin & Riverbank Monster Camps (Camps 9..15) */
+        var extraAngles = [0.18, 0.84, 1.62, 2.38, 3.24, 4.06, 4.92, 5.76];
+        for (var i = 0; i < extraAngles.length && camps.length < 16; i++) {
+          var ang = extraAngles[i] + (hashChest(i + 31, 41, seed) - 0.5) * 0.22;
+          var rad = (i % 2 === 0) ? (52.0 + hashChest(i, 43, seed) * 18.0) : (82.0 + hashChest(i, 47, seed) * 24.0);
+          var cx = Math.cos(ang) * rad;
+          var cz = Math.sin(ang) * rad;
+          if (OW && spec) {
+            if (OW.getRoadDistance(spec, cx, cz) < 5.0) {
+              cx += Math.cos(ang + 1.57) * 8.5;
+              cz += Math.sin(ang + 1.57) * 8.5;
+            }
+            var hy = OW.getTerrainHeight(regionId, cx, cz);
+            if (hy < waterLv + 0.55) continue;
+          }
+          if (Math.hypot(cx, cz) < 35.0) continue; /* Strictly outside 25.5m Capital Sanctuary */
+          camps.push({
+            idx: camps.length,
+            campId: regionId + '_camp_s4_' + camps.length,
+            cx: Math.max(-112, Math.min(112, cx)),
+            cz: Math.max(-112, Math.min(112, cz)),
+            packSize: (i % 3 === 0) ? 4 : 3,
+            isStarterPack: false,
+            isMiniBoss: false,
+            respawnAtMs: 0,
+            spawnedIds: []
+          });
+        }
+
+        /* Add a 2nd Roaming Territory Field Boss in the Southeast / East Wilds! */
+        var b2x = 64.0, b2z = 36.0;
+        if (OW && spec && OW.getTerrainHeight(regionId, b2x, b2z) < waterLv + 0.5) {
+          b2x = 58.0; b2z = -48.0;
+        }
+        camps.push({
+          idx: camps.length,
+          campId: regionId + '_camp_miniboss_east',
+          cx: b2x,
+          cz: b2z,
+          packSize: 1,
+          isStarterPack: false,
+          isMiniBoss: true,
+          respawnAtMs: 0,
+          spawnedIds: []
+        });
+
+        return camps;
+      };
+    }
+
+    /* Hook CombatWorld.prototype.step for 55s Camp Respawns & Overland Heavy Attack Crimson Telegraphs! */
+    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+    if (CWP && !CWP.__v100Stage4TelegraphsHooked) {
+      CWP.__v100Stage4TelegraphsHooked = true;
+      var prevStep = CWP.step || CWP.stepTick;
+      var wrappedStep = function (dt) {
+        var res = prevStep.apply(this, arguments);
+        stepOverlandCampCadenceAndTelegraphs(this, dt);
+        return res;
+      };
+      if (CWP.step) CWP.step = wrappedStep;
+      else CWP.stepTick = wrappedStep;
+    }
+  }
+
+  function stepOverlandCampCadenceAndTelegraphs(world, rawDt) {
+    if (!world || world.pausedByStartMenu) return;
+    if (world.zone !== 'CAMP') {
+      /* Clean up any overland telegraphs if player transitioned into Dungeon or Home */
+      if (Array.isArray(world.telegraphs)) {
+        world.telegraphs = world.telegraphs.filter(function (t) { return !t.__v100OverlandTg; });
+      }
+      return;
+    }
+
+    var dt = Math.min(0.08, Math.max(0.016, Number(rawDt) || 0.05));
+    var nowMs = Date.now();
+    var regId = world.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+
+    /* 1. Tighten depleted Overland Camp Respawn Timers from 90s -> 55s */
+    var OS = root.LFGOverlandSim;
+    if (OS && OS.state && OS.state.campsByRegion && Array.isArray(OS.state.campsByRegion[regId])) {
+      var camps = OS.state.campsByRegion[regId];
+      for (var ci = 0; ci < camps.length; ci++) {
+        if (camps[ci].respawnAtMs > nowMs + 55000) {
+          camps[ci].respawnAtMs = nowMs + 55000;
+        }
+      }
+    }
+
+    var lh = world.getLocalHero ? world.getLocalHero() : null;
+    if (!lh || lh.hp <= 0 || !Array.isArray(world.enemies)) return;
+    if (!Array.isArray(world.telegraphs)) world.telegraphs = [];
+
+    /* 2. Spawn Periodic Overland Heavy-Attack Crimson Telegraphs on Aggroed Monsters & Field Bosses */
+    var activeOwTgs = 0;
+    var casterHasTg = {};
+    for (var ti = 0; ti < world.telegraphs.length; ti++) {
+      var ct = world.telegraphs[ti];
+      if (ct && ct.__v100OverlandTg) {
+        activeOwTgs++;
+        if (ct.casterId) casterHasTg[ct.casterId] = true;
+      }
+    }
+
+    for (var ei = 0; ei < world.enemies.length; ei++) {
+      var en = world.enemies[ei];
+      if (!en || !en.__v090Overland || !en.__v090Aggroed || en.hp <= 0) continue;
+      if ((en.toppledTimer || 0) > 0) continue;
+
+      if (en.__v100HeavyCd === undefined) {
+        en.__v100HeavyCd = en.isBoss ? 2.4 : (2.8 + (ei % 4) * 1.15);
+      }
+      en.__v100HeavyCd -= dt;
+      if (en.__v100HeavyCd > 0 || casterHasTg[en.id] || activeOwTgs >= 3) continue;
+
+      var dx = (lh.x || 0) - (en.x || 0);
+      var dz = (lh.z || 0) - (en.z || 0);
+      var dist = Math.hypot(dx, dz);
+      var triggerRange = en.isBoss ? 8.8 : 6.6;
+      if (dist > triggerRange) continue;
+
+      en.__v100HeavyCd = en.isBoss ? 6.2 : 7.8;
+      var aimYaw = Math.atan2(dx, dz);
+      en.yaw = aimYaw;
+
+      var arch = String(en.archetypeId || '');
+      var tgObj;
+      if (en.isBoss) {
+        var useDonut = ((en.__v100BossCycle = (en.__v100BossCycle || 0) + 1) % 2 === 0);
+        tgObj = useDonut ? {
+          id: 'ow_tg_' + (++p2State.overlandTgSeq),
+          casterId: en.id,
+          bossId: en.id,
+          label: 'Ring of Ruin (Step Inside Green Eye!)',
+          shape: 'SAFE_INNER_DONUT',
+          x: en.x || 0, z: en.z || 0,
+          innerRadius: 2.8, outerRadius: 7.8,
+          windup: 1.65, elapsed: 0,
+          requiresBlock: true, interruptible: false,
+          __v100OverlandTg: true
+        } : {
+          id: 'ow_tg_' + (++p2State.overlandTgSeq),
+          casterId: en.id,
+          bossId: en.id,
+          label: 'Sovereign Earthshatter Slam',
+          shape: 'CIRCLE',
+          x: en.x || 0, z: en.z || 0,
+          radius: 5.4,
+          windup: 1.50, elapsed: 0,
+          requiresBlock: true, interruptible: true,
+          __v100OverlandTg: true
+        };
+      } else if (arch.indexOf('cultist') >= 0 || arch.indexOf('vespera') >= 0) {
+        tgObj = {
+          id: 'ow_tg_' + (++p2State.overlandTgSeq),
+          casterId: en.id,
+          label: 'Aether Cinder Burst',
+          shape: 'CIRCLE',
+          x: lh.x || 0, z: lh.z || 0,
+          originX: en.x || 0, originZ: en.z || 0,
+          isProjectileLob: true,
+          radius: 3.4,
+          windup: 1.40, elapsed: 0,
+          requiresBlock: false, interruptible: true,
+          __v100OverlandTg: true
+        };
+      } else {
+        tgObj = {
+          id: 'ow_tg_' + (++p2State.overlandTgSeq),
+          casterId: en.id,
+          label: 'Heavy Raider Cleave',
+          shape: 'CONE',
+          x: en.x || 0, z: en.z || 0,
+          yaw: aimYaw,
+          range: 5.2, angleDeg: 74,
+          windup: 1.32, elapsed: 0,
+          requiresBlock: true, interruptible: true,
+          __v100OverlandTg: true
+        };
+      }
+
+      world.telegraphs.push(tgObj);
+      activeOwTgs++;
+      casterHasTg[en.id] = true;
+    }
+
+    /* 3. Advance & Resolve Overland Heavy Telegraphs (Dodge / Active Block / Posture Stagger Counterplay!) */
+    for (var k = world.telegraphs.length - 1; k >= 0; k--) {
+      var tg = world.telegraphs[k];
+      if (!tg || !tg.__v100OverlandTg) continue;
+
+      var caster = null;
+      for (var m = 0; m < world.enemies.length; m++) {
+        if (world.enemies[m] && world.enemies[m].id === tg.casterId) { caster = world.enemies[m]; break; }
+      }
+      if (!caster || caster.hp <= 0 || (caster.toppledTimer || 0) > 0) {
+        if (caster && caster.hp > 0 && (caster.toppledTimer || 0) > 0 && world.callbacks && world.callbacks.onFct) {
+          world.callbacks.onFct({ x: caster.x, y: 1.8, z: caster.z, text: 'INTERRUPTED!', color: '#fde047' });
+        }
+        world.telegraphs.splice(k, 1);
+        continue;
+      }
+
+      tg.elapsed += dt;
+      if (tg.elapsed < tg.windup) continue;
+
+      /* Detonate Telegraph */
+      world.telegraphs.splice(k, 1);
+      var hdx = (lh.x || 0) - tg.x;
+      var hdz = (lh.z || 0) - tg.z;
+      var hDist = Math.hypot(hdx, hdz);
+      var inZone = false;
+
+      if (tg.shape === 'CIRCLE') {
+        inZone = (hDist <= (tg.radius || 4.0));
+      } else if (tg.shape === 'SAFE_INNER_DONUT') {
+        inZone = (hDist >= (tg.innerRadius || 2.8) && hDist <= (tg.outerRadius || 7.8));
+      } else if (tg.shape === 'CONE') {
+        if (hDist <= (tg.range || 5.2)) {
+          var fx = Math.sin(tg.yaw || 0), fz = Math.cos(tg.yaw || 0);
+          var dot = hDist > 0.05 ? ((hdx / hDist) * fx + (hdz / hDist) * fz) : 1.0;
+          var minCos = Math.cos((((tg.angleDeg || 74) * 0.5) * Math.PI) / 180.0);
+          inZone = (dot >= minCos);
+        }
+      }
+
+      var isDodging = !!((lh.dodgeTimer && lh.dodgeTimer > 0) || (lh.invulnTimer && lh.invulnTimer > 0) || (lh.rollTimer && lh.rollTimer > 0));
+      if (!inZone || isDodging) {
+        caster.posture = Math.min(caster.maxPosture || 100, (caster.posture || 0) + 16);
+        if (world.callbacks && world.callbacks.onFct) {
+          world.callbacks.onFct({ x: lh.x, y: 1.55, z: lh.z, text: 'EVADED!', color: '#86efac' });
+        }
+      } else if (lh.isBlocking) {
+        /* Active Block Parries Heavy Telegraph & Builds Massive Boss Posture! */
+        var rawBlk = Math.max(12, Math.round((caster.atk || 30) * 0.25));
+        lh.hp = Math.max(1, (lh.hp || 100) - rawBlk);
+        caster.posture = (caster.posture || 0) + 28;
+        if (world.callbacks && world.callbacks.onSfx) world.callbacks.onSfx('PERFECT_BLOCK');
+        if (caster.posture >= (caster.maxPosture || 100)) {
+          caster.posture = 0;
+          caster.toppledTimer = 4.0;
+          if (world.callbacks && world.callbacks.onFct) {
+            world.callbacks.onFct({ x: caster.x, y: 2.0, z: caster.z, text: 'GUARD TOPPLE! (4s)', color: '#facc15', kind: 'PLAYER_CRIT' });
+          }
+        } else if (world.callbacks && world.callbacks.onFct) {
+          world.callbacks.onFct({ x: lh.x, y: 1.6, z: lh.z, text: 'BLOCKED! +28 Posture', color: '#93c5fd' });
+        }
+      } else {
+        var mult = caster.isBoss ? 1.48 : 1.18;
+        var armorMit = 100 / (100 + Math.max(0, Number(lh.def || lh.armor) || 40) * 0.35);
+        var dmg = Math.max(18, Math.round((caster.atk || 32) * mult * armorMit));
+        if ((lh.barrier || 0) > 0) {
+          var abs = Math.min(lh.barrier, dmg);
+          lh.barrier -= abs;
+          dmg -= abs;
+        }
+        lh.hp = Math.max(1, (lh.hp || 100) - dmg);
+        if (world.callbacks && world.callbacks.onFct) {
+          world.callbacks.onFct({ x: lh.x, y: 1.5, z: lh.z, text: '-' + dmg + ' (' + (tg.label || 'Heavy') + ')', color: '#ff3b30', kind: 'ENEMY_HIT_PLAYER' });
+        }
+      }
+    }
+  }
+
+  function groundOverlandTelegraphMeshesToTerrain(scene) {
+    var w = resolveLiveWorld();
+    var OW = root.LFGOpenWorld;
+    if (!scene || !w || w.zone !== 'CAMP' || !OW || typeof OW.getWalkableSurfaceHeight !== 'function') return;
+    if (!Array.isArray(w.telegraphs) || w.telegraphs.length === 0) return;
+
+    var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+    for (var i = 0; i < scene.children.length; i++) {
+      var ch = scene.children[i];
+      if (!ch || !ch.userData || !ch.userData.floorDecal) continue;
+      var dec = ch.userData.floorDecal;
+      var gy = OW.getWalkableSurfaceHeight(regId, dec.position.x, dec.position.z);
+      if (Number.isFinite(gy)) {
+        dec.position.y = gy + 0.055;
+      }
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * 8B. 6 DISTINCT 3D REGIONAL CHARTER ESTATE ARCHITECTURES ('HOME')
+   * -------------------------------------------------------------------------- */
+  function resolveActiveEstateRegionId(worldMgr) {
+    var w = resolveLiveWorld();
+    var Eng = root.LFGEngine;
+    if (w && w.zone === 'HOME' && w.currentInstanceId && Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.charterEstates) {
+      var ed = Eng.WORLD_ATLAS_V070.charterEstates[w.currentInstanceId];
+      if (ed && ed.regionId) {
+        if (worldMgr) worldMgr.estateThemeRegionId = ed.regionId;
+        return ed.regionId;
+      }
+    }
+    return (worldMgr && worldMgr.estateThemeRegionId) || (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+  }
+
+  function buildRegionalEstateBespokeArchitecture3D(THREE, worldMgr, worldGroup, regId) {
+    var archGrp = new THREE.Group();
+    archGrp.name = 'LFG_V100_RegionalEstateArchitecture';
+    p2State.estateAnimNodes = [];
+
+    var goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.90, roughness: 0.22 });
+    var woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72, metalness: 0.08 });
+    var darkIronMat = new THREE.MeshStandardMaterial({ color: 0x27303f, metalness: 0.85, roughness: 0.34 });
+
+    if (regId === 'REG_02_QADIRAN_GLASS_WASTES') {
+      /* QADIRA SUN-SPIRE OASIS RIAD: Recessed Turquoise Reflecting Pool, 3 Smoked-Copper Onion Domes & Oasis Date-Palms */
+      var sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xe6b88a, roughness: 0.62, metalness: 0.08 });
+      var copperDomeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, emissive: 0x78350f, emissiveIntensity: 0.18, metalness: 0.86, roughness: 0.26 });
+      var poolWaterMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0284c7, emissiveIntensity: 0.28, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.88 });
+      var palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62 });
+
+      /* Central Octagonal Qanat Reflecting Pool & 4 Marble Water Channels */
+      var poolRim = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.05, 0.22, 8), sandstoneMat);
+      poolRim.position.set(0, 0.09, 0.4);
+      var poolWater = new THREE.Mesh(new THREE.CylinderGeometry(3.48, 3.48, 0.25, 8), poolWaterMat);
+      poolWater.position.set(0, 0.10, 0.4);
+      var qanatNS = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 15.5), poolWaterMat);
+      qanatNS.position.set(0, 0.06, -1.2);
+      archGrp.add(poolRim, poolWater, qanatNS);
+
+      /* Grand North Riad Palace & 3 Smoked-Copper Bulbous Domes + Crescent Spires */
+      var palaceBody = new THREE.Mesh(new THREE.BoxGeometry(13.5, 5.4, 3.6), sandstoneMat);
+      palaceBody.position.set(0, 2.7, -14.8);
+      archGrp.add(palaceBody);
+      var domeSpecs = [[0, 6.2, -14.8, 3.1], [-10.8, 4.8, -2.5, 2.2], [10.8, 4.8, -2.5, 2.2]];
+      for (var di = 0; di < domeSpecs.length; di++) {
+        var ds = domeSpecs[di];
+        var dome = new THREE.Mesh(new THREE.SphereGeometry(ds[3], 20, 14), copperDomeMat);
+        dome.scale.set(1.0, 1.18, 1.0);
+        dome.position.set(ds[0], ds[1], ds[2]);
+        var finial = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35, 8), goldMat);
+        finial.position.set(ds[0], ds[1] + ds[3] * 1.25, ds[2]);
+        var crescent = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 18, Math.PI * 1.35), goldMat);
+        crescent.position.set(ds[0], ds[1] + ds[3] * 1.25 + 0.78, ds[2]);
+        crescent.rotation.z = Math.PI * 0.82;
+        archGrp.add(dome, finial, crescent);
+      }
+
+      /* 4 Courtyard Oasis Date-Palm Trees */
+      var palmCoords = [[-7.2, 6.2], [7.2, 6.2], [-7.6, -7.8], [7.6, -7.8]];
+      palmCoords.forEach(function (pc) {
+        var pGrp = new THREE.Group();
+        pGrp.position.set(pc[0], 0, pc[1]);
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 4.6, 8), woodMat);
+        trunk.position.y = 2.3;
+        trunk.rotation.z = pc[0] < 0 ? 0.08 : -0.08;
+        pGrp.add(trunk);
+        for (var f = 0; f < 6; f++) {
+          var fa = (f / 6) * Math.PI * 2;
+          var frond = new THREE.Mesh(new THREE.ConeGeometry(0.36, 2.2, 5), palmLeafMat);
+          frond.position.set(Math.cos(fa) * 0.9, 4.45, Math.sin(fa) * 0.9);
+          frond.rotation.x = Math.sin(fa) * 1.05;
+          frond.rotation.z = -Math.cos(fa) * 1.05;
+          pGrp.add(frond);
+        }
+        archGrp.add(pGrp);
+      });
+    } else if (regId === 'REG_03_STEPPE_SALT_HIGHLANDS') {
+      /* KURGAN RING STORM-TIMBER GREAT HALL: Steep Nordic A-Frame Timber Longhouse, Fulgurite Lightning Coils & Ward-Salt Monoliths */
+      var slateRoofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.52, metalness: 0.25 });
+      var saltStoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.15 });
+      var stormGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      /* Steep A-Frame Great Hall & Crossed Dragon-Prow Ridge Beams */
+      var hallBase = new THREE.Mesh(new THREE.BoxGeometry(12.6, 3.8, 4.8), woodMat);
+      hallBase.position.set(0, 1.9, -14.6);
+      var roofPrism = new THREE.Mesh(new THREE.ConeGeometry(8.8, 5.4, 4), slateRoofMat);
+      roofPrism.rotation.y = Math.PI / 4;
+      roofPrism.scale.set(1.15, 1.0, 0.55);
+      roofPrism.position.set(0, 6.4, -14.6);
+      var prowL = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 3.6, 6), goldMat);
+      prowL.position.set(-0.7, 8.9, -13.0); prowL.rotation.z = -0.52;
+      var prowR = prowL.clone();
+      prowR.position.x = 0.7; prowR.rotation.z = 0.52;
+      archGrp.add(hallBase, roofPrism, prowL, prowR);
+
+      /* 4 Crackling Fulgurite Storm-Conductor Spires */
+      var coilCoords = [[-8.6, -9.6], [8.6, -9.6], [-12.4, 5.4], [12.4, 5.4]];
+      coilCoords.forEach(function (cc, idx) {
+        var cGrp = new THREE.Group();
+        cGrp.position.set(cc[0], 0, cc[1]);
+        var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 5.6, 8), darkIronMat);
+        mast.position.y = 2.8;
+        var orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), stormGlowMat);
+        orb.position.y = 5.95;
+        var ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 22), goldMat);
+        ring1.position.y = 5.95;
+        cGrp.add(mast, orb, ring1);
+        archGrp.add(cGrp);
+        p2State.estateAnimNodes.push({ kind: 'SPIN_RING', mesh: ring1, speed: 1.8 + idx * 0.3 });
+      });
+
+      /* Standing Ward-Salt Runestones */
+      for (var rs = 0; rs < 6; rs++) {
+        var ra = (rs / 6) * Math.PI - Math.PI * 0.5;
+        var mono = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), saltStoneMat);
+        mono.scale.set(0.75, 2.4, 0.52);
+        mono.position.set(Math.sin(ra) * 16.5, 1.0, -Math.cos(ra) * 16.5);
+        archGrp.add(mono);
+      }
+    } else if (regId === 'REG_04_REED_FEN_LOWLANDS') {
+      /* REEDHAVEN LIVING-IRON CONSERVATORY: Stepped Bronze-Jade Ziggurat, Bioluminescent Marsh Canals & Turning Waterwheel */
+      var jadeStoneMat = new THREE.MeshStandardMaterial({ color: 0x284b3e, roughness: 0.58, metalness: 0.18 });
+      var bronzeMat = new THREE.MeshStandardMaterial({ color: 0x92400e, metalness: 0.85, roughness: 0.28 });
+      var bioWaterMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.42, roughness: 0.15, transparent: true, opacity: 0.86 });
+
+      /* 3-Tier Stepped Songsmith Ziggurat */
+      for (var zt = 0; zt < 3; zt++) {
+        var zw = 13.5 - zt * 3.4;
+        var stepBox = new THREE.Mesh(new THREE.BoxGeometry(zw, 2.1, 4.4 - zt * 0.8), jadeStoneMat);
+        stepBox.position.set(0, 1.05 + zt * 2.1, -15.2);
+        var trimRim = new THREE.Mesh(new THREE.BoxGeometry(zw + 0.3, 0.22, 4.6 - zt * 0.8), bronzeMat);
+        trimRim.position.set(0, 2.1 + zt * 2.1, -15.2);
+        archGrp.add(stepBox, trimRim);
+      }
+
+      /* Twin Bioluminescent Marsh-Lantern Canals */
+      [-7.8, 7.8].forEach(function (cx) {
+        var canal = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 16.0), bioWaterMat);
+        canal.position.set(cx, 0.05, 0.5);
+        var bridge = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.24, 2.2), bronzeMat);
+        bridge.position.set(cx, 0.16, 0.5);
+        archGrp.add(canal, bridge);
+      });
+
+      /* Turning 3D Living-Iron Foundry Waterwheel */
+      var wheelGrp = new THREE.Group();
+      wheelGrp.position.set(13.8, 3.2, -5.8);
+      wheelGrp.rotation.y = -0.45;
+      var wheelRim = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 10, 24), bronzeMat);
+      wheelGrp.add(wheelRim);
+      for (var sp = 0; sp < 6; sp++) {
+        var spoke = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.14, 0.28), woodMat);
+        spoke.rotation.z = (sp / 6) * Math.PI;
+        wheelGrp.add(spoke);
+      }
+      archGrp.add(wheelGrp);
+      p2State.estateAnimNodes.push({ kind: 'WATERWHEEL', mesh: wheelGrp, speed: 0.65 });
+    } else if (regId === 'REG_05_FJORD_SUN_PASS') {
+      /* FROSTBRIDGE GLACIAL RIME-BASTION: Crenellated Norse Basalt Keep, Giant Ice-Crystal Clusters & Overhead Aurora Ribbons */
+      var basaltMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.64, metalness: 0.22 });
+      var glacierMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.90 });
+
+      /* Twin Crenellated Bastion Watchtowers & Mead-Hall Gatehouse */
+      var keepWall = new THREE.Mesh(new THREE.BoxGeometry(13.0, 5.8, 3.6), basaltMat);
+      keepWall.position.set(0, 2.9, -15.0);
+      archGrp.add(keepWall);
+      [-7.2, 7.2].forEach(function (tx) {
+        var tower = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.35, 8.2, 10), basaltMat);
+        tower.position.set(tx, 4.1, -14.5);
+        var spire = new THREE.Mesh(new THREE.ConeGeometry(2.3, 3.2, 10), glacierMat);
+        spire.position.set(tx, 9.8, -14.5);
+        archGrp.add(tower, spire);
+      });
+
+      /* Soaring Glacial Rime-Crystal Formations */
+      var iceSpots = [[-13.6, -7.8, 1.25], [13.6, -7.8, 1.25], [-14.5, 6.2, 0.95], [14.5, 6.2, 0.95]];
+      iceSpots.forEach(function (ic) {
+        var cGrp = new THREE.Group();
+        cGrp.position.set(ic[0], 0, ic[1]);
+        for (var s = 0; s < 3; s++) {
+          var shard = new THREE.Mesh(new THREE.ConeGeometry(0.62 - s * 0.1, 3.8 - s * 0.6, 6), glacierMat);
+          shard.position.set((s - 1) * 0.55, 1.6, (s % 2) * 0.35);
+          shard.rotation.z = (s - 1) * 0.24;
+          cGrp.add(shard);
+        }
+        cGrp.scale.setScalar(ic[2]);
+        archGrp.add(cGrp);
+      });
+
+      /* Shimmering Overhead Aurora Borealis Sky-Ribbons */
+      var auroraCols = [0x34d399, 0x38bdf8, 0xa855f7];
+      for (var ar = 0; ar < 3; ar++) {
+        var aurMat = new THREE.MeshBasicMaterial({
+          color: auroraCols[ar], transparent: true, opacity: 0.22,
+          side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        var ribbon = new THREE.Mesh(new THREE.CylinderGeometry(26 + ar * 3, 28 + ar * 3, 6.5, 28, 1, true, 0, Math.PI * 1.15), aurMat);
+        ribbon.position.set(0, 17.5 + ar * 2.4, -6.0);
+        ribbon.rotation.y = 2.5 + ar * 0.25;
+        archGrp.add(ribbon);
+        p2State.estateAnimNodes.push({ kind: 'AURORA', mesh: ribbon, speed: 0.22 + ar * 0.08, baseY: ribbon.position.y });
+      }
+    } else if (regId === 'REG_06_TIDAL_HARBOR_REACH') {
+      /* THALASSA CLIFFSIDE SEA-VILLA: Surrounded by Turquoise Harbor Cove Water, Teal-Domed Marble Rotunda & Brass Lighthouse */
+      var marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38, metalness: 0.08 });
+      var tealDomeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.36, metalness: 0.32 });
+      var coveWaterMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, emissive: 0x0e7490, emissiveIntensity: 0.25, roughness: 0.14, metalness: 0.28, transparent: true, opacity: 0.88 });
+
+      /* Outer Turquoise Sea-Cove Ring Surrounding the Cliffside Terrace */
+      var seaRing = new THREE.Mesh(new THREE.RingGeometry(20.1, 78.0, 48), coveWaterMat);
+      seaRing.rotation.x = -Math.PI / 2;
+      seaRing.position.y = -0.55;
+      archGrp.add(seaRing);
+
+      /* Whitewashed Marble Belvedere Rotunda & Teal Dome */
+      var rotundaBase = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.5, 0.5, 16), marbleMat);
+      rotundaBase.position.set(0, 0.25, -14.2);
+      for (var col = 0; col < 8; col++) {
+        var ca = (col / 8) * Math.PI * 2;
+        var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.4, 10), marbleMat);
+        pillar.position.set(Math.cos(ca) * 4.4, 2.6, -14.2 + Math.sin(ca) * 4.4);
+        archGrp.add(pillar);
+      }
+      var seaDome = new THREE.Mesh(new THREE.SphereGeometry(4.7, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), tealDomeMat);
+      seaDome.position.set(0, 4.8, -14.2);
+      archGrp.add(rotundaBase, seaDome);
+
+      /* Corsair Brass Lighthouse Beacon Tower on East Cliff */
+      var lhGrp = new THREE.Group();
+      lhGrp.position.set(15.2, 0, -10.8);
+      var lhTower = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.55, 8.6, 12), marbleMat);
+      lhTower.position.y = 4.3;
+      var lhLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.3, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lhLantern.position.y = 9.1;
+      var lhCap = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.2, 12), tealDomeMat);
+      lhCap.position.y = 10.2;
+      lhGrp.add(lhTower, lhLantern, lhCap);
+      archGrp.add(lhGrp);
+    } else {
+      /* REG_01_ASHENHOLD_BASIN: Grand Gothic Basilica Belfry, First-Bell Chime Tower & Royal Blue Heraldic Banners */
+      var ashlarMat = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.58, metalness: 0.08 });
+      var royalClothMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65, side: THREE.DoubleSide });
+
+      if (worldMgr && typeof worldMgr._placeKitSingle === 'function' && worldMgr.archKitLoaded) {
+        worldMgr._placeKitSingle(archGrp, 'Arch_Grand_Cathedral_Facade', 0, 0, -15.6, 0, 0.92, true);
+      } else {
+        var belfry = new THREE.Mesh(new THREE.BoxGeometry(8.6, 7.8, 3.2), ashlarMat);
+        belfry.position.set(0, 3.9, -15.6);
+        archGrp.add(belfry);
+      }
+      /* Suspended Golden First-Bell & Royal Heraldic Standards */
+      var bellCrown = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.15, 14), goldMat);
+      bellCrown.position.set(0, 6.4, -13.8);
+      archGrp.add(bellCrown);
+      [[-6.8, -11.5], [6.8, -11.5], [-13.5, 4.5], [13.5, 4.5]].forEach(function (bc) {
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.2, 8), goldMat);
+        pole.position.set(bc[0], 2.1, bc[1]);
+        var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.1), royalClothMat);
+        flag.position.set(bc[0], 2.8, bc[1] + 0.08);
+        archGrp.add(pole, flag);
+      });
+    }
+
+    worldGroup.add(archGrp);
+  }
+
+  function stepRegionalEstateAnimations(dt, clockSec) {
+    if (!p2State.estateAnimNodes || p2State.estateAnimNodes.length === 0) return;
+    for (var i = 0; i < p2State.estateAnimNodes.length; i++) {
+      var n = p2State.estateAnimNodes[i];
+      if (!n || !n.mesh) continue;
+      if (n.kind === 'WATERWHEEL') {
+        n.mesh.rotation.z += dt * (n.speed || 0.65);
+      } else if (n.kind === 'SPIN_RING') {
+        n.mesh.rotation.y += dt * (n.speed || 1.8);
+        n.mesh.rotation.x = Math.sin(clockSec * 1.6 + i) * 0.45;
+      } else if (n.kind === 'AURORA') {
+        n.mesh.rotation.y += dt * 0.05;
+        n.mesh.position.y = n.baseY + Math.sin(clockSec * 0.9 + i) * 0.55;
+      }
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * 8C. EXPANDED ARTISAN EMPORIUM CATALOG (+12 SCULPTED 3D FURNISHINGS)
+   * -------------------------------------------------------------------------- */
+  function registerExpandedEmporiumCatalogAndMeshes() {
+    var Eng = root.LFGEngine;
+    var WorldMod = root.LFGWorld;
+
+    /* 1. Inject 12 New Furnishings into LFGEngine.ARTISAN_EMPORIUM_CATALOG & any lookup Maps */
+    if (Eng && Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG) && !Eng.__v100Stage4CatalogExpanded) {
+      Eng.__v100Stage4CatalogExpanded = true;
+      var cat = Eng.ARTISAN_EMPORIUM_CATALOG;
+      var sample = cat.find(function (x) { return x && !x.isBundle && x.tier !== 'EARNABLE'; }) || cat[0] || {};
+      var sampleEarn = cat.find(function (x) { return x && x.tier === 'EARNABLE' && (x.stampCost || 0) > 0; }) || sample;
+
+      var existingIds = {};
+      cat.forEach(function (it) { if (it && it.furnId) existingIds[it.furnId] = true; });
+
+      /* Detect any Map or plain-object dictionary on LFGEngine keyed by furnId */
+      var sampleFid = sample && sample.furnId;
+      var furnMaps = [];
+      var furnDicts = [];
+      if (sampleFid) {
+        Object.keys(Eng).forEach(function (ek) {
+          var val = Eng[ek];
+          if (!val) return;
+          if (typeof Map !== 'undefined' && val instanceof Map && val.has(sampleFid)) {
+            furnMaps.push(val);
+          } else if (typeof val === 'object' && !Array.isArray(val) && val[sampleFid] === sample) {
+            furnDicts.push(val);
+          }
+        });
+      }
+
+      for (var i = 0; i < STAGE4_NEW_FURNISHINGS.length; i++) {
+        var rawDef = STAGE4_NEW_FURNISHINGS[i];
+        if (existingIds[rawDef.furnId]) continue;
+        var baseTpl = rawDef.tier === 'EARNABLE' ? sampleEarn : sample;
+        var fullDef = Object.assign({}, baseTpl, rawDef, {
+          bundleItems: null,
+          isBundle: false
+        });
+        cat.push(fullDef);
+        furnMaps.forEach(function (mp) { mp.set(fullDef.furnId, fullDef); });
+        furnDicts.forEach(function (dc) { dc[fullDef.furnId] = fullDef; });
+      }
+    }
+
+    /* 2. Patch GothicWorldManager.prototype.buildCharterEstateZone & buildEmporiumFurnitureMesh */
+    var GWM = WorldMod && (WorldMod.GothicWorldManager || WorldMod.WorldSceneManager);
+    if (GWM && GWM.prototype && !GWM.prototype.__v100Stage4HousingPatched) {
+      GWM.prototype.__v100Stage4HousingPatched = true;
+
+      var origBuildEstate = GWM.prototype.buildCharterEstateZone;
+      if (typeof origBuildEstate === 'function') {
+        GWM.prototype.buildCharterEstateZone = function (worldGroup, sunlitPaverMat, sunlitLimestoneMat, goldTrimMat) {
+          var regId = resolveActiveEstateRegionId(this);
+          this.estateThemeRegionId = regId;
+          var res = origBuildEstate.call(this, worldGroup, sunlitPaverMat, sunlitLimestoneMat, goldTrimMat);
+          buildRegionalEstateBespokeArchitecture3D(this.THREE || root.THREE, this, worldGroup, regId);
+          return res;
+        };
+      }
+
+      var origBuildFurn = GWM.prototype.buildEmporiumFurnitureMesh;
+      if (typeof origBuildFurn === 'function') {
+        GWM.prototype.buildEmporiumFurnitureMesh = function (kindKey, uid) {
+          var THREE = this.THREE || root.THREE;
+          var custom = buildStage4CustomFurnishingMesh(THREE, kindKey, uid);
+          if (custom) return custom;
+          return origBuildFurn.call(this, kindKey, uid);
+        };
+      }
+    }
+  }
+
+  function buildStage4CustomFurnishingMesh(THREE, kindKey, uid) {
+    if (!THREE) return null;
+    var isStage4Prop = STAGE4_NEW_FURNISHINGS.some(function (x) { return x.furnId === kindKey; });
+    if (!isStage4Prop) return null;
+
+    var grp = new THREE.Group();
+    var woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.65, metalness: 0.08 });
+    var goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.24, metalness: 0.90 });
+    var ironMat = new THREE.MeshStandardMaterial({ color: 0x2c323f, roughness: 0.34, metalness: 0.88 });
+    var stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cb, roughness: 0.58, metalness: 0.12 });
+    var velvetMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.70 });
+    var iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.38, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.92 });
+    var copperMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.28, metalness: 0.86 });
+
+    if (kindKey === 'BLACKSMITH_RUNE_ANVIL') {
+      var stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.52, 12), woodMat);
+      stump.position.y = 0.26;
+      var anvilBase = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.28, 0.38), ironMat);
+      anvilBase.position.y = 0.66;
+      var anvilTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.42), ironMat);
+      anvilTop.position.y = 0.88;
+      var horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.46, 10), ironMat);
+      horn.rotation.z = -Math.PI / 2;
+      horn.position.set(0.62, 0.88, 0);
+      var hotIngot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      hotIngot.position.set(-0.08, 1.03, 0.04);
+      grp.add(stump, anvilBase, anvilTop, horn, hotIngot);
+    } else if (kindKey === 'WEAPON_ARMORY_RACK') {
+      var base = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.12, 0.66), woodMat);
+      base.position.y = 0.06;
+      var postL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.75, 0.14), woodMat);
+      postL.position.set(-0.74, 0.92, -0.16);
+      var postR = postL.clone(); postR.position.x = 0.74;
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.12, 0.16), woodMat);
+      bar.position.set(0, 1.48, -0.16);
+      grp.add(base, postL, postR, bar);
+      for (var s = -2; s <= 2; s++) {
+        var blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.42, 0.03), s === 0 ? goldMat : ironMat);
+        blade.position.set(s * 0.28, 0.86, -0.04);
+        var guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.06), goldMat);
+        guard.position.set(s * 0.28, 0.42, -0.04);
+        grp.add(blade, guard);
+      }
+      var shield = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.08, 6), goldMat);
+      shield.rotation.x = Math.PI / 2;
+      shield.position.set(0, 1.08, 0.10);
+      grp.add(shield);
+    } else if (kindKey === 'OAK_TAVERN_BARREL_COUNTER') {
+      var counter = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.04, 0.78), woodMat);
+      counter.position.y = 0.52;
+      var topSlab = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.10, 0.90), woodMat);
+      topSlab.position.y = 1.07;
+      var cask1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.64, 12), copperMat);
+      cask1.rotation.x = Math.PI / 2;
+      cask1.position.set(-0.68, 1.38, -0.05);
+      var mug1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.20, 10), goldMat);
+      mug1.position.set(0.45, 1.22, 0.12);
+      var mug2 = mug1.clone(); mug2.position.set(0.72, 1.22, -0.04);
+      grp.add(counter, topSlab, cask1, mug1, mug2);
+    } else if (kindKey === 'ROYAL_FOUR_POSTER_BED') {
+      var frame = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.42, 2.65), woodMat);
+      frame.position.y = 0.32;
+      var mattress = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.26, 2.46), velvetMat);
+      mattress.position.y = 0.62;
+      var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.18, 0.45), goldMat);
+      pillow.position.set(0, 0.80, -0.92);
+      var canopy = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.18, 2.72), velvetMat);
+      canopy.position.y = 2.38;
+      var trim = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 2.78), goldMat);
+      trim.position.y = 2.48;
+      grp.add(frame, mattress, pillow, canopy, trim);
+      [[-1.04, -1.24], [1.04, -1.24], [-1.04, 1.24], [1.04, 1.24]].forEach(function (p) {
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.42, 10), woodMat);
+        post.position.set(p[0], 1.21, p[1]);
+        grp.add(post);
+      });
+    } else if (kindKey === 'GRAND_LIBRARY_BOOKCASE') {
+      var caseBox = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.55, 0.62), woodMat);
+      caseBox.position.y = 1.28;
+      var crown = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.18, 0.72), goldMat);
+      crown.position.y = 2.62;
+      grp.add(caseBox, crown);
+      var bookCols = [0x991b1b, 0x1e3a8a, 0x065f46, 0x6b21a8, 0xb45309];
+      for (var row = 0; row < 3; row++) {
+        for (var bk = -4; bk <= 4; bk++) {
+          var bMat = new THREE.MeshStandardMaterial({ color: bookCols[(row + bk + 8) % bookCols.length], roughness: 0.55 });
+          var tome = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.22), bMat);
+          tome.position.set(bk * 0.18, 0.62 + row * 0.68, 0.24);
+          grp.add(tome);
+        }
+      }
+    } else if (kindKey === 'ALCHEMY_APOTHECARY_BENCH') {
+      var table = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.96), woodMat);
+      table.position.y = 0.86;
+      grp.add(table);
+      [[-0.86, -0.38], [0.86, -0.38], [-0.86, 0.38], [0.86, 0.38]].forEach(function (lg) {
+        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.84, 0.12), woodMat);
+        leg.position.set(lg[0], 0.42, lg[1]);
+        grp.add(leg);
+      });
+      var flask1 = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+      flask1.position.set(-0.48, 1.12, 0.05);
+      var flask2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      flask2.position.set(0.08, 1.14, -0.10);
+      var burner = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.24, 10), copperMat);
+      burner.position.set(0.54, 1.05, 0.08);
+      grp.add(flask1, flask2, burner);
+    } else if (kindKey === 'GILDED_THRONE_DAIS') {
+      var dais1 = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.32, 0.18, 8), stoneMat);
+      dais1.position.y = 0.09;
+      var dais2 = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.04, 0.18, 8), stoneMat);
+      dais2.position.y = 0.27;
+      var seat = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.86), velvetMat);
+      seat.position.set(0, 0.60, 0);
+      var back = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.68, 0.18), goldMat);
+      back.position.set(0, 1.38, -0.36);
+      var crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      crest.position.set(0, 2.34, -0.36);
+      grp.add(dais1, dais2, seat, back, crest);
+    } else if (kindKey === 'CELESTIAL_GLOBE_STAND') {
+      var ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.78, 12), woodMat);
+      ped.position.y = 0.39;
+      var meridian = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.04, 8, 24), goldMat);
+      meridian.position.y = 1.38;
+      var globe = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x1e3a8a, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.35 }));
+      globe.position.y = 1.38;
+      var eqRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 8, 24), copperMat);
+      eqRing.rotation.x = Math.PI / 2;
+      eqRing.position.y = 1.38;
+      grp.add(ped, meridian, globe, eqRing);
+    } else if (kindKey === 'QADIRAN_FOUNTAIN_BASIN') {
+      var b1 = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.12, 0.36, 8), stoneMat);
+      b1.position.y = 0.18;
+      var w1 = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.08, 8), new THREE.MeshBasicMaterial({ color: 0x06b6d4 }));
+      w1.position.y = 0.35;
+      var col = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.26, 1.45, 10), copperMat);
+      col.position.y = 0.92;
+      var b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.42, 0.24, 8), goldMat);
+      b2.position.y = 1.24;
+      var jet = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), iceMat);
+      jet.position.y = 1.78;
+      grp.add(b1, w1, col, b2, jet);
+    } else if (kindKey === 'FROSTBRIDGE_AURORA_CHANDELIER') {
+      var foot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 0.18, 10), ironMat);
+      foot.position.y = 0.09;
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 2.55, 10), ironMat);
+      stem.position.y = 1.35;
+      var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 20), goldMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.y = 2.42;
+      grp.add(foot, stem, wheel);
+      for (var c = 0; c < 5; c++) {
+        var ca = (c / 5) * Math.PI * 2;
+        var drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), iceMat);
+        drop.scale.set(0.75, 1.45, 0.75);
+        drop.position.set(Math.cos(ca) * 0.68, 2.18, Math.sin(ca) * 0.68);
+        grp.add(drop);
+      }
+    } else if (kindKey === 'STEPPE_FULGURITE_TOTEM') {
+      var plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.64, 0.30, 8), stoneMat);
+      plinth.position.y = 0.15;
+      var obelisk = new THREE.Mesh(new THREE.ConeGeometry(0.34, 2.45, 4), stoneMat);
+      obelisk.position.y = 1.52;
+      var rA = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.04, 8, 20), copperMat);
+      rA.position.y = 1.45; rA.rotation.x = 0.5;
+      var rB = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 8, 20), goldMat);
+      rB.position.y = 1.85; rB.rotation.x = -0.5;
+      var sparkOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      sparkOrb.position.y = 2.86;
+      grp.add(plinth, obelisk, rA, rB, sparkOrb);
+    } else if (kindKey === 'WORLD_TREE_BONSAI_SHRINE') {
+      var stand = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.48, 12), stoneMat);
+      stand.position.y = 0.24;
+      var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 0.22, 12), goldMat);
+      pot.position.y = 0.58;
+      var bTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.18, 0.95, 8), woodMat);
+      bTrunk.position.set(-0.06, 1.05, 0);
+      bTrunk.rotation.z = -0.22;
+      var leafM = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.28, roughness: 0.45 });
+      var c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 0), leafM);
+      c1.scale.set(1.3, 0.68, 1.1); c1.position.set(0.12, 1.52, 0);
+      var c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), leafM);
+      c2.scale.set(1.2, 0.65, 1.0); c2.position.set(-0.28, 1.28, 0.12);
+      grp.add(stand, pot, bTrunk, c1, c2);
+    }
+
+    grp.traverse(function (n) {
+      if (n.isMesh) {
+        n.userData = { unitType: 'FURNITURE', entityId: uid, furnKind: kindKey };
+        n.castShadow = true;
+        n.receiveShadow = true;
+      }
+    });
+    grp.userData = { unitType: 'FURNITURE', entityId: uid, furnKind: kindKey };
+    return grp;
+  }
+
+  /* --------------------------------------------------------------------------
+   * 8D. VISUAL OWNED DECOR PLACEMENT DOCK INSIDE #furniture-studio-bar
+   * -------------------------------------------------------------------------- */
+  function getPaintedDecorThumbDataUrl(itemDef) {
+    if (!itemDef) return '';
+    var fid = itemDef.furnId;
+    var H85 = root.LFGPatchV085_HUD && root.LFGPatchV085_HUD.state;
+    if (H85 && H85.empThumbCache && H85.empThumbCache[fid]) {
+      return H85.empThumbCache[fid];
+    }
+    if (p2State.decorIconCache[fid]) return p2State.decorIconCache[fid];
+
+    var c = document.createElement('canvas');
+    c.width = 72; c.height = 72;
+    var g = c.getContext('2d');
+    var bg = g.createRadialGradient(36, 30, 4, 36, 36, 46);
+    var isEarn = (itemDef.tier === 'EARNABLE');
+    var isSol = (itemDef.seasonTag === 'SOLSTICE');
+    bg.addColorStop(0, isEarn ? '#065f46' : (isSol ? '#155e75' : '#4c1d95'));
+    bg.addColorStop(1, '#090814');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 72, 72);
+    g.strokeStyle = isEarn ? '#4ade80' : '#facc15';
+    g.lineWidth = 3;
+    g.strokeRect(2, 2, 68, 68);
+
+    g.fillStyle = '#fef08a';
+    g.beginPath();
+    g.moveTo(36, 15); g.lineTo(52, 28); g.lineTo(52, 49); g.lineTo(36, 58); g.lineTo(20, 49); g.lineTo(20, 28);
+    g.closePath();
+    g.fillStyle = 'rgba(250,204,21,0.28)';
+    g.fill();
+    g.stroke();
+
+    var url = c.toDataURL('image/png');
+    p2State.decorIconCache[fid] = url;
+    return url;
+  }
+
+  function placeOwnedFurnishingDirectlyFromDock(furnId) {
+    var w = resolveLiveWorld();
+    var ss = w && w.saveStore;
+    var Eng = root.LFGEngine;
+    if (!w || !ss || !ss.profile || w.inCombat) return;
+    if (w.zone !== 'CAMP' && w.zone !== 'HOME') return;
+
+    if (typeof w.clearPreviewGhostFurnishings === 'function') {
+      w.clearPreviewGhostFurnishings();
+    }
+
+    var spawned = null;
+    if (typeof w.spawnNewPlacedFurniture === 'function') {
+      var res = w.spawnNewPlacedFurniture(furnId, false);
+      if (res && res.ok && res.prop) spawned = res.prop;
+    }
+
+    /* Direct fallback placement in front of hero if engine spawn helper declined a new Stage 4 prop */
+    if (!spawned && Eng && Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG)) {
+      var def = Eng.ARTISAN_EMPORIUM_CATALOG.find(function (x) { return x && x.furnId === furnId; });
+      if (def) {
+        var lh = w.getLocalHero ? w.getLocalHero() : null;
+        var yaw = (lh && Number(lh.yaw)) || 0;
+        var px = (lh ? (lh.x || 0) : 0) + Math.sin(yaw) * 2.3;
+        var pz = (lh ? (lh.z || 0) : 4.0) + Math.cos(yaw) * 2.3;
+        var maxRad = (w.zone === 'HOME') ? 16.8 : 19.0;
+        var rNow = Math.hypot(px, pz);
+        if (rNow > maxRad) { px *= (maxRad / rNow); pz *= (maxRad / rNow); }
+        spawned = {
+          uid: 'furn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          kind: def.furnId,
+          label: def.label,
+          x: px, y: 0, z: pz,
+          yaw: yaw + Math.PI,
+          rotDeg: 0,
+          scale: 1.0,
+          hx: def.hx || 0.85,
+          hz: def.hz || 0.85,
+          zonePlaced: w.zone,
+          isPreviewGhost: false
+        };
+        if (!Array.isArray(ss.profile.placedFurnishings)) ss.profile.placedFurnishings = [];
+        ss.profile.placedFurnishings.push(spawned);
+        ss.save();
+      }
+    }
+
+    if (spawned) {
+      p2State.lastDecorDockSig = '';
+      var zoneCnt = (ss.profile.placedFurnishings || []).filter(function (f) {
+        return f && !f.isPreviewGhost && (!f.zonePlaced || f.zonePlaced === w.zone);
+      }).length;
+      var capEl = document.getElementById('furn-zone-cap-pill');
+      if (capEl) capEl.textContent = zoneCnt + '/60 Props';
+      var stLbl = document.getElementById('furn-status-lbl');
+      if (stLbl) stLbl.textContent = 'Placed ' + spawned.label + ' -- Drag on floor to position or use Rotate/Scale/Dyes!';
+      syncOwnedDecorPlacementDock();
+    }
+  }
+
+  function syncOwnedDecorPlacementDock() {
+    if (typeof document === 'undefined') return;
+    var bar = document.getElementById('furniture-studio-bar');
+    if (!bar || !bar.classList.contains('active')) return;
+
+    var w = resolveLiveWorld();
+    var ss = w && w.saveStore;
+    var Eng = root.LFGEngine;
+    if (!w || !ss || !ss.profile || !Eng || !Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG)) return;
+
+    var dock = document.getElementById('v100-furn-owned-dock');
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'v100-furn-owned-dock';
+      dock.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<strong style="font-size:10.5px;color:#fde047;">MY OWNED ESTATE DECOR -- TAP [+ PLACE] TO DROP ON FLOOR</strong>' +
+          '<span id="v100-dock-summary" style="font-size:9.5px;color:#86efac;font-weight:800;"></span>' +
+        '</div>' +
+        '<div id="v100-furn-dock-ribbon"></div>';
+      bar.insertBefore(dock, bar.firstChild);
+    }
+
+    var ownedMap = ss.profile.ownedFurnishingCounts || {};
+    var placedArr = ss.profile.placedFurnishings || [];
+    var placedCountByKind = {};
+    for (var pi = 0; pi < placedArr.length; pi++) {
+      var pf = placedArr[pi];
+      if (pf && !pf.isPreviewGhost && pf.kind) {
+        placedCountByKind[pf.kind] = (placedCountByKind[pf.kind] || 0) + 1;
+      }
+    }
+
+    var ownedItems = [];
+    var sigParts = [w.zone];
+    for (var ci = 0; ci < Eng.ARTISAN_EMPORIUM_CATALOG.length; ci++) {
+      var it = Eng.ARTISAN_EMPORIUM_CATALOG[ci];
+      if (!it || it.isBundle) continue;
+      var baseFree = (it.tier === 'EARNABLE' && (it.stampCost || 0) === 0) ? 2 : 0;
+      var totOwned = Math.max(Number(ownedMap[it.furnId]) || 0, baseFree);
+      if (totOwned <= 0) continue;
+      var placed = placedCountByKind[it.furnId] || 0;
+      var avail = Math.max(0, totOwned - placed);
+      ownedItems.push({ def: it, owned: totOwned, placed: placed, avail: avail });
+      sigParts.push(it.furnId + ':' + avail + '/' + totOwned);
+    }
+
+    var nextSig = sigParts.join('|');
+    if (nextSig === p2State.lastDecorDockSig) return;
+    p2State.lastDecorDockSig = nextSig;
+
+    var sumEl = document.getElementById('v100-dock-summary');
+    var ribbon = document.getElementById('v100-furn-dock-ribbon');
+    if (!ribbon) return;
+
+    var totalAvail = ownedItems.reduce(function (acc, x) { return acc + x.avail; }, 0);
+    if (sumEl) sumEl.textContent = totalAvail + ' Available to Place';
+
+    if (ownedItems.length === 0) {
+      ribbon.innerHTML =
+        '<div style="font-size:10px;color:#cbd5e1;padding:4px 6px;">No unplaced decor yet -- open <strong>Artisan Emporium</strong> to claim Guild Tally props or Schmeckle commissions!</div>';
+      return;
+    }
+
+    /* Sort available items first so ready-to-place props appear on the left */
+    ownedItems.sort(function (a, b) { return (b.avail > 0 ? 1 : 0) - (a.avail > 0 ? 1 : 0) || b.avail - a.avail; });
+
+    ribbon.innerHTML = ownedItems.map(function (entry) {
+      var d = entry.def;
+      var thumb = getPaintedDecorThumbDataUrl(d);
+      return '<div class="v100-dock-card' + (entry.avail <= 0 ? ' depleted' : '') + '">' +
+        '<img class="v100-dock-thumb" src="' + thumb + '" alt="" />' +
+        '<div style="min-width:0;flex:1;display:flex;flex-direction:column;">' +
+          '<strong style="font-size:9.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escS4(d.label) + '">' + escS4(d.label) + '</strong>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">' +
+            '<span style="font-size:8.5px;font-weight:800;color:' + (entry.avail > 0 ? '#86efac' : '#94a3b8') + ';">' + entry.avail + '/' + entry.owned + ' free</span>' +
+            '<button type="button" class="v100-dock-place-btn" data-v100dockplace="' + escS4(d.furnId) + '"' + (entry.avail <= 0 ? ' disabled' : '') + '>+ Place</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    ribbon.querySelectorAll('[data-v100dockplace]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        placeOwnedFurnishingDirectlyFromDock(btn.getAttribute('data-v100dockplace'));
+      });
+    });
+  }
+
+  function installStage4Systems() {
+    injectStage4Styles();
+    installDenseOverlandCampsAndTelegraphs();
+    registerExpandedEmporiumCatalogAndMeshes();
+  }
+
   function installPhase2NextGen() {
+    installStage4Systems();
     var T = root.THREE;
     var Models = root.LFGModels;
     var WorldMod = root.LFGWorld;
@@ -1805,12 +3558,55 @@
       };
       if (CWP.step) CWP.step = wrapped;
       else CWP.stepTick = wrapped;
+
+      if (!CWP.__v100ChestCtxBridged) {
+        CWP.__v100ChestCtxBridged = true;
+        var prevGetCtxP2 = CWP.getNearestContextInteractable;
+        CWP.getNearestContextInteractable = function () {
+          if (!this.pausedByStartMenu && !this.inCombat && this.zone === 'CAMP' && p2State.nearChest && Date.now() >= (p2State.nearChest.respawnAtMs || 0)) {
+            return { id: 'V100_OPEN_CHEST', label: 'Unseal ' + p2State.nearChest.label + ' [F]', chest: p2State.nearChest };
+          }
+          return typeof prevGetCtxP2 === 'function' ? prevGetCtxP2.apply(this, arguments) : null;
+        };
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      var ctxPillEl = document.getElementById('context-action-pill');
+      if (ctxPillEl && !ctxPillEl.__v100ChestClickBound) {
+        ctxPillEl.__v100ChestClickBound = true;
+        ctxPillEl.addEventListener('click', function (ev) {
+          var wNow = resolveLiveWorld();
+          if (wNow && wNow.zone === 'CAMP' && !wNow.inCombat && p2State.nearChest && Date.now() >= (p2State.nearChest.respawnAtMs || 0)) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            var c = p2State.nearChest;
+            p2State.nearChest = null;
+            unsealOverlandTreasureChest(c);
+          }
+        }, true);
+      }
+      if (!root.__v100ChestKeyBound) {
+        root.__v100ChestKeyBound = true;
+        root.addEventListener('keydown', function (ev) {
+          if (!ev || !ev.key || ev.repeat) return;
+          if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'SELECT')) return;
+          var k = ev.key.toLowerCase();
+          var wNow = resolveLiveWorld();
+          if ((k === 'f' || k === 'e') && wNow && wNow.zone === 'CAMP' && !wNow.pausedByStartMenu && !wNow.inCombat && p2State.nearChest && Date.now() >= (p2State.nearChest.respawnAtMs || 0)) {
+            ev.stopImmediatePropagation();
+            var c = p2State.nearChest;
+            p2State.nearChest = null;
+            unsealOverlandTreasureChest(c);
+          }
+        }, true);
+      }
     }
 
     if (Models && !Models.__v100Phase2Patched) {
       Models.__v100Phase2Patched = true;
-      Models.version = '1.0.0-P2.3';
-      Models.modelsVersion = '1.0.0-P2.3';
+      Models.version = '1.0.0-S1A';
+      Models.modelsVersion = '1.0.0-S1A';
 
       Models.__v100OrigV086BuildHero = Models.buildHeroRig;
       var origSig = Models.computeEquipmentSignature;
@@ -1929,7 +3725,21 @@
         if (mesh && mesh.userData && mesh.userData.__v100GlbMonster && mesh.userData.mixer) {
           var ud = mesh.userData;
           var stepDt = Math.min(0.06, Math.max(0.001, Number(dt) || 0.016));
-          var spd = (enemy.vx !== undefined && enemy.vz !== undefined) ? Math.hypot(enemy.vx, enemy.vz) : 0.0;
+          var velSpd = (enemy.vx !== undefined && enemy.vz !== undefined) ? Math.hypot(enemy.vx, enemy.vz) : 0.0;
+          var eWX = enemy._renderX !== undefined ? enemy._renderX : (enemy.x !== undefined ? enemy.x : mesh.position.x);
+          var eWZ = enemy._renderZ !== undefined ? enemy._renderZ : (enemy.z !== undefined ? enemy.z : mesh.position.z);
+          var eDisp = 0;
+          if (Number.isFinite(ud.__prevWorldX) && Number.isFinite(ud.__prevWorldZ)) {
+            var dStep = Math.hypot(eWX - ud.__prevWorldX, eWZ - ud.__prevWorldZ);
+            if (dStep < 3.5) eDisp = dStep / stepDt;
+          }
+          ud.__prevWorldX = eWX;
+          ud.__prevWorldZ = eWZ;
+          var eRaw = Math.max(velSpd, eDisp);
+          if (!Number.isFinite(ud.__smoothSpd)) ud.__smoothSpd = 0;
+          ud.__smoothSpd += (eRaw - ud.__smoothSpd) * Math.min(1.0, stepDt * 11.0);
+          if (ud.__smoothSpd < 0.05) ud.__smoothSpd = 0;
+          var spd = ud.__smoothSpd;
           var isToppled = !!(enemy.statuses && enemy.statuses.BOSS_TOPPLED);
           var acts = ud.actions;
           if (isToppled) {
@@ -1975,6 +3785,7 @@
                       (root.LFGOpenWorld && root.LFGOpenWorld.state.builtRegionId) ||
                       'REG_01_ASHENHOLD_BASIN';
           enhanceOpenWorldTerrainAndGrass(this.THREE || T, worldGroup, regId);
+          enhanceKeenEyeHarvestAndChests3D(this.THREE || T, worldGroup, regId);
         }
         return out;
       };
@@ -1997,8 +3808,20 @@
           if (p2State.grassRegionBuilt !== curReg || !this.lastWorldGroup.getObjectByName('LFG_V100_WindGrassInstanced')) {
             enhanceOpenWorldTerrainAndGrass(TR, this.lastWorldGroup, curReg);
           }
+          if (p2State.chestsBuiltRegion !== curReg || !this.lastWorldGroup.getObjectByName('LFG_V100_OverlandChestsGroup')) {
+            enhanceKeenEyeHarvestAndChests3D(TR, this.lastWorldGroup, curReg);
+          }
+          var fNodes = this.lastWorldGroup.getObjectByName('LFG_V090_FieldHarvestNodes');
+          if (fNodes && !fNodes.userData.__v100KeenEyeEnhanced) {
+            enhanceKeenEyeHarvestAndChests3D(TR, this.lastWorldGroup, curReg);
+          }
         }
 
+        stepWeaponSlashPool(dt);
+        stepKeenEyeAndTreasureChests(dt, p2State.windUniform.value);
+        groundOverlandTelegraphMeshesToTerrain(scene);
+        stepRegionalEstateAnimations(dt, p2State.windUniform.value);
+        syncOwnedDecorPlacementDock();
         updatePlayerTrackingSunShadows(TR, this.renderer, scene);
         ensureBloomComposerHooked(TR, this.renderer, scene, camera);
 
@@ -2026,11 +3849,14 @@
   }
 
   root.LFGPhase2NextGen = {
-    version: '1.0.0-P2.3',
+    version: '1.0.0-S4',
+    STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,
     preloadAllPhase2Glbs: preloadAllPhase2Glbs,
-    computeTrueRenderedBounds: computeTrueRenderedBounds
+    computeTrueRenderedBounds: computeTrueRenderedBounds,
+    ensureRegionTreasureChests: ensureRegionTreasureChests,
+    unsealOverlandTreasureChest: unsealOverlandTreasureChest
   };
 
   if (typeof document !== 'undefined') {
