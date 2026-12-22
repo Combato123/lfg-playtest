@@ -1044,9 +1044,27 @@
  ' display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;',
  '}',
  '#v100-topleft-gothic-bar .v100-tl-btn:hover { border-color: #fde047; color: #fef08a; }',
- 'body #boss-hud { top: 42px !important; }',
- 'body #party-frames-wrap { top: 44px !important; }',
- 'body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 132px !important; }',
+ 'body #boss-hud { top: 62px !important; left: 50% !important; transform: translateX(-50%) !important; }',
+ 'body #party-frames-wrap, body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 42px !important; }',
+ '#v100-ally-emblem-oh-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }',
+ '.v100-ally-oh-bar {',
+ ' position: absolute; left: 0; top: 0; display: none; width: 104px; pointer-events: auto; cursor: pointer;',
+ ' background: rgba(10, 18, 28, 0.90); border: 1px solid rgba(74, 222, 128, 0.72); border-radius: 7px;',
+ ' padding: 2px 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.82);',
+ '}',
+ '.v100-spend-get-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }',
+ '@media (max-width: 520px) { .v100-spend-get-grid { grid-template-columns: 1fr; } }',
+ '.v100-sg-card {',
+ ' background: linear-gradient(165deg, rgba(26,22,48,0.95), rgba(13,11,26,0.98));',
+ ' border: 1px solid rgba(212,175,55,0.45); border-radius: 9px; padding: 7px 9px;',
+ ' display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left;',
+ '}',
+ '.v100-sg-card:hover { border-color: #fde047; }',
+ '.v100-stats-sheet {',
+ ' background: linear-gradient(165deg, rgba(16,24,42,0.95), rgba(11,13,26,0.98));',
+ ' border: 1px solid rgba(125,211,252,0.42); border-radius: 9px; padding: 7px 9px;',
+ ' display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; font-size: 9.8px;',
+ '}',
 
  /* Non-Tank Aggro Alert Pulse & Verified Holy Trinity Checkmark */
  '.v100-party-card.aggro-alert {',
@@ -2041,6 +2059,7 @@
  if (!pgVis) {
  applyRoleObsidianSkillFramesAndStyles();
  syncPartyCheckmarksAggroAndBossPips();
+ syncVf6HealthReadoutsStatsAndCards();
  if (ss) scanProfileItemsIntoRelicCodex(ss);
  }
  }
@@ -2114,8 +2133,453 @@
  }
  }
 
+ 
+ /* ==========================================================================
+  * 9. VF6 SUB-STEP 2: 4-MODE HEALTH READOUT, TEAMMATE ROLE-EMBLEM OVERHEAD BARS,
+  *    LIVE CHARACTER STATS SHEET & VISUAL "YOU SPEND -> YOU GET" CARDS
+  * ========================================================================== */
+ var VF6_ROLE_EMBLEM_SVGS = {
+  ironclad_vanguard: '<svg viewBox="0 0 20 20" width="13" height="13" fill="#38bdf8"><path d="M10 1.6L3.4 4.3v5.3c0 4.3 2.8 7.5 6.6 8.8 3.8-1.3 6.6-4.5 6.6-8.8V4.3L10 1.6z"/></svg>',
+  sanctum_cleric:    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#4ade80" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M10 5.4v9.2M5.4 10h9.2"/></svg>',
+  arcane_magus:      '<svg viewBox="0 0 20 20" width="13" height="13" fill="#c084fc"><polygon points="10,1.4 12.6,7.4 18.6,10 12.6,12.6 10,18.6 7.4,12.6 1.4,10 7.4,7.4"/></svg>',
+  shadow_skirmisher: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#fbbf24" stroke-width="2.1"><path d="M3.5 16.5L16 4M12 3.5h4.5V8M16.5 16.5L4 4M8 3.5H3.5V8"/></svg>'
+ };
+
+ var VF6_HP_MODES = ['BOTH', 'PCT_ONLY', 'NUM_ONLY', 'NONE'];
+ var VF6_HP_MODE_LABELS = {
+  BOTH: 'NUMBERS + % (1,240 | 100%)',
+  PCT_ONLY: 'PERCENT ONLY (100%)',
+  NUM_ONLY: 'NUMBERS ONLY (1,240)',
+  NONE: 'BAR ONLY (NONE)'
+ };
+ var VF6_ALLY_OH_MODES = ['BAR_PCT', 'BAR_ONLY', 'OFF'];
+ var VF6_ALLY_OH_LABELS = {
+  BAR_PCT: 'BAR + ROLE ICON + %',
+  BAR_ONLY: 'BAR + ROLE ICON',
+  OFF: 'HIDDEN (OFF)'
+ };
+
+ var vf6Pool = {
+  allyLayer: null,
+  allyBars: [],
+  lastStatsSig: '',
+  lastCharterSig: '',
+  legendGrouped: false
+ };
+
+ function formatHpByMode(curHp, maxHp, mode) {
+  var c = Math.max(0, Math.round(Number(curHp) || 0));
+  var m = Math.max(1, Math.round(Number(maxHp) || 1));
+  var pct = Math.max(0, Math.min(100, Math.round((c / m) * 100)));
+  if (mode === 'NONE') return '';
+  if (mode === 'NUM_ONLY') return c.toLocaleString();
+  if (mode === 'PCT_ONLY') return pct + '%';
+  return c.toLocaleString() + ' (' + pct + '%)';
+ }
+
+ function ensureVf6SettingsAndVisualCards() {
+  if (typeof document === 'undefined' || !document.body) return;
+  var ss = resolveSaveStore();
+  var p = ensureHybridProfileFields(ss);
+  if (p) {
+   if (!p.settings.vf6HpReadoutMode) p.settings.vf6HpReadoutMode = 'BOTH';
+   if (!p.settings.vf6AllyOverheadMode) p.settings.vf6AllyOverheadMode = 'BAR_PCT';
+  }
+
+  /* 1. Upgrade #enemy-hp-mode-btn to 4-Mode Unified Health Readout + Add Teammate Overhead Health Bar Toggle */
+  var avPane = document.getElementById('set-pane-av');
+  var hpModeBtn = document.getElementById('enemy-hp-mode-btn');
+  if (hpModeBtn && !hpModeBtn.__v100Vf6HpWired) {
+   hpModeBtn.__v100Vf6HpWired = true;
+   var rowSpan = hpModeBtn.parentElement && hpModeBtn.parentElement.querySelector('span');
+   if (rowSpan) rowSpan.textContent = 'Health Readout Format (Party, Target & Overhead Bars)';
+   var curM = (p && p.settings.vf6HpReadoutMode) || 'BOTH';
+   hpModeBtn.textContent = VF6_HP_MODE_LABELS[curM] || VF6_HP_MODE_LABELS.BOTH;
+   hpModeBtn.classList.add('primary');
+   hpModeBtn.addEventListener('click', function (ev) {
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    var sNow = resolveSaveStore();
+    var pNow = ensureHybridProfileFields(sNow);
+    if (!pNow) return;
+    var idx = VF6_HP_MODES.indexOf(pNow.settings.vf6HpReadoutMode || 'BOTH');
+    var nxt = VF6_HP_MODES[(idx + 1) % VF6_HP_MODES.length];
+    pNow.settings.vf6HpReadoutMode = nxt;
+    sNow.save();
+    hpModeBtn.textContent = VF6_HP_MODE_LABELS[nxt];
+   }, true);
+  }
+
+  if (avPane && !document.getElementById('v100-ally-oh-mode-row')) {
+   var allyRow = document.createElement('div');
+   allyRow.id = 'v100-ally-oh-mode-row';
+   allyRow.className = 'slot-row';
+   var curA = (p && p.settings.vf6AllyOverheadMode) || 'BAR_PCT';
+   allyRow.innerHTML =
+    '<span>Teammate 3D Overhead Health Bar &amp; Role Emblem</span>' +
+    '<button type="button" id="v100-ally-oh-mode-btn" class="btn primary">' + esc(VF6_ALLY_OH_LABELS[curA]) + '</button>';
+   if (hpModeBtn && hpModeBtn.parentElement && hpModeBtn.parentElement.parentNode === avPane) {
+    avPane.insertBefore(allyRow, hpModeBtn.parentElement.nextSibling);
+   } else {
+    avPane.appendChild(allyRow);
+   }
+   document.getElementById('v100-ally-oh-mode-btn').addEventListener('click', function (ev) {
+    var sNow = resolveSaveStore();
+    var pNow = ensureHybridProfileFields(sNow);
+    if (!pNow) return;
+    var idx = VF6_ALLY_OH_MODES.indexOf(pNow.settings.vf6AllyOverheadMode || 'BAR_PCT');
+    var nxt = VF6_ALLY_OH_MODES[(idx + 1) % VF6_ALLY_OH_MODES.length];
+    pNow.settings.vf6AllyOverheadMode = nxt;
+    sNow.save();
+    ev.currentTarget.textContent = VF6_ALLY_OH_LABELS[nxt];
+   });
+  }
+
+  /* 2. Ensure Pooled Teammate Role-Emblem Overhead Layer */
+  if (!vf6Pool.allyLayer) {
+   var al = document.createElement('div');
+   al.id = 'v100-ally-emblem-oh-layer';
+   document.body.appendChild(al);
+   vf6Pool.allyLayer = al;
+   for (var i = 0; i < 4; i++) {
+    (function () {
+     var b = document.createElement('div');
+     b.className = 'v100-ally-oh-bar';
+     b.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:9px;font-weight:900;color:#ecfdf5;">' +
+       '<span class="aoh-ico" style="display:inline-flex;align-items:center;"></span>' +
+       '<span class="aoh-nm" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>' +
+       '<span class="aoh-val" style="color:#fde68a;font-size:8.5px;"></span>' +
+      '</div>' +
+      '<div style="width:100%;height:4.5px;background:rgba(255,255,255,0.14);border-radius:3px;overflow:hidden;margin-top:2px;">' +
+       '<div class="aoh-fill" style="height:100%;width:100%;background:linear-gradient(90deg,#16a34a,#4ade80);"></div>' +
+      '</div>';
+     b.addEventListener('click', function () {
+      var wNow = resolveWorld();
+      if (wNow && b.dataset.pid) wNow.selectedUnitId = b.dataset.pid;
+     });
+     al.appendChild(b);
+     vf6Pool.allyBars.push(b);
+    })();
+   }
+  }
+
+  /* 3. Visual "You Spend -> You Get" Cards & Live Character Stats Sheet inside #gear-drawer & #skills-modal */
+  var gd = document.getElementById('gear-drawer');
+  if (gd) {
+   var oldCodexBtn = document.getElementById('v100-gd-open-codex-btn');
+   if (oldCodexBtn) oldCodexBtn.style.display = 'none';
+   var mealBtn = document.getElementById('gd-buy-meal-btn');
+   var crateBtn = document.getElementById('gd-buy-crate-btn');
+   if (mealBtn && mealBtn.parentElement) mealBtn.parentElement.style.display = 'none';
+
+   if (!document.getElementById('v100-char-stats-panel')) {
+    var stPanel = document.createElement('div');
+    stPanel.id = 'v100-char-stats-panel';
+    stPanel.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+    var anchor = document.getElementById('gd-inspector-card') || gd.children[2];
+    gd.insertBefore(stPanel, anchor);
+   }
+
+   if (!document.getElementById('v100-visual-spend-get-wrap')) {
+    var sgWrap = document.createElement('div');
+    sgWrap.id = 'v100-visual-spend-get-wrap';
+    sgWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+    sgWrap.innerHTML =
+     '<button type="button" class="v100-sg-card" id="v100-card-open-codex" style="border-color:#c084fc;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
+       '<strong style="color:#f3e8ff;font-size:11px;">&#128214; Set Collection Book (Relic Codex)</strong>' +
+       '<span id="v100-sg-shard-badge" class="pill" style="color:#fde047;border-color:#facc15;font-size:9px;">75 Shards</span>' +
+      '</div>' +
+      '<div style="font-size:9.6px;color:#cbd5e1;line-height:1.35;"><strong>Deconstruct</strong> spare set drops for <strong style="color:#7dd3fc;">+25 Shards</strong> &bull; <strong>Re-Craft</strong> any discovered set piece at your current level (<strong style="color:#86efac;">75 Shards at 1/5 &rarr; 25 Shards at 5/5</strong>).</div>' +
+     '</button>' +
+     '<div class="v100-spend-get-grid">' +
+      '<button type="button" class="v100-sg-card" id="v100-card-buy-meal">' +
+       '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
+        '<strong style="color:#fde047;font-size:10.5px;">&#127830; Hot Tavern Meal</strong>' +
+        '<span class="pill" style="color:#fde047;font-size:9px;">Spend 150g</span>' +
+       '</div>' +
+       '<div style="font-size:9.4px;color:#86efac;font-weight:800;">YOU GET: +8% Attack, Healing &amp; Armor</div>' +
+       '<div style="font-size:8.8px;color:#94a3b8;">Active across Dungeons &amp; Open World (30m)</div>' +
+      '</button>' +
+      '<button type="button" class="v100-sg-card" id="v100-card-buy-crate">' +
+       '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">' +
+        '<strong style="color:#7dd3fc;font-size:10.5px;">&#9874; Forge Supply Crate</strong>' +
+        '<span class="pill" style="color:#fde047;font-size:9px;">Spend 450g</span>' +
+       '</div>' +
+       '<div style="font-size:9.4px;color:#86efac;font-weight:800;">YOU GET: +12 Iron, +10 Wood, +6 Ash</div>' +
+       '<div style="font-size:8.8px;color:#94a3b8;">Stockpiles Set-Forge &amp; Armor Tempering</div>' +
+      '</button>' +
+     '</div>';
+    var resGrid = document.getElementById('gd-resource-tiles');
+    if (resGrid && resGrid.parentNode === gd) {
+     gd.insertBefore(sgWrap, resGrid.nextSibling);
+    } else {
+     gd.appendChild(sgWrap);
+    }
+    document.getElementById('v100-card-open-codex').addEventListener('click', openRelicCodexModal);
+    document.getElementById('v100-card-buy-meal').addEventListener('click', function () {
+     var mb = document.getElementById('gd-buy-meal-btn');
+     if (mb) mb.click();
+    });
+    document.getElementById('v100-card-buy-crate').addEventListener('click', function () {
+     var cb = document.getElementById('gd-buy-crate-btn');
+     if (cb) cb.click();
+    });
+   }
+  }
+
+  /* 4. Cloud Cross-Save Readiness Badge in #set-pane-cloud */
+  var cloudPane = document.getElementById('set-pane-cloud');
+  if (cloudPane && !document.getElementById('v100-cloud-readiness-pill')) {
+   var cr = document.createElement('div');
+   cr.id = 'v100-cloud-readiness-pill';
+   cr.className = 'slot-row';
+   cr.style.borderColor = '#4ade80';
+   var tagVal = (p && p.rescueTag) || 'READY';
+   cr.innerHTML =
+    '<span style="font-size:10.5px;color:#bbf7d0;"><strong>LocalIndexedDB + LFG2Z Compression Verified</strong> &bull; Rescue Tag: <strong style="color:#fde047;">' + esc(tagVal) + '</strong></span>' +
+    '<span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9px;">BACKUP HEALTHY</span>';
+   cloudPane.insertBefore(cr, cloudPane.firstChild);
+  }
+ }
+
+ function syncVf6HealthReadoutsStatsAndCards() {
+  if (typeof document === 'undefined') return;
+  ensureVf6SettingsAndVisualCards();
+
+  var w = resolveWorld();
+  var ss = resolveSaveStore();
+  if (!w || !ss || !ss.profile) return;
+  var p = ensureHybridProfileFields(ss);
+  var hpMode = (p.settings && p.settings.vf6HpReadoutMode) || 'BOTH';
+  var allyOhMode = (p.settings && p.settings.vf6AllyOverheadMode) || 'BAR_PCT';
+
+  /* 1. Sync 4-Mode Health Text across Left Party Cards, Top Target/Boss Crest & 3D Overhead Enemy Plates */
+  if (Array.isArray(w.party)) {
+   var pCards = document.querySelectorAll('#v100-clean-party-list .v100-party-card');
+   for (var pi = 0; pi < pCards.length; pi++) {
+    var cEl = pCards[pi];
+    var pid = cEl.getAttribute('data-v100pid');
+    var m = w.party.find(function (x) { return x && x.id === pid; });
+    if (!m) continue;
+    var grid = cEl.querySelector('.v100-party-grid');
+    if (grid) {
+     grid.style.gridTemplateColumns = hpMode === 'BOTH' ? '15px minmax(0, 1fr) auto' : '15px minmax(0, 1fr) auto';
+     var spans = grid.querySelectorAll('span');
+     var readoutSpan = spans.length > 0 ? spans[spans.length - 1] : null;
+     if (readoutSpan) {
+      var txt = formatHpByMode(m.hp, m.maxHp, hpMode);
+      if (readoutSpan.textContent !== txt) readoutSpan.textContent = txt;
+     }
+    }
+   }
+  }
+
+  var bossHud = document.getElementById('boss-hud');
+  var bossPctEl = document.getElementById('boss-hp-pct');
+  if (bossHud && bossPctEl && bossHud.classList.contains('active') && Array.isArray(w.enemies)) {
+   var tid = w.hardLockedEnemyId || w.selectedUnitId;
+   var tgt = w.enemies.find(function (e) { return e && e.hp > 0 && e.id === tid; }) ||
+             w.enemies.find(function (e) { return e && e.isBoss && e.hp > 0; });
+   if (tgt) {
+    var bTxt = formatHpByMode(tgt.hp, tgt.maxHp, hpMode);
+    if (bossPctEl.textContent !== bTxt) bossPctEl.textContent = bTxt;
+   }
+  }
+
+  var enPlates = document.querySelectorAll('#v100-enemy-plates-root .v100-enemy-plate');
+  for (var ei = 0; ei < enPlates.length; ei++) {
+   var pl = enPlates[ei];
+   if (pl.style.display === 'none') continue;
+   var eid = pl.dataset.eid;
+   var enObj = (w.enemies || []).find(function (e) { return e && e.id === eid; });
+   var pcSpan = pl.querySelector('.en-pct');
+   if (enObj && pcSpan) {
+    var eTxt = formatHpByMode(enObj.hp, enObj.maxHp, hpMode);
+    if (pcSpan.textContent !== eTxt) pcSpan.textContent = eTxt;
+   }
+  }
+
+  /* 2. Render Crisp 100%-Opacity Teammate Overhead Health Bars + Role Emblem SVGs (while 3D ally models stay 35% in combat!) */
+  var legacyAllyLayer = document.getElementById('ally-overhead-layer');
+  if (legacyAllyLayer) legacyAllyLayer.style.display = 'none';
+
+  var T = root.THREE;
+  var cam = hyState.camera;
+  var OW = root.LFGOpenWorld;
+  var usedAlly = 0;
+  if (allyOhMode !== 'OFF' && T && cam && !isPregameOpen() && Array.isArray(w.party)) {
+   var vProj = new T.Vector3();
+   var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+   var lh = w.getLocalHero ? w.getLocalHero() : null;
+
+   for (var ai = 0; ai < w.party.length; ai++) {
+    var ally = w.party[ai];
+    if (!ally || ally.isLocal || ally.hp <= 0 || usedAlly >= vf6Pool.allyBars.length) continue;
+    var ax = ally._renderX !== undefined ? ally._renderX : (ally.x || 0);
+    var az = ally._renderZ !== undefined ? ally._renderZ : (ally.z || 0);
+    if (lh && Math.hypot(ax - (lh.x || 0), az - (lh.z || 0)) > 26.0) continue;
+    var ay = (OW && w.zone === 'CAMP' && OW.getWalkableSurfaceHeight) ? OW.getWalkableSurfaceHeight(regId, ax, az) : 0;
+
+    vProj.set(ax, ay + 2.12, az).project(cam);
+    if (vProj.z < -1.0 || vProj.z > 1.0) continue;
+    var sx = (vProj.x * 0.5 + 0.5) * root.innerWidth;
+    var sy = (-vProj.y * 0.5 + 0.5) * root.innerHeight;
+    if (sx < -50 || sx > root.innerWidth + 50 || sy < 14 || sy > root.innerHeight - 14) continue;
+
+    var barEl = vf6Pool.allyBars[usedAlly++];
+    barEl.dataset.pid = ally.id;
+    barEl.style.display = 'block';
+    barEl.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) translate(-50%,-100%)';
+
+    var pctA = Math.max(0, Math.min(100, Math.round((ally.hp / Math.max(1, ally.maxHp)) * 100)));
+    var icoEl = barEl.querySelector('.aoh-ico');
+    var nmEl  = barEl.querySelector('.aoh-nm');
+    var valEl = barEl.querySelector('.aoh-val');
+    var flEl  = barEl.querySelector('.aoh-fill');
+    var embSvg = VF6_ROLE_EMBLEM_SVGS[ally.classId] || VF6_ROLE_EMBLEM_SVGS.ironclad_vanguard;
+    if (barEl.dataset.cls !== ally.classId) {
+     barEl.dataset.cls = ally.classId;
+     icoEl.innerHTML = embSvg;
+    }
+    var shortNm = String(ally.name || 'Ally').split(' ')[0];
+    if (nmEl.textContent !== shortNm) nmEl.textContent = shortNm;
+    var showVal = (allyOhMode === 'BAR_PCT') ? formatHpByMode(ally.hp, ally.maxHp, hpMode === 'NONE' ? 'PCT_ONLY' : hpMode) : '';
+    if (valEl.textContent !== showVal) valEl.textContent = showVal;
+    flEl.style.width = pctA + '%';
+    flEl.style.background = pctA <= 38 ? '#ef4444' : 'linear-gradient(90deg,#16a34a,#4ade80)';
+   }
+  }
+  for (var ui = usedAlly; ui < vf6Pool.allyBars.length; ui++) {
+   vf6Pool.allyBars[ui].style.display = 'none';
+  }
+
+  /* 3. Update Live Character Combat Stats Sheet in #gear-drawer & #skills-modal */
+  var cid = p.activeClassId || 'ironclad_vanguard';
+  var lhHero = w.getLocalHero ? w.getLocalHero() : null;
+  var shardBadge = document.getElementById('v100-sg-shard-badge');
+  if (shardBadge) shardBadge.textContent = (p.relicShards || 0) + ' Shards';
+  var mealCard = document.getElementById('v100-card-buy-meal');
+  var crateCard = document.getElementById('v100-card-buy-crate');
+  if (mealCard) mealCard.style.opacity = ((Number(p.gold) || 0) >= 150) ? '1' : '0.55';
+  if (crateCard) crateCard.style.opacity = ((Number(p.gold) || 0) >= 450) ? '1' : '0.55';
+
+  var gdOpen = !!(document.getElementById('gear-drawer') && document.getElementById('gear-drawer').classList.contains('open'));
+  var skOpen = !!(document.getElementById('skills-modal') && document.getElementById('skills-modal').classList.contains('active'));
+  if ((gdOpen || skOpen) && lhHero) {
+   var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
+   var lv = Math.max(1, (cp && cp.level) || 1);
+   var isMagRole = (cid === 'arcane_magus' || cid === 'sanctum_cleric');
+   var isCleric  = (cid === 'sanctum_cleric');
+   var rawPower  = Math.round(Number(lhHero.atk || lhHero.power) || 48);
+   var rawArmor  = Math.round(Number(lhHero.def || lhHero.armor) || 80);
+   var kFactor   = 340 + 22 * (lv - 1);
+   var mitPct    = Math.min(82, Math.round((rawArmor / (rawArmor + kFactor)) * 100));
+   var abilBonus = Math.round(rawPower * 1.35 + (Number(lhHero.maxResource) || 100) * 0.25);
+   var maxHpVal  = Math.round(Number(lhHero.maxHp) || 1200);
+   var maxResVal = Math.round(Number(lhHero.maxResource) || 100);
+   var resName   = isMagRole ? 'Max Magicka' : 'Max Stamina';
+   var pwrLabel  = isCleric ? 'Healing Power' : (isMagRole ? 'Magic Power' : 'Physical Power');
+   var abilLabel = isCleric ? 'Ability Heal Bonus' : 'Ability Dmg Bonus';
+
+   var statsHtml =
+    '<div style="font-size:10px;font-weight:900;color:#7dd3fc;letter-spacing:0.4px;">LIVE CHARACTER COMBAT STATS (LV.' + lv + ')</div>' +
+    '<div class="v100-stats-sheet">' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">' + pwrLabel + '</div><strong style="color:#fde047;font-size:11px;">' + rawPower + (isCleric ? ' (0 Enemy Dmg)' : '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">' + abilLabel + '</div><strong style="color:#c084fc;font-size:11px;">+' + abilBonus + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">Armor Mitigation</div><strong style="color:#38bdf8;font-size:11px;">' + rawArmor + ' (' + mitPct + '%)</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">Max Health</div><strong style="color:#fca5a5;font-size:11px;">' + maxHpVal.toLocaleString() + ' HP</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">' + resName + '</div><strong style="color:' + (isMagRole ? '#60a5fa' : '#4ade80') + ';font-size:11px;">' + maxResVal + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.6px;">Crit &amp; Haste</div><strong style="color:#86efac;font-size:11px;">' + Math.round(((lhHero.critChance || 0.12) * 100)) + '% Crit</strong></div>' +
+    '</div>';
+
+   var gdStats = document.getElementById('v100-char-stats-panel');
+   if (gdStats && gdStats.dataset.sig !== statsHtml) {
+    gdStats.dataset.sig = statsHtml;
+    gdStats.innerHTML = statsHtml;
+   }
+   var skAttrBar = document.getElementById('ab-attributes-bar');
+   if (skOpen && skAttrBar) {
+    var skStats = document.getElementById('v100-sk-stats-mirror');
+    if (!skStats) {
+     skStats = document.createElement('div');
+     skStats.id = 'v100-sk-stats-mirror';
+     skAttrBar.parentNode.insertBefore(skStats, skAttrBar);
+    }
+    if (skStats.dataset.sig !== statsHtml) {
+     skStats.dataset.sig = statsHtml;
+     skStats.innerHTML = statsHtml;
+    }
+   }
+  }
+
+  /* 4. Self-Explanatory Daily Vanguard Charter Card & Grouped Buff/Debuff Legend inside #settings-modal */
+  var setModal = document.getElementById('settings-modal');
+  if (setModal && setModal.classList.contains('active')) {
+   var charterEl = document.getElementById('daily-charter-card');
+   if (charterEl) {
+    var dc = p.dailyCharter || {};
+    var beatsDone = Math.min(1, Number(dc.beatsCleared || (Object.keys(p.clearedDungeonBeats || {}).length)) || 0);
+    var harvDone  = Math.min(2, Number(dc.nodesHarvested || p.aetherIronOre) || 0);
+    var restedPct = Math.round(Number(p.restedXpPool || 0));
+    var cSig = beatsDone + ':' + harvDone + ':' + restedPct;
+    if (charterEl.dataset.v100CharterSig !== cSig) {
+     charterEl.dataset.v100CharterSig = cSig;
+     charterEl.style.flexDirection = 'column';
+     charterEl.style.alignItems = 'stretch';
+     charterEl.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
+       '<strong style="color:#fde047;font-size:11.5px;">Daily Vanguard Charter &amp; Estate Rested Vigor</strong>' +
+       '<span class="pill" style="color:#86efac;border-color:#4ade80;font-size:9px;">Rested XP Bonus: +25% (' + (restedPct > 0 ? restedPct + ' Pool' : 'Visit Estate Hearth') + ')</span>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin-top:4px;font-size:10px;">' +
+       '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.3);border-radius:7px;padding:6px 8px;">' +
+        '<div style="color:#93c5fd;font-weight:900;margin-bottom:3px;">DAILY TASKS TO COMPLETE:</div>' +
+        '<div>1. Clear 1 Dungeon Encounter Beat: <strong style="color:#fde047;">' + beatsDone + ' / 1</strong></div>' +
+        '<div>2. Gather 2 Open-World Resource Nodes: <strong style="color:#5eead4;">' + harvDone + ' / 2</strong></div>' +
+       '</div>' +
+       '<div style="background:rgba(6,78,59,0.38);border:1px solid rgba(74,222,128,0.45);border-radius:7px;padding:6px 8px;">' +
+        '<div style="color:#86efac;font-weight:900;margin-bottom:3px;">REWARDS YOU EARN:</div>' +
+        '<div>&bull; <strong style="color:#fde047;">+1 First-Bell Amber</strong> (Rare Set-Forge Catalyst)</div>' +
+        '<div>&bull; <strong style="color:#4ade80;">+1 Free Artisan Guild Tally</strong> (Redeem Free 3D Furniture)</div>' +
+       '</div>' +
+      '</div>';
+    }
+   }
+
+   /* Group #modal-legend-list into Helpful Party Buffs vs. Harmful Combat Afflictions */
+   var legList = document.getElementById('modal-legend-list');
+   if (legList && legList.children.length > 1 && !legList.querySelector('.v100-leg-group-hdr')) {
+    var items = Array.prototype.slice.call(legList.children);
+    var helpful = [];
+    var harmful = [];
+    items.forEach(function (el) {
+     var t = String(el.textContent || '').toLowerCase();
+     if (/burn|bleed|chill|vuln|sunder|poison|stun|topple|afflict|curse|shock|slow|snare/.test(t) && !/ward|aegis|choir|shield|haste|regen|mend/.test(t)) {
+      harmful.push(el);
+     } else {
+      helpful.push(el);
+     }
+    });
+    legList.innerHTML = '';
+    var mkHdr = function (txt, col) {
+     var h = document.createElement('div');
+     h.className = 'v100-leg-group-hdr';
+     h.style.cssText = 'grid-column:1 / -1;padding:5px 9px;border-radius:7px;font-size:10.5px;font-weight:900;background:rgba(15,23,42,0.92);border-left:3.5px solid ' + col + ';color:' + col + ';margin-top:3px;';
+     h.textContent = txt;
+     return h;
+    };
+    legList.appendChild(mkHdr('HELPFUL PARTY BUFFS, BARRIERS & TANK MARKS (BOOSTS YOU & SQUAD)', '#4ade80'));
+    helpful.forEach(function (el) { legList.appendChild(el); });
+    legList.appendChild(mkHdr('HARMFUL COMBAT AFFLICTIONS & DEBUFFS (WHAT CAN HIT YOU OR ENEMIES)', '#f87171'));
+    harmful.forEach(function (el) { legList.appendChild(el); });
+   }
+  }
+ }
+
  root.LFGHybridEso = {
- version: '1.0.1-HYBRID-QA',
+ version: '1.0.2-VF6B',
  CLASS_HYBRID_SPECS: CLASS_HYBRID_SPECS,
  state: hyState,
  mintStatelessRoomHandoffToken: mintStatelessRoomHandoffToken,

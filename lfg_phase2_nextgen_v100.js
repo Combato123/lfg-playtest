@@ -3842,6 +3842,7 @@
         groundOverlandTelegraphMeshesToTerrain(scene);
         stepRegionalEstateAnimations(dt, p2State.windUniform.value);
         syncOwnedDecorPlacementDock();
+        syncVf6SetForgeDropdownAndRecipePills();
         updatePlayerTrackingSunShadows(TR, this.renderer, scene);
         ensureBloomComposerHooked(TR, this.renderer, scene, camera);
 
@@ -3868,8 +3869,234 @@
     }
   }
 
+  
+  /* ==========================================================================
+   * 8. VF6 SUB-STEP 3 (VF6-03, VF6-07, VF6-08): IMMERSIVE SET-FORGE TIER NAMES,
+   *    FARMING-BALANCED SET-FORGE RECIPES + VISUAL HAVE/NEED COST PILLS & LEVEL GATES
+   * ========================================================================== */
+  var VF6_FORGE_RECIPES = {
+    OVERLAND: {
+      label: "Wayfarer's Gear (Open World)",
+      ore: 28,
+      woodFlax: 20,
+      ash: 10,
+      amber: 0,
+      gold: 250
+    },
+    DUNGEON: {
+      label: "Delver's Battle Gear (Dungeons)",
+      ore: 65,
+      woodFlax: 45,
+      ash: 28,
+      amber: 4,
+      gold: 650
+    },
+    GRAND_TRIAL: {
+      label: "Sovereign Relic Gear (Grand Trials)",
+      ore: 130,
+      woodFlax: 90,
+      ash: 65,
+      amber: 12,
+      gold: 1500
+    }
+  };
+
+  var VF6_REGION_MIN_LV = {
+    REG_01_ASHENHOLD_BASIN: 1,
+    REG_02_QADIRAN_GLASS_WASTES: 10,
+    REG_03_STEPPE_SALT_HIGHLANDS: 16,
+    REG_04_REED_FEN_LOWLANDS: 20,
+    REG_05_FJORD_SUN_PASS: 30,
+    REG_06_TIDAL_HARBOR_REACH: 36
+  };
+
+  function getCombinedWoodFlaxCount(p) {
+    if (!p) return 0;
+    return Math.floor(
+      (Number(p.silverwoodTimber) || 0) +
+      (Number(p.briarFlaxFiber) || 0) +
+      (Number(p.fieldMaterials) || 0) +
+      Math.floor((Number(p.aetherIronOre) || 0) * 0.35)
+    );
+  }
+
+  function deductCombinedWoodFlax(p, needed) {
+    if (!p || needed <= 0) return;
+    var rem = needed;
+    var take = function (key) {
+      if (rem <= 0 || typeof p[key] !== 'number') return;
+      var used = Math.min(p[key], rem);
+      p[key] -= used;
+      rem -= used;
+    };
+    take('silverwoodTimber');
+    take('briarFlaxFiber');
+    take('fieldMaterials');
+  }
+
+  function installVf6SetForgeEconomyAndRegionGates() {
+    var w = resolveLiveWorld();
+    var ss = (w && w.saveStore) || (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.saveStore);
+
+    /* 1. Patch SaveStore.forgeMissingClassSetPiece so guaranteed Set-Forge crafting requires real farming (> RNG dungeon clear time!) */
+    if (ss && !ss.__v100Vf6ForgeEconomyPatched && typeof ss.forgeMissingClassSetPiece === 'function') {
+      ss.__v100Vf6ForgeEconomyPatched = true;
+      var origForge = ss.forgeMissingClassSetPiece.bind(ss);
+      ss.forgeMissingClassSetPiece = function (classId, weaponArchetypeOrNull, inCombat, cityId, setTier) {
+        if (inCombat) return { ok: false, reason: 'Cannot forge relics during active combat.' };
+        var p = ss.profile;
+        var tierKey = String(setTier || 'DUNGEON').toUpperCase();
+        var rec = VF6_FORGE_RECIPES[tierKey] || VF6_FORGE_RECIPES.DUNGEON;
+
+        var haveOre   = Math.floor(Number(p.aetherIronOre) || 0);
+        var haveWood  = getCombinedWoodFlaxCount(p);
+        var haveAsh   = Math.floor(Number(p.temperingFlux) || 0);
+        var haveAmber = Math.floor(Number(p.resonantCatalysts) || 0);
+        var haveGold  = Math.floor(Number(p.gold) || 0);
+
+        var missing = [];
+        if (haveOre < rec.ore) missing.push((rec.ore - haveOre) + ' Bell-Iron');
+        if (haveWood < rec.woodFlax) missing.push((rec.woodFlax - haveWood) + ' Wood/Flax');
+        if (haveAsh < rec.ash) missing.push((rec.ash - haveAsh) + ' Cinder-Ash');
+        if (rec.amber > 0 && haveAmber < rec.amber) missing.push((rec.amber - haveAmber) + ' First-Bell Amber');
+        if (haveGold < rec.gold) missing.push((rec.gold - haveGold) + 'g');
+
+        if (missing.length > 0) {
+          var msg = '[SET-FORGE] Farm ' + missing.join(', ') + ' more to craft guaranteed ' + rec.label + ' (or run Dungeons for random drops)!';
+          var toast = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+          if (toast) { toast.textContent = msg; toast.style.display = 'block'; }
+          return { ok: false, reason: msg };
+        }
+
+        /* Temporarily top up base resources so origForge succeeds cleanly, then deduct authoritative VF6 farming recipe! */
+        var preOre = haveOre, preAsh = haveAsh, preAmber = haveAmber, preGold = haveGold;
+        p.aetherIronOre = preOre + 200;
+        p.temperingFlux = preAsh + 200;
+        p.resonantCatalysts = preAmber + 50;
+        p.gold = preGold + 5000;
+
+        var res = origForge(classId, weaponArchetypeOrNull, inCombat, cityId, tierKey);
+        if (!res || !res.ok) {
+          p.aetherIronOre = preOre;
+          p.temperingFlux = preAsh;
+          p.resonantCatalysts = preAmber;
+          p.gold = preGold;
+          return res;
+        }
+
+        p.aetherIronOre = Math.max(0, preOre - rec.ore);
+        p.temperingFlux = Math.max(0, preAsh - rec.ash);
+        p.resonantCatalysts = Math.max(0, preAmber - rec.amber);
+        p.gold = Math.max(0, preGold - rec.gold);
+        deductCombinedWoodFlax(p, rec.woodFlax);
+        ss.save();
+        return res;
+      };
+    }
+
+    /* 2. Guard LFGPatchV086_HudWorld.fastTravelToCapitalShrine & Overland Border Gate Transitions by Hero Level */
+    var HW = root.LFGPatchV086_HudWorld;
+    if (HW && typeof HW.fastTravelToCapitalShrine === 'function' && !HW.__v100Vf6TravelGated) {
+      HW.__v100Vf6TravelGated = true;
+      var origFt = HW.fastTravelToCapitalShrine.bind(HW);
+      HW.fastTravelToCapitalShrine = function (regionId) {
+        var curW = resolveLiveWorld();
+        var curSs = (curW && curW.saveStore) || ss;
+        var reqLv = VF6_REGION_MIN_LV[regionId] || 1;
+        if (reqLv > 1 && curSs && curSs.profile) {
+          var cid = curSs.profile.activeClassId || 'ironclad_vanguard';
+          var cp = curSs.getClassProgress ? curSs.getClassProgress(cid) : { level: 1 };
+          var heroLv = Math.max(1, Number(cp && cp.level) || 1);
+          var disc = !!(curSs.profile.estates && curSs.profile.estates.discoveredRegions && curSs.profile.estates.discoveredRegions[regionId]);
+          if (heroLv < reqLv && !disc) {
+            var t = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+            if (t) {
+              t.textContent = '[TERRITORY LOCKED] Reach Hero Lv.' + reqLv + '+ (currently Lv.' + heroLv + ') in lower regions before fast-traveling here!';
+              t.style.display = 'block';
+            }
+            return false;
+          }
+        }
+        return origFt(regionId);
+      };
+    }
+  }
+
+  function syncVf6SetForgeDropdownAndRecipePills() {
+    if (typeof document === 'undefined') return;
+    installVf6SetForgeEconomyAndRegionGates();
+
+    var sel = document.getElementById('gd-forge-tier-select');
+    if (!sel) return;
+
+    /* VF6-07 FIX: Rename Set-Forge dropdown options to grounded RPG titles & remove 3pc Raid bonus spoiler! */
+    if (!sel.__v100Vf6Renamed) {
+      sel.__v100Vf6Renamed = true;
+      var optOver = sel.querySelector('option[value="OVERLAND"]');
+      var optDng  = sel.querySelector('option[value="DUNGEON"]');
+      var optGt   = sel.querySelector('option[value="GRAND_TRIAL"]');
+      if (optOver) optOver.textContent = VF6_FORGE_RECIPES.OVERLAND.label;
+      if (optDng)  optDng.textContent  = VF6_FORGE_RECIPES.DUNGEON.label;
+      if (optGt)   optGt.textContent   = VF6_FORGE_RECIPES.GRAND_TRIAL.label;
+      sel.addEventListener('change', syncVf6SetForgeDropdownAndRecipePills);
+    }
+
+    var gd = document.getElementById('gear-drawer');
+    if (!gd || !gd.classList.contains('open')) return;
+    var w = resolveLiveWorld();
+    var ss = (w && w.saveStore) || (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.saveStore);
+    if (!ss || !ss.profile) return;
+
+    var p = ss.profile;
+    var tierKey = String(sel.value || 'DUNGEON').toUpperCase();
+    var rec = VF6_FORGE_RECIPES[tierKey] || VF6_FORGE_RECIPES.DUNGEON;
+
+    var haveOre   = Math.floor(Number(p.aetherIronOre) || 0);
+    var haveWood  = getCombinedWoodFlaxCount(p);
+    var haveAsh   = Math.floor(Number(p.temperingFlux) || 0);
+    var haveAmber = Math.floor(Number(p.resonantCatalysts) || 0);
+    var haveGold  = Math.floor(Number(p.gold) || 0);
+
+    var pillBox = document.getElementById('v100-forge-recipe-pills');
+    if (!pillBox) {
+      pillBox = document.createElement('div');
+      pillBox.id = 'v100-forge-recipe-pills';
+      pillBox.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid rgba(212,175,55,0.22);font-size:9.2px;';
+      var forgeRow = sel.parentElement && sel.parentElement.parentElement;
+      if (forgeRow) forgeRow.appendChild(pillBox);
+    }
+
+    var mkPill = function (lbl, have, need) {
+      if (need <= 0) return '';
+      var ok = have >= need;
+      var col = ok ? '#86efac' : '#fca5a5';
+      var bdr = ok ? 'rgba(74,222,128,0.55)' : 'rgba(248,113,113,0.55)';
+      return '<span style="padding:2px 6px;border-radius:6px;background:rgba(12,10,24,0.92);border:1px solid ' + bdr + ';color:' + col + ';font-weight:800;">' +
+        lbl + ': ' + have + '/' + need + '</span>';
+    };
+
+    var canAfford = (haveOre >= rec.ore && haveWood >= rec.woodFlax && haveAsh >= rec.ash && haveAmber >= rec.amber && haveGold >= rec.gold);
+    var html =
+      '<span style="width:100%;color:#93c5fd;font-size:8.8px;font-weight:800;">Guaranteed Non-Duplicate Forge Recipe (Have / Need):</span>' +
+      mkPill('Bell-Iron', haveOre, rec.ore) +
+      mkPill('Wood/Flax', haveWood, rec.woodFlax) +
+      mkPill('Cinder-Ash', haveAsh, rec.ash) +
+      mkPill('Bell-Amber', haveAmber, rec.amber) +
+      mkPill('Gold', haveGold, rec.gold);
+
+    if (pillBox.dataset.sig !== html) {
+      pillBox.dataset.sig = html;
+      pillBox.innerHTML = html;
+    }
+
+    var armBtn = document.getElementById('gd-forge-armor-btn');
+    var wpnBtn = document.getElementById('gd-forge-wpn-btn');
+    if (armBtn) armBtn.style.opacity = canAfford ? '1' : '0.62';
+    if (wpnBtn) wpnBtn.style.opacity = canAfford ? '1' : '0.62';
+  }
+
   root.LFGPhase2NextGen = {
-    version: '1.0.1-QA',
+    version: '1.0.2-VF6C',
     STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,

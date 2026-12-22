@@ -1143,7 +1143,7 @@
       }
     }
 
-    /* 6. Overland Ironbound Treasure Chests & Keen-Eye Harvest Groves */
+    /* 6. Overland Ironbound Treasure Chests (VF6-17: Keep minor harvest rocks off World Map to avoid clutter!) */
     if (vcState.filters.chests) {
       if (P2 && typeof P2.ensureRegionTreasureChests === 'function') {
         var chests = P2.ensureRegionTreasureChests(regionId) || [];
@@ -1159,22 +1159,6 @@
             sub: ch.isGilded ? 'Gilded Coffer -- Guaranteed Epic/Rare Relic + Gold' : 'Overland Treasure Cache -- Unseal with [F]',
             color: '#fbbf24',
             prio: 68
-          });
-        }
-      }
-      if (OS && typeof OS.ensureRegionFieldNodes === 'function') {
-        var fNodes = OS.ensureRegionFieldNodes(regionId) || [];
-        for (var fi = 0; fi < fNodes.length; fi += 3) {
-          var nd = fNodes[fi];
-          if (!nd || Date.now() < (nd.respawnAtMs || 0)) continue;
-          pins.push({
-            id: 'node_' + nd.id,
-            kind: 'HARVEST',
-            x: nd.x, z: nd.z,
-            title: nd.label,
-            sub: 'Keen-Eye Crafting Resource (' + nd.kind + ')',
-            color: nd.kind === 'ORE' ? '#f59e0b' : (nd.kind === 'PLANT' ? '#2dd4bf' : '#a3e635'),
-            prio: 30
           });
         }
       }
@@ -1535,26 +1519,54 @@
     if (!wrap) return;
 
     wrap.innerHTML =
-      '<div id="v100-carto-stage">' +
+      '<div id="v100-carto-city-tabs" style="display:flex;gap:4px;flex-wrap:wrap;padding:5px 7px;background:rgba(12,10,24,0.94);border-bottom:1px solid rgba(212,175,55,0.36);"></div>' +
+      '<div id="v100-carto-stage" style="touch-action:none;">' +
       '  <canvas id="v100-carto-canvas"></canvas>' +
       '  <div id="v100-carto-controls">' +
       '    <button type="button" class="btn primary" id="v100-map-zoom-in" title="Zoom In">+</button>' +
-      '    <button type="button" class="btn" id="v100-map-zoom-out" title="Zoom Out">-</button>' +
+      '    <button type="button" class="btn" id="v100-map-zoom-out" title="Zoom Out / All 6 Cities">-</button>' +
+      '    <button type="button" class="btn" id="v100-map-all-cities-btn" title="Zoom Out to All 6 Cities Continent Atlas" style="border-color:#fde047;color:#fef08a;">6 Cities</button>' +
       '    <button type="button" class="btn" id="v100-map-center-me" title="Center on Hero">Me</button>' +
       '    <button type="button" class="btn" id="v100-map-waypoint-btn" title="Place or Clear Custom Waypoint">Pin</button>' +
+      '    <button type="button" class="btn" id="v100-map-key-btn" title="Toggle Full Map Symbol Legend">Key ?</button>' +
+      '  </div>' +
+      '  <div id="v100-carto-symbol-drawer" style="display:none;position:absolute;top:10px;left:10px;z-index:6;width:min(275px,76vw);background:rgba(11,9,22,0.96);border:1.5px solid #d4af37;border-radius:10px;padding:8px 10px;font-size:9.8px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,0.88);">' +
+      '    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;border-bottom:1px solid rgba(212,175,55,0.3);padding-bottom:3px;"><strong style="color:#fde047;">MAP SYMBOL LEGEND</strong><span style="color:#94a3b8;font-size:8.8px;">Tap Key ? to Hide</span></div>' +
+      '    <div style="display:grid;grid-template-columns:1fr;gap:3px;">' +
+      '      <div><strong style="color:#fde047;">&#9733; Gold Solar Star:</strong> Main Story Quest (MSQ)</div>' +
+      '      <div><strong style="color:#38bdf8;">&#9660; Sky-Cyan Chevron:</strong> Regional Side Quest (SQ)</div>' +
+      '      <div><strong style="color:#4ade80;">&#10003; Emerald Circle:</strong> Quest Ready to Turn In</div>' +
+      '      <div><strong style="color:#38bdf8;">&#9830; Blue Spire Diamond:</strong> Capital Wayshrine (Fast Travel)</div>' +
+      '      <div><strong style="color:#4ade80;">&#8962; Emerald Manor Roof:</strong> 3-Wing Regional Charter Estate</div>' +
+      '      <div><strong style="color:#f87171;">&#937; Crimson / Violet Arch:</strong> 4-Hero Dungeon / Cave Delve</div>' +
+      '      <div><strong style="color:#fb923c;">&#9635; Amber Twin-Gate:</strong> Overland Border Pass to Next City</div>' +
+      '      <div><strong style="color:#ef4444;">&#9760; Crimson Crossed Circle:</strong> Roaming Field Boss / Camp</div>' +
+      '      <div><strong style="color:#fbbf24;">&#9632; Gold Coffer:</strong> Overland Treasure Chest (No Rock Clutter)</div>' +
+      '      <div><strong style="color:#fde047;">&#10148; Gold Arrow + Cone:</strong> Your Hero &amp; Camera Direction</div>' +
+      '    </div>' +
       '  </div>' +
       '  <div id="v100-carto-legend">' +
-      '    <button type="button" class="v100-leg-chip" data-mapflt="quests"><span style="color:#facc15;">*</span>Quests</button>' +
+      '    <button type="button" class="v100-leg-chip" data-mapflt="quests"><span style="color:#facc15;">&#9733;</span>Quests</button>' +
       '    <button type="button" class="v100-leg-chip" data-mapflt="shrines"><span style="color:#38bdf8;">&diams;</span>Shrines &amp; Estates</button>' +
       '    <button type="button" class="v100-leg-chip" data-mapflt="delves"><span style="color:#f87171;">&Omega;</span>Dungeons &amp; Caves</button>' +
       '    <button type="button" class="v100-leg-chip" data-mapflt="camps"><span style="color:#fb7185;">&times;</span>Camps &amp; Bosses</button>' +
-      '    <button type="button" class="v100-leg-chip" data-mapflt="chests"><span style="color:#fbbf24;">&#9632;</span>Chests &amp; Resources</button>' +
+      '    <button type="button" class="v100-leg-chip" data-mapflt="chests"><span style="color:#fbbf24;">&#9632;</span>Treasure Chests</button>' +
       '  </div>' +
       '  <div id="v100-carto-tooltip"></div>' +
       '</div>';
 
     var stage = document.getElementById('v100-carto-stage');
     var canvas = document.getElementById('v100-carto-canvas');
+
+    document.getElementById('v100-map-all-cities-btn').addEventListener('click', function () {
+      vcState.mapTier = (vcState.mapTier === 'CONTINENT') ? 'REGION' : 'CONTINENT';
+      syncCartographicHeaderAndStrip();
+      renderCartographicMapFrame();
+    });
+    document.getElementById('v100-map-key-btn').addEventListener('click', function () {
+      var dr = document.getElementById('v100-carto-symbol-drawer');
+      if (dr) dr.style.display = (dr.style.display === 'none') ? 'block' : 'none';
+    });
 
     /* Override HW.openWorldMapModal so opening the map defaults directly to your active Region's detailed ESO zone map! */
     HW.openWorldMapModal = function (zoomRegionId) {
@@ -1566,9 +1578,9 @@
         vcState.mapTier = 'REGION';
         vcState.mapRegionId = zoomRegionId || curReg;
         var lh = (w && w.getLocalHero && vcState.mapRegionId === curReg) ? w.getLocalHero() : null;
-        vcState.mapZoom = 1.25;
-        vcState.mapPanX = lh ? Math.max(-75, Math.min(75, lh.x || 0)) : 0;
-        vcState.mapPanZ = lh ? Math.max(-75, Math.min(75, lh.z || 0)) : 10;
+        vcState.mapZoom = 1.32;
+        vcState.mapPanX = lh ? Math.max(-95, Math.min(95, lh.x || 0)) : 0;
+        vcState.mapPanZ = lh ? Math.max(-95, Math.min(95, lh.z || 0)) : 10;
       }
       modal.classList.add('active');
       syncCartographicHeaderAndStrip();
@@ -1596,21 +1608,21 @@
         var w = resolveWorld();
         vcState.mapTier = 'REGION';
         vcState.mapRegionId = (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
-        vcState.mapZoom = 1.25;
+        vcState.mapZoom = 1.32;
         syncCartographicHeaderAndStrip();
       } else {
-        vcState.mapZoom = Math.min(3.2, vcState.mapZoom * 1.28);
+        vcState.mapZoom = Math.min(3.5, vcState.mapZoom * 1.28);
       }
       renderCartographicMapFrame();
     });
 
     document.getElementById('v100-map-zoom-out').addEventListener('click', function () {
       if (vcState.mapTier === 'REGION') {
-        if (vcState.mapZoom <= 1.06) {
+        if (vcState.mapZoom <= 0.92) {
           vcState.mapTier = 'CONTINENT';
           syncCartographicHeaderAndStrip();
         } else {
-          vcState.mapZoom = Math.max(1.0, vcState.mapZoom / 1.28);
+          vcState.mapZoom = Math.max(0.88, vcState.mapZoom / 1.28);
         }
         renderCartographicMapFrame();
       }
@@ -1653,7 +1665,11 @@
       });
     });
 
-    /* Mouse Wheel Zoom, Drag Pan, Hover Tooltip & Click / Right-Click Waypoint */
+    /* Mouse Wheel Zoom + 2-Finger Mobile Pinch-to-Zoom + Generous Drag-Panning Across Entire Canvas */
+    var activeTouches = {};
+    var pinchStartDist = 0;
+    var pinchStartZoom = 1.32;
+
     stage.addEventListener('wheel', function (e) {
       e.preventDefault();
       if (vcState.mapTier === 'CONTINENT') {
@@ -1661,12 +1677,12 @@
           var w = resolveWorld();
           vcState.mapTier = 'REGION';
           vcState.mapRegionId = (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
-          vcState.mapZoom = 1.25;
+          vcState.mapZoom = 1.32;
           syncCartographicHeaderAndStrip();
         }
       } else {
         var factor = e.deltaY < 0 ? 1.16 : (1 / 1.16);
-        vcState.mapZoom = Math.max(1.0, Math.min(3.2, vcState.mapZoom * factor));
+        vcState.mapZoom = Math.max(0.88, Math.min(3.5, vcState.mapZoom * factor));
       }
       renderCartographicMapFrame();
     }, { passive: false });
@@ -1689,6 +1705,15 @@
     stage.addEventListener('pointerdown', function (e) {
       if (e.target && e.target.closest && e.target.closest('button')) return;
       if (e.button === 2) return;
+      activeTouches[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var tKeys = Object.keys(activeTouches);
+      if (tKeys.length === 2) {
+        var pA = activeTouches[tKeys[0]], pB = activeTouches[tKeys[1]];
+        pinchStartDist = Math.max(20, Math.hypot(pA.x - pB.x, pA.y - pB.y));
+        pinchStartZoom = vcState.mapZoom;
+        vcState.mapDragging = false;
+        return;
+      }
       vcState.mapDragging = true;
       vcState.mapDragMoved = false;
       vcState.mapDragStartX = e.clientX;
@@ -1702,6 +1727,20 @@
     });
 
     stage.addEventListener('pointermove', function (e) {
+      if (activeTouches[e.pointerId]) {
+        activeTouches[e.pointerId].x = e.clientX;
+        activeTouches[e.pointerId].y = e.clientY;
+      }
+      var tKeys = Object.keys(activeTouches);
+      if (tKeys.length === 2 && vcState.mapTier === 'REGION' && pinchStartDist > 0) {
+        var pA = activeTouches[tKeys[0]], pB = activeTouches[tKeys[1]];
+        var curDist = Math.max(20, Math.hypot(pA.x - pB.x, pA.y - pB.y));
+        vcState.mapZoom = Math.max(0.88, Math.min(3.5, pinchStartZoom * (curDist / pinchStartDist)));
+        vcState.mapDragMoved = true;
+        renderCartographicMapFrame();
+        return;
+      }
+
       var rect = canvas.getBoundingClientRect();
       var lx = e.clientX - rect.left;
       var ly = e.clientY - rect.top;
@@ -1709,10 +1748,11 @@
       if (vcState.mapDragging && vcState.mapTier === 'REGION') {
         var dx = e.clientX - vcState.mapDragStartX;
         var dy = e.clientY - vcState.mapDragStartY;
-        if (Math.hypot(dx, dy) > 5) vcState.mapDragMoved = true;
-        var viewMeters = (WORLD_HALF * 2.0) / vcState.mapZoom;
+        if (Math.hypot(dx, dy) > 4) vcState.mapDragMoved = true;
+        var viewMeters = (WORLD_HALF * 2.0) / Math.max(0.88, vcState.mapZoom);
         var mPerPx = viewMeters / Math.max(120, Math.min(rect.width, rect.height));
-        var lim = Math.max(15, WORLD_HALF - viewMeters * 0.36);
+        /* VF6-17 FIX: Generous pan limit (+/-118m at all zoom levels) so players can pan freely to every corner! */
+        var lim = 118.0;
         vcState.mapPanX = Math.max(-lim, Math.min(lim, vcState.mapPanStartX - dx * mPerPx));
         vcState.mapPanZ = Math.max(-lim, Math.min(lim, vcState.mapPanStartZ - dy * mPerPx));
         renderCartographicMapFrame();
@@ -1727,7 +1767,7 @@
         if (hit) {
           tt.style.display = 'block';
           tt.style.left = Math.min(rect.width - 235, Math.max(8, lx + 14)) + 'px';
-          tt.style.top  = Math.min(rect.height - 68, Math.max(8, ly - 10)) + 'px';
+          tt.style.top = Math.min(rect.height - 68, Math.max(8, ly - 10)) + 'px';
           tt.innerHTML = '<strong style="color:' + esc(hit.color || '#fde047') + ';">' + esc(hit.title) + '</strong>' +
             (hit.sub ? ('<div style="font-size:9.5px;color:#cbd5e1;margin-top:2px;">' + esc(hit.sub) + '</div>') : '');
         } else {
@@ -1737,6 +1777,8 @@
     });
 
     var finishDrag = function (e) {
+      if (e && e.pointerId !== undefined) delete activeTouches[e.pointerId];
+      if (Object.keys(activeTouches).length < 2) pinchStartDist = 0;
       if (!vcState.mapDragging) return;
       vcState.mapDragging = false;
       stage.classList.remove('dragging');
@@ -1765,7 +1807,7 @@
       if (hit.zoomToRegion) {
         vcState.mapTier = 'REGION';
         vcState.mapRegionId = hit.zoomToRegion;
-        vcState.mapZoom = 1.22;
+        vcState.mapZoom = 1.25;
         vcState.mapPanX = 0; vcState.mapPanZ = 8;
         syncCartographicHeaderAndStrip();
         renderCartographicMapFrame();
@@ -1778,6 +1820,11 @@
         executeMapWaystoneFastTravel(hit.fastTravelRegion);
       } else if (hit.instanceId) {
         var w = resolveWorld();
+        var gateInst = checkRegionTravelEligibility(vcState.mapRegionId, resolveSaveStore());
+        if (!gateInst.allowed) {
+          executeMapWaystoneFastTravel(vcState.mapRegionId);
+          return;
+        }
         if (w && !w.inCombat) {
           w.currentRegionId = vcState.mapRegionId;
           w.currentInstanceId = hit.instanceId;
@@ -1785,16 +1832,43 @@
           w.enterDungeon(1);
         }
       } else if (hit.estateId) {
-        /* Delegate to existing Estate button in action strip */
         var estBtn = document.getElementById('v100-map-act-estate');
         if (estBtn) estBtn.click();
       }
     };
     stage.addEventListener('pointerup', finishDrag);
-    stage.addEventListener('pointercancel', function () {
+    stage.addEventListener('pointercancel', function (e) {
+      if (e && e.pointerId !== undefined) delete activeTouches[e.pointerId];
+      pinchStartDist = 0;
       vcState.mapDragging = false;
       stage.classList.remove('dragging');
     });
+  }
+
+  /* VF6-03 FIX: Earned Regional Progression & Minimum Hero Level Travel Gates */
+  var REGION_TRAVEL_MIN_LV = {
+    REG_01_ASHENHOLD_BASIN: 1,
+    REG_02_QADIRAN_GLASS_WASTES: 10,
+    REG_03_STEPPE_SALT_HIGHLANDS: 16,
+    REG_04_REED_FEN_LOWLANDS: 20,
+    REG_05_FJORD_SUN_PASS: 30,
+    REG_06_TIDAL_HARBOR_REACH: 36
+  };
+
+  function checkRegionTravelEligibility(regionId, ss) {
+    var reqLv = REGION_TRAVEL_MIN_LV[regionId] || 1;
+    if (reqLv <= 1 || !ss || !ss.profile) return { allowed: true, reqLv: 1, heroLv: 1 };
+    var p = ss.profile;
+    var cid = p.activeClassId || 'ironclad_vanguard';
+    var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
+    var heroLv = Math.max(1, Number(cp && cp.level) || 1);
+    var discovered = !!(p.estates && p.estates.discoveredRegions && p.estates.discoveredRegions[regionId]);
+    return {
+      allowed: (heroLv >= reqLv) || discovered,
+      reqLv: reqLv,
+      heroLv: heroLv,
+      discovered: discovered
+    };
   }
 
   function executeMapWaystoneFastTravel(regionId) {
@@ -1811,6 +1885,16 @@
     if (HW && typeof HW.endEstateTourIfActive === 'function') HW.endEstateTourIfActive(true);
     var rg = Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[regionId];
     if (!rg) return;
+
+    var gate = checkRegionTravelEligibility(regionId, ss);
+    if (!gate.allowed) {
+      var lockToast = document.getElementById('combat-toast');
+      if (lockToast) {
+        lockToast.textContent = '[WAYSHRINE LOCKED] ' + rg.cityName + ' (' + rg.name + ') requires Hero Lv.' + gate.reqLv + '+ (currently Lv.' + gate.heroLv + ') or physical overland discovery!';
+        lockToast.style.display = 'block';
+      }
+      return;
+    }
 
     w.currentRegionId = rg.regionId;
     if (ss.profile) {
@@ -1857,6 +1941,43 @@
     }
     if (leg) leg.style.display = (vcState.mapTier === 'REGION') ? 'flex' : 'none';
 
+    var cityTabs = document.getElementById('v100-carto-city-tabs');
+    if (cityTabs) {
+      var allActive = (vcState.mapTier === 'CONTINENT');
+      var tabHtml = [
+        '<button type="button" class="btn' + (allActive ? ' primary' : '') + '" data-v100cityview="CONTINENT" style="font-size:9.5px;padding:3px 7px;border-color:#fde047;">&#127758; All 6 Cities</button>'
+      ];
+      Object.keys(CONTINENT_LAYOUT).forEach(function (rid) {
+        var rg = Eng.WORLD_ATLAS_V070.regions[rid];
+        if (!rg) return;
+        var g = checkRegionTravelEligibility(rid, ss);
+        var isSel = (!allActive && vcState.mapRegionId === rid);
+        var lockBadge = g.allowed ? ('Lv.' + g.reqLv + '+') : ('&#128274; Lv.' + g.reqLv);
+        tabHtml.push(
+          '<button type="button" class="btn' + (isSel ? ' primary' : '') + '" data-v100cityview="' + esc(rid) + '" style="font-size:9.2px;padding:3px 6px;' + (!g.allowed ? 'opacity:0.82;' : '') + '">' +
+            esc(rg.cityName) + ' <span style="color:' + (g.allowed ? '#86efac' : '#fca5a5') + ';font-size:8.4px;">(' + lockBadge + ')</span>' +
+          '</button>'
+        );
+      });
+      cityTabs.innerHTML = tabHtml.join('');
+      cityTabs.querySelectorAll('[data-v100cityview]').forEach(function (tb) {
+        tb.addEventListener('click', function () {
+          var v = tb.getAttribute('data-v100cityview');
+          if (v === 'CONTINENT') {
+            vcState.mapTier = 'CONTINENT';
+          } else {
+            vcState.mapTier = 'REGION';
+            vcState.mapRegionId = v;
+            vcState.mapZoom = 1.25;
+            vcState.mapPanX = 0;
+            vcState.mapPanZ = 6;
+          }
+          syncCartographicHeaderAndStrip();
+          renderCartographicMapFrame();
+        });
+      });
+    }
+
     if (vcState.mapTier === 'CONTINENT') {
       if (titleEl) titleEl.textContent = 'Six Lands Continent Atlas -- Click Any Territory to Open Regional Map';
       if (backBtn) {
@@ -1864,12 +1985,13 @@
         backBtn.textContent = 'Zoom My Region';
       }
       strip.innerHTML =
-        '<span style="font-size:10.5px;color:#fde047;font-weight:800;">Wayshrine Fast Travel (0g):</span>' +
+        '<span style="font-size:10.5px;color:#fde047;font-weight:800;">Wayshrine Fast Travel:</span>' +
         Object.keys(CONTINENT_LAYOUT).map(function (rid) {
           var rg = Eng.WORLD_ATLAS_V070.regions[rid];
           if (!rg) return '';
-          return '<button type="button" class="btn' + (rid === curRegId ? ' primary' : '') + '" data-v100shrine="' + esc(rid) + '" style="font-size:10px;padding:4px 8px;">' +
-            esc(rg.cityName) + '</button>';
+          var g = checkRegionTravelEligibility(rid, ss);
+          return '<button type="button" class="btn' + (rid === curRegId ? ' primary' : '') + '" data-v100shrine="' + esc(rid) + '" style="font-size:9.6px;padding:4px 7px;' + (!g.allowed ? 'opacity:0.65;' : '') + '">' +
+            (g.allowed ? '&#9830; ' : '&#128274; ') + esc(rg.cityName) + (g.allowed ? '' : (' (Lv.' + g.reqLv + ')')) + '</button>';
         }).join('');
       strip.querySelectorAll('[data-v100shrine]').forEach(function (b) {
         b.addEventListener('click', function () { executeMapWaystoneFastTravel(b.getAttribute('data-v100shrine')); });
@@ -1889,9 +2011,14 @@
       var estOwned = !!(regEstate && estState.unlockedEstates && estState.unlockedEstates[regEstate.estateId]);
 
       strip.innerHTML =
-        '<button type="button" class="btn primary" id="v100-map-act-shrine">Fast Travel: ' + esc(zReg.cityName) + ' Wayshrine</button>' +
+        (function () {
+          var g = checkRegionTravelEligibility(zRid, ss);
+          return g.allowed
+            ? ('<button type="button" class="btn primary" id="v100-map-act-shrine">&#9830; Fast Travel: ' + esc(zReg.cityName) + ' Wayshrine</button>')
+            : ('<button type="button" class="btn" id="v100-map-act-shrine" style="border-color:#ef4444;color:#fca5a5;">&#128274; Locked: ' + esc(zReg.cityName) + ' (Requires Lv.' + g.reqLv + '+)</button>');
+        })() +
         (regEstate ? ('<button type="button" class="btn" id="v100-map-act-estate" style="border-color:#4ade80;color:#bbf7d0;">' + (estOwned ? 'Enter My 3D Estate' : 'Tour 3D Estate') + '</button>') : '') +
-        '<button type="button" class="btn" id="v100-map-act-continent">Continent Atlas</button>' +
+        '<button type="button" class="btn" id="v100-map-act-continent">&#127758; All 6 Cities Atlas</button>' +
         '<span style="margin-left:auto;font-size:10px;color:#cbd5e1;">Yellow Cone = Camera View | Arrow = Hero Direction</span>';
 
       document.getElementById('v100-map-act-shrine').addEventListener('click', function () {
@@ -1914,7 +2041,7 @@
   }
 
   function computeMapViewportTransform(cw, ch) {
-    var viewMeters = (WORLD_HALF * 2.0) / Math.max(1.0, vcState.mapZoom);
+    var viewMeters = (WORLD_HALF * 2.0) / Math.max(0.88, vcState.mapZoom);
     var pxPerMeter = Math.min(cw, ch) / viewMeters;
     return {
       cw: cw,
@@ -2554,7 +2681,7 @@
   }
 
   root.LFGVfxCompass = {
-    version: '1.0.0-S2',
+    version: '1.0.2-VF6C',
     state: vcState,
     buildRealisticSpellAtlas: buildRealisticSpellAtlas,
     bakeRegionalTopographicCanvas: bakeRegionalTopographicCanvas,

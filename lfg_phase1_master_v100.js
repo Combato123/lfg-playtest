@@ -772,6 +772,8 @@
  st.textContent = [
  /* 1. Anti-Flicker Party Frames */
  '#pg-glb-status-pill { display: inline-block !important; }',
+ '#pregame-start-screen .pg-col { overflow-x: hidden !important; overscroll-behavior-x: none !important; touch-action: pan-y !important; }',
+ '#pg-player-name { min-width: 0 !important; width: 0 !important; flex: 1 1 auto !important; }',
  '#party-frames { display: none !important; }',
  '#enemy-plates-layer, #v085-pooled-overhead-layer .enemy-oh-plate { display: none !important; }',
  '@media (max-width: 960px) {',
@@ -781,12 +783,13 @@
  '@media (max-width: 720px) {',
  '  #pregame-start-screen .pg-col { width: min(236px, 34vw) !important; padding: 7px !important; }',
  '}',
- '#party-frames-wrap { top: 44px !important; left: 10px !important; width: 170px !important; z-index: 8 !important; }',
- 'body.v086-boss-hud-up #party-frames-wrap { top: 94px !important; }',
- '#v100-clean-party-list { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }',
+ /* VF6-14 FIX: Keep #party-frames-wrap locked high at top:42px well above 144px bottom-left #joystick-zone! */
+ '#party-frames-wrap { top: 42px !important; left: 10px !important; width: 156px !important; z-index: 8 !important; }',
+ 'body.v086-boss-hud-up #party-frames-wrap, body.v100-boss-active #party-frames-wrap { top: 42px !important; }',
+ '#v100-clean-party-list { display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }',
  '.v100-party-card {',
  ' background: rgba(11, 10, 22, 0.90); border: 1px solid rgba(148,163,184,0.35); border-radius: 7px;',
- ' padding: 3px 6px; cursor: pointer;',
+ ' padding: 2px 5px; cursor: pointer;',
  '}',
  '.v100-party-card.selected { border-color: #fde047 !important; box-shadow: 0 0 9px rgba(250,204,21,0.45); }',
  '.v100-party-grid {',
@@ -862,12 +865,16 @@
  ' color: #bbf7d0; border-color: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,0.55);',
  '}',
 
- /* 5. Stage 3B Gothic Stonework & Gold-Filigree Target/Boss Crest (#boss-hud) */
+ /* 5. VF6-14 FIX: Top-Center Docked Gothic Target/Boss Crest (Zero Collision with Left Party Frames & Thumbstick!) */
  '#boss-hud {',
- ' width: min(306px, 35vw) !important; padding: 8px 11px 8px 13px !important;',
+ ' top: 62px !important; left: 50% !important; transform: translateX(-50%) !important;',
+ ' width: min(286px, 38vw) !important; padding: 5px 10px 6px 11px !important;',
  ' background: linear-gradient(175deg, #211b17 0%, #14111d 55%, #1d1613 100%) !important;',
- ' border: 2px solid #c9a24b !important; border-radius: 11px !important;',
- ' box-shadow: 0 8px 24px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,248,220,0.22), inset 0 0 18px rgba(153,27,27,0.32) !important;',
+ ' border: 1.5px solid #c9a24b !important; border-radius: 10px !important;',
+ ' box-shadow: 0 6px 20px rgba(0,0,0,0.86), inset 0 1px 0 rgba(255,248,220,0.20), inset 0 0 14px rgba(153,27,27,0.28) !important;',
+ '}',
+ '#skill-buttons-container .skill-btn.v100-weave-ready-pulse {',
+ ' border-color: #fde047 !important; box-shadow: 0 0 14px rgba(250,204,21,0.92), inset 0 0 8px rgba(250,204,21,0.45) !important;',
  '}',
  '#boss-hud::before {',
  ' content: ""; position: absolute; inset: 2px; border: 1px solid rgba(250,204,21,0.26);',
@@ -1354,6 +1361,7 @@
    }
    stepFlankFanningFctAndWeaveArc(now);
    suppressDistantOverlandBossHud();
+   applyCameraNearSphereGuardToNonLocalRigs(scene, camera);
 
    if (now - p1State.lastUiTickMs >= 80) {
     p1State.lastUiTickMs = now;
@@ -1579,7 +1587,6 @@
   var lh = w.getLocalHero ? w.getLocalHero() : null;
   if (!lh || !Array.isArray(w.enemies)) return;
 
-  /* Mirror lfg_render_hud.js target lookup and hide if it grabbed a distant unengaged Field Boss (> 24m) */
   var shown = null;
   for (var i = 0; i < w.enemies.length; i++) {
    if (w.enemies[i] && w.enemies[i].isBoss && w.enemies[i].hp > 0) { shown = w.enemies[i]; break; }
@@ -1589,10 +1596,16 @@
     if (w.enemies[j] && w.enemies[j].id === w.selectedUnitId && w.enemies[j].hp > 0) { shown = w.enemies[j]; break; }
    }
   }
-  if (!shown) return;
+  if (!shown) {
+   bossHud.classList.remove('active');
+   return;
+  }
+  /* VF6-14 FIX: Hide overland Boss HUD unless actively aggroed, damaged, or explicitly locked/selected! */
   var d = Math.hypot((shown.x || 0) - (lh.x || 0), (shown.z || 0) - (lh.z || 0));
   var damaged = (shown.maxHp > 0 && shown.hp < shown.maxHp * 0.995);
-  if (d > (damaged ? 28.0 : 22.5)) {
+  var explicitlyTargeted = (w.hardLockedEnemyId === shown.id || w.selectedUnitId === shown.id);
+  var engaged = !!(shown.__v090Aggroed || damaged || explicitlyTargeted);
+  if (!engaged || d > (damaged ? 28.0 : 21.5)) {
    bossHud.classList.remove('active');
   }
  }
@@ -1711,8 +1724,9 @@
   var formYaw = p1State.squadHeadingYaw;
   var backX = -Math.sin(formYaw), backZ = -Math.cos(formYaw);
   var rightX = Math.cos(formYaw), rightZ = -Math.sin(formYaw);
-  var flankLat = [-2.25, 2.25, 0.0];
-  var flankBack = [2.45, 2.45, 3.65];
+  /* VF6-09 FIX: Widen left-flank AI companion outside close left-shoulder camera cone */
+  var flankLat = [-2.85, 2.35, 0.0];
+  var flankBack = [3.25, 2.55, 3.85];
   var sIdx = 0;
 
   for (var pi = 0; pi < w.party.length; pi++) {
@@ -1933,12 +1947,17 @@
    }
   }
 
-  /* 2. Update Curved Gold ESO Weave Rhythm Crescent */
+  /* 2. VF6-18 FIX: Non-Flickering Ready-Skill Weave Highlight (Zero Lv.1 Empty-Bar Flashing!) */
   var w = resolveActiveWorld();
   var hud = ensureWeaveRhythmArcDom();
   if (!hud || !p1State.weaveArcPath || !p1State.weaveLblEl) return;
+  var skBtns = document.querySelectorAll('#skill-buttons-container .skill-btn');
+  var clearBtnPulse = function () {
+   for (var bi = 0; bi < skBtns.length; bi++) skBtns[bi].classList.remove('v100-weave-ready-pulse');
+  };
   if (!w || isStartMenuOpen()) {
    hud.classList.remove('active', 'surge');
+   clearBtnPulse();
    return;
   }
   var lh = w.getLocalHero ? w.getLocalHero() : null;
@@ -1946,22 +1965,25 @@
   var wvSurge = (lh && Number(lh.__v086WeaveSurgeSec)) || 0;
   var isCleric = !!(lh && lh.classId === 'sanctum_cleric');
 
+  /* Count how many non-Ultimate skills (Slots 0..3) are actually slotted & off cooldown */
+  var barIds = (lh && w.getBarSkillIds) ? (w.getBarSkillIds(lh, lh.activeBar || 1) || []) : [];
+  var cds = (lh && lh.cooldowns) || {};
+  var readySlotCount = 0;
+  for (var si = 0; si < 4; si++) {
+   var sid = barIds[si];
+   var isReady = !!(sid && !(Number(cds[sid]) > 0.05));
+   if (isReady) readySlotCount++;
+   if (skBtns[si]) skBtns[si].classList.toggle('v100-weave-ready-pulse', isReady && wvWin > 0.04);
+  }
+
   if (wvSurge > 0.65) {
    hud.classList.add('active', 'surge');
    p1State.weaveArcPath.setAttribute('stroke', '#4ade80');
    p1State.weaveArcPath.setAttribute('stroke-dashoffset', '0');
    var sTxt = isCleric ? 'WEAVE MEND +15%' : 'PERFECT WEAVE +15%';
    if (p1State.weaveLblEl.textContent !== sTxt) p1State.weaveLblEl.textContent = sTxt;
-  } else if (wvWin > 0.02) {
-   hud.classList.add('active');
-   hud.classList.remove('surge');
-   var frac = Math.min(1.0, Math.max(0.0, wvWin / 0.78));
-   var dashOff = (104.0 * (1.0 - frac)).toFixed(1);
-   p1State.weaveArcPath.setAttribute('stroke', '#facc15');
-   p1State.weaveArcPath.setAttribute('stroke-dashoffset', dashOff);
-   var wTxt = isCleric ? 'WEAVE MEND [1-4]' : 'WEAVE NOW [1-4]';
-   if (p1State.weaveLblEl.textContent !== wTxt) p1State.weaveLblEl.textContent = wTxt;
   } else {
+   /* Keep center screen clean during normal auto-attacks; ready Skill Buttons 1-4 glow gold instead! */
    hud.classList.remove('active', 'surge');
   }
  }
@@ -2239,23 +2261,31 @@
  /* ==========================================================================
   * 9. STAGE 3B: GOTHIC TARGET CREST, SKILLS BAR TABS + RESPEC, GOLD & SQUAD UX
   * ========================================================================== */
+ /* VF6-14 FIX: Crisp single-word squad names so party cards stay compact & readable */
  var SQUAD_LORE_POOL = {
-  ironclad_vanguard: ['Garrick Iron-Bell', 'Ser Vaelen', 'Bram Ash-Shield', 'Torin Highward', 'Dame Astrid'],
-  sanctum_cleric:    ['Sister Elara', 'Votary Lyra', 'Brother Solon', 'Miriam Dawn-Bell', 'Acolyte Sera'],
-  arcane_magus:      ['Magister Vaelen', 'Caelum Star-Ash', 'Nadia Glass-Pyre', 'Orion Vel', 'Soren Ember-Writ'],
-  shadow_skirmisher: ['Kael Dusk-Runner', 'Riven Gale-Blade', 'Nyx Briar-Thorn', 'Zev Corsair', 'Aylin Swift-Step']
+  ironclad_vanguard: ['Garrick', 'Bram', 'Torin', 'Astrid', 'Haldor'],
+  sanctum_cleric:    ['Elara', 'Lyra', 'Solon', 'Miriam', 'Sera'],
+  arcane_magus:      ['Vaelen', 'Caelum', 'Nadia', 'Orion', 'Soren'],
+  shadow_skirmisher: ['Kael', 'Riven', 'Nyx', 'Zev', 'Aylin']
+ };
+
+ var DEFAULT_SHORT_COMP_NAMES = {
+  ironclad_vanguard: 'Garrick',
+  sanctum_cleric: 'Elara',
+  arcane_magus: 'Vaelen',
+  shadow_skirmisher: 'Kael'
  };
 
  function applyCustomCompanionNamesToParty(w, ss) {
-  if (!w || !ss || !ss.profile || !Array.isArray(w.party)) return;
-  var map = ss.profile.customCompanionNames;
-  if (!map || typeof map !== 'object') return;
+  if (!w || !Array.isArray(w.party)) return;
+  var map = (ss && ss.profile && ss.profile.customCompanionNames) || {};
   for (var i = 0; i < w.party.length; i++) {
    var m = w.party[i];
    if (!m || m.isLocal) continue;
-   var custom = map[m.classId];
-   if (custom && String(custom).trim() && m.name !== String(custom).trim()) {
-    m.name = String(custom).trim();
+   var custom = map[m.classId] ? String(map[m.classId]).trim() : '';
+   var targetNm = custom || DEFAULT_SHORT_COMP_NAMES[m.classId] || String(m.name || 'Ally').split(' ')[0];
+   if (targetNm && m.name !== targetNm) {
+    m.name = targetNm;
    }
   }
  }
@@ -2553,9 +2583,12 @@
   var listBox  = document.getElementById('ab-skill-list');
   if (!slotsBox || !listBox || p1State.skillsObserverReady) return;
   p1State.skillsObserverReady = true;
+  var mo = null;
 
   var decorateSkillsModal = function () {
    if (p1State.inSkillsDecorate) return;
+   var skModal = document.getElementById('skills-modal');
+   if (skModal && !skModal.classList.contains('active')) return;
    var w = resolveActiveWorld();
    var ss = resolveActiveSaveStore();
    if (ss) patchSaveStoreRespec(ss);
@@ -2568,6 +2601,8 @@
    if (!cp || !cls) return;
 
    p1State.inSkillsDecorate = true;
+   /* VF6-11 CRITICAL FIX: Disconnect MutationObserver BEFORE mutating #ab-skill-list to eliminate microtask infinite loop! */
+   if (mo) mo.disconnect();
    try {
     var actBar = (hero && hero.activeBar) ? hero.activeBar : 1;
     var eqWpnObj = (ss.profile.equippedWeapons && ss.profile.equippedWeapons[cid]) || null;
@@ -2576,7 +2611,6 @@
     var wpnLabel = (wpnDef && wpnDef.displayName) || eqWpnId.replace(/_/g, ' ').toUpperCase();
     var barArr = (hero && w.getBarSkillIds) ? (w.getBarSkillIds(hero, actBar) || [null,null,null,null,null]) : [null,null,null,null,null];
 
-    /* Build Interactive 2-Bar Switcher + Visual 5-Slot Loadout Preview Strip */
     slotsBox.style.flexDirection = 'column';
     slotsBox.style.alignItems = 'stretch';
     slotsBox.innerHTML =
@@ -2590,7 +2624,7 @@
        '<span class="pill" style="font-size:8.8px;">' + (actBar === 2 ? 'EDITING' : 'Switch') + '</span>' +
       '</button>' +
      '</div>' +
-     '<div style="font-size:10px;color:#93c5fd;margin-bottom:4px;">Editing <strong>' + (actBar === 1 ? 'Bar 1 (Class Bar)' : 'Bar 2 (Weapon Bar)') + '</strong> -- click <strong>Put in Slot 1-4</strong> or <strong>Slot Ultimate</strong> on any unlocked ability below:</div>' +
+     '<div style="font-size:10px;color:#93c5fd;margin-bottom:4px;">Editing <strong>' + (actBar === 1 ? 'Bar 1 (Class Bar)' : 'Bar 2 (Weapon Bar)') + '</strong> -- tap <strong>Slot 1-4</strong> or <strong>Put in Ultimate</strong> on any unlocked ability below:</div>' +
      '<div class="v100-sk-5slot-grid">' +
       [0, 1, 2, 3, 4].map(function (idx) {
        var sid = barArr[idx];
@@ -2609,24 +2643,25 @@
       var curW = resolveActiveWorld();
       var lh = curW && curW.getLocalHero ? curW.getLocalHero() : null;
       if (lh && lh.activeBar !== targetBar) {
-       if (typeof curW.swapHeroBar === 'function') {
+       if (typeof curW.swapActiveBar === 'function') {
+        curW.swapActiveBar(lh);
+        if (lh.activeBar !== targetBar) lh.activeBar = targetBar;
+       } else if (typeof curW.swapHeroBar === 'function') {
         curW.swapHeroBar(lh);
         if (lh.activeBar !== targetBar) lh.activeBar = targetBar;
        } else {
         lh.activeBar = targetBar;
        }
       }
-      /* Re-trigger base refreshSkillsModal neatly via skills-open-btn */
-      var openSkBtn = document.getElementById('skills-open-btn');
-      if (openSkBtn) openSkBtn.click();
+      setTimeout(decorateSkillsModal, 10);
      });
     });
 
-    /* Replace cryptic S1/S2/S3/S4 buttons with clear "Slot 1..4" & group Class vs Weapon Skills! */
     var classSet = {};
     (cls.classBarSkills || []).forEach(function (id) { classSet[id] = true; });
-    var insertedClassHdr = false;
-    var insertedWpnHdr = false;
+    var alreadyHasBanners = !!listBox.querySelector('.v100-sk-sec-banner');
+    var insertedClassHdr = alreadyHasBanners;
+    var insertedWpnHdr = alreadyHasBanners;
 
     var cards = Array.prototype.slice.call(listBox.querySelectorAll('.slot-row'));
     for (var ci = 0; ci < cards.length; ci++) {
@@ -2667,14 +2702,268 @@
      }
     }
    } finally {
+    if (mo) mo.observe(listBox, { childList: true });
     p1State.inSkillsDecorate = false;
    }
   };
 
-  var mo = new MutationObserver(function () { decorateSkillsModal(); });
+  mo = new MutationObserver(function () { decorateSkillsModal(); });
   mo.observe(listBox, { childList: true });
   var skBtn = document.getElementById('skills-open-btn');
-  if (skBtn) skBtn.addEventListener('click', function () { setTimeout(decorateSkillsModal, 15); });
+  if (skBtn) skBtn.addEventListener('click', function () { setTimeout(decorateSkillsModal, 20); });
+ }
+
+ 
+ /* ==========================================================================
+  * 10. VF6-09 / VF6-12 / VF6-13: DODGE-ROLL FLOATING-ORIGIN SHIFT, SINGLE-SOLVER
+  *     OVERLAND PATROL GUARD, 28M SANCTUARY LEASH & CAMERA <1.45M NEAR-FADE
+  * ========================================================================== */
+ function installVf6DodgePatrolAndCameraGuards() {
+  var Eng = root.LFGEngine;
+  var OW = root.LFGOpenWorld;
+  var OS = root.LFGOverlandSim;
+  var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+  if (!CWP || CWP.__v100Vf6DodgeAndLeashInstalled) return;
+  CWP.__v100Vf6DodgeAndLeashInstalled = true;
+
+  /* 10A. Reduce Gargant Road-Warden oversized scale (1.32 -> 1.15) so he fits camera cleanly */
+  if (OS && OS.state && OS.state.campsByRegion) {
+   /* Also tone down live spawned Gargant Road-Warden if already in world.enemies */
+  }
+
+  /* 10B. VF6-12 CRITICAL FIX: Wrap out-of-tick performDefensiveAction (Dodge-Roll / Block)
+   * & castSkill (Leap/Movement skills) in the exact Floating-Origin coordinate shift +
+   * Open-World collider solver so tapping [DODGE] at z=55m NEVER clamps you back to z=20.5m! */
+  var runInFloatingOriginFrame = function (world, actionFn, args) {
+   if (!world || world.zone !== 'CAMP' || world.pausedByStartMenu || (OW && OW.state && OW.state.inShiftedStep)) {
+    return actionFn.apply(world, args);
+   }
+   var local = world.getLocalHero ? world.getLocalHero() : null;
+   if (!local || !Number.isFinite(local.x) || !Number.isFinite(local.z)) {
+    return actionFn.apply(world, args);
+   }
+   var ox = local.x;
+   var oz = local.z;
+   if (Math.hypot(ox, oz) <= 10.5) {
+    return actionFn.apply(world, args);
+   }
+
+   var regId = world.currentRegionId || (OW && OW.state && OW.state.activeRegionId) || 'REG_01_ASHENHOLD_BASIN';
+   var savedColliders = world.colliders;
+   var stashedUnaggroed = [];
+   if (OW && OW.state) {
+    OW.state.inShiftedStep = true;
+    OW.state.shiftOffX = ox;
+    OW.state.shiftOffZ = oz;
+   }
+   world.colliders = [];
+
+   if (Array.isArray(world.party)) {
+    for (var pi = 0; pi < world.party.length; pi++) {
+     var p = world.party[pi];
+     if (!p) continue;
+     p.x -= ox; p.z -= oz;
+     if (typeof p.prevX === 'number') p.prevX -= ox;
+     if (typeof p.prevZ === 'number') p.prevZ -= oz;
+    }
+   }
+   if (Array.isArray(world.enemies)) {
+    var activeNear = [];
+    for (var ei = 0; ei < world.enemies.length; ei++) {
+     var en = world.enemies[ei];
+     if (!en) continue;
+     var isEngaged = !en.__v090Overland || !!en.__v090Aggroed || (en.maxHp > 0 && en.hp < en.maxHp);
+     if (isEngaged && Math.hypot((en.x || 0) - ox, (en.z || 0) - oz) <= 20.0) {
+      en.x -= ox; en.z -= oz;
+      if (typeof en.prevX === 'number') en.prevX -= ox;
+      if (typeof en.prevZ === 'number') en.prevZ -= oz;
+      activeNear.push(en);
+     } else {
+      stashedUnaggroed.push(en);
+     }
+    }
+    world.enemies = activeNear;
+   }
+   if (Array.isArray(world.telegraphs)) {
+    for (var ti = 0; ti < world.telegraphs.length; ti++) {
+     var tg = world.telegraphs[ti];
+     if (!tg) continue;
+     tg.x -= ox; tg.z -= oz;
+     if (typeof tg.originX === 'number') tg.originX -= ox;
+     if (typeof tg.originZ === 'number') tg.originZ -= oz;
+    }
+   }
+
+   try {
+    return actionFn.apply(world, args);
+   } finally {
+    world.colliders = savedColliders;
+    if (Array.isArray(world.party)) {
+     for (var rpi = 0; rpi < world.party.length; rpi++) {
+      var rp = world.party[rpi];
+      if (!rp) continue;
+      rp.x += ox; rp.z += oz;
+      if (typeof rp.prevX === 'number') rp.prevX += ox;
+      if (typeof rp.prevZ === 'number') rp.prevZ += oz;
+      if (OW && typeof OW.resolveOpenWorldColliders === 'function' && rp.hp > 0) {
+       var cPos = OW.resolveOpenWorldColliders(regId, rp.x, rp.z, 0.45);
+       rp.x = cPos.x;
+       rp.z = cPos.z;
+      }
+     }
+    }
+    if (Array.isArray(world.enemies)) {
+     for (var rei = 0; rei < world.enemies.length; rei++) {
+      var ren = world.enemies[rei];
+      if (!ren) continue;
+      ren.x += ox; ren.z += oz;
+      if (typeof ren.prevX === 'number') ren.prevX += ox;
+      if (typeof ren.prevZ === 'number') ren.prevZ += oz;
+     }
+     for (var sfi = 0; sfi < stashedUnaggroed.length; sfi++) {
+      world.enemies.push(stashedUnaggroed[sfi]);
+     }
+    }
+    if (Array.isArray(world.telegraphs)) {
+     for (var rti = 0; rti < world.telegraphs.length; rti++) {
+      var rtg = world.telegraphs[rti];
+      if (!rtg) continue;
+      rtg.x += ox; rtg.z += oz;
+      if (typeof rtg.originX === 'number') rtg.originX += ox;
+      if (typeof rtg.originZ === 'number') rtg.originZ += oz;
+     }
+    }
+    if (OW && OW.state) {
+     OW.state.inShiftedStep = false;
+    }
+   }
+  };
+
+  if (typeof CWP.performDefensiveAction === 'function') {
+   var prevDefAct = CWP.performDefensiveAction;
+   CWP.performDefensiveAction = function () {
+    return runInFloatingOriginFrame(this, prevDefAct, arguments);
+   };
+  }
+
+  if (typeof CWP.castSkill === 'function') {
+   var prevCastAct = CWP.castSkill;
+   CWP.castSkill = function () {
+    return runInFloatingOriginFrame(this, prevCastAct, arguments);
+   };
+  }
+
+  /* 10C. VF6-13 CRITICAL FIX: Single-Solver Patrol Ownership & Hard 28m Sanctuary Keep-Out!
+   * Stash ALL unaggroed overland monsters BEFORE lfg_world_open_v090.js runs origStep so
+   * base dungeon chase AI NEVER pulls peaceful patrolling monsters toward you or into town! */
+  var prevStepTop = CWP.step || CWP.stepTick;
+  var singleSolverStep = function (dt) {
+   if (this.zone === 'CAMP' && !this.pausedByStartMenu && Array.isArray(this.enemies)) {
+    var safeRad = (OW && OW.CITY_SAFE_RADIUS) || 25.5;
+    var lh = this.getLocalHero ? this.getLocalHero() : null;
+    var heroInSanctuary = !!(lh && Math.hypot(lh.x || 0, lh.z || 0) <= safeRad + 1.0);
+    var peacefulOverland = [];
+    var engagedOnly = [];
+
+    for (var i = 0; i < this.enemies.length; i++) {
+     var en = this.enemies[i];
+     if (!en) continue;
+     if (en.name && en.name.indexOf('Gargant Road-Warden') >= 0 && en.scale > 1.16) {
+      en.scale = 1.15;
+     }
+     if (en.__v090Overland && en.hp > 0) {
+      var dCenter = Math.hypot(en.x || 0, en.z || 0);
+      var dHome = Math.hypot((en.x || 0) - (en.__v090HomeX || 0), (en.z || 0) - (en.__v090HomeZ || 0));
+      /* Hard Sanctuary Perimeter Reset: snap any monster touching 28.5m city border straight back to camp! */
+      if (heroInSanctuary || dCenter <= safeRad + 3.0 || dHome > 27.5) {
+       en.__v090Aggroed = false;
+       en.hp = en.maxHp;
+       en.threat = {};
+       en.threatTable = {};
+       if (dCenter <= safeRad + 3.0 || dHome > 27.5) {
+        en.x = en.__v090HomeX;
+        en.z = en.__v090HomeZ;
+        en.prevX = en.x;
+        en.prevZ = en.z;
+        en.vx = 0;
+        en.vz = 0;
+       }
+      }
+      if (!en.__v090Aggroed) {
+       peacefulOverland.push(en);
+       continue;
+      }
+     }
+     engagedOnly.push(en);
+    }
+
+    this.enemies = engagedOnly;
+    try {
+     return prevStepTop.apply(this, arguments);
+    } finally {
+     for (var pi = 0; pi < peacefulOverland.length; pi++) {
+      this.enemies.push(peacefulOverland[pi]);
+     }
+    }
+   }
+   return prevStepTop.apply(this, arguments);
+  };
+
+  if (CWP.step) CWP.step = singleSolverStep;
+  else CWP.stepTick = singleSolverStep;
+ }
+
+ /* 10D. VF6-09 FIX: Camera Near-Sphere (<1.45m Hide / 1.45m..2.75m Smooth Fade) on Non-Local Rigs */
+ function applyCameraNearSphereGuardToNonLocalRigs(scene, camera) {
+  if (!scene || !camera || !camera.position || isStartMenuOpen()) return;
+  var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+
+  for (var i = 0; i < scene.children.length; i++) {
+   var top = scene.children[i];
+   if (!top) continue;
+   var list = (top.userData && (top.userData.classId || top.userData.isEnemy || top.userData.monsterId || top.userData.__v100GlbMonster))
+    ? [top]
+    : (top.children || []);
+   for (var k = 0; k < list.length; k++) {
+    var rig = list[k];
+    if (!rig || !rig.position || !rig.userData) continue;
+    if (rig.userData.isLocalHero) continue;
+    var isCharRig = !!(rig.userData.classId || rig.userData.isEnemy || rig.userData.unitType === 'ENEMY' || rig.userData.unitType === 'NPC' || rig.userData.__v100GlbMonster || rig.userData.__v100Phase2GlbRig);
+    if (!isCharRig) continue;
+
+    /* Skip rigs intentionally hidden by death or zone logic */
+    if (!rig.visible && !rig.userData.__v100HiddenByNearCam) continue;
+
+    var dCam = Math.hypot(rig.position.x - cx, (rig.position.y + 1.05) - cy, rig.position.z - cz);
+    if (dCam < 1.55) {
+     rig.visible = false;
+     rig.userData.__v100HiddenByNearCam = true;
+    } else {
+     if (rig.userData.__v100HiddenByNearCam) {
+      rig.visible = true;
+      rig.userData.__v100HiddenByNearCam = false;
+     }
+     var fMats = rig.userData.fadeMaterials;
+     if (Array.isArray(fMats) && fMats.length > 0) {
+      var nearAlpha = dCam < 2.85 ? Math.max(0.18, (dCam - 1.55) / 1.30) : 1.0;
+      var wasNearFaded = !!rig.userData.__v100NearFaded;
+      if (nearAlpha < 0.99 || wasNearFaded) {
+       rig.userData.__v100NearFaded = (nearAlpha < 0.99);
+       var w = resolveActiveWorld();
+       var combatCap = (w && w.inCombat && rig.userData.classId && !rig.userData.isLocalHero) ? 0.35 : 1.0;
+       var finalOp = Math.min(combatCap, nearAlpha);
+       for (var mi = 0; mi < fMats.length; mi++) {
+        var mat = fMats[mi];
+        if (!mat) continue;
+        var needTrans = finalOp < 0.99;
+        if (mat.transparent !== needTrans) { mat.transparent = needTrans; mat.needsUpdate = true; }
+        mat.opacity = finalOp;
+       }
+      }
+     }
+    }
+   }
+  }
  }
 
  function bootPhase1Master() {
@@ -2683,10 +2972,11 @@
  installJoystickAndTurntableFixes();
  wireTurntableSpinButtonsIfPresent();
  mountQuickBrightnessAndStickControls();
-  installDirect3dNpcTapRaycaster();
-  installQuestDialogueBgmDucking();
+ installDirect3dNpcTapRaycaster();
+ installQuestDialogueBgmDucking();
  installUnifiedContextAndHudProtection();
  installOverlandDetectionLockGuards();
+ installVf6DodgePatrolAndCameraGuards();
  installSkillsTomeBarSwitcherAndFullRespec();
  ensureCustomSquadNamingBarOnStartMenu();
  hookWorldRenderLoop();
@@ -2698,7 +2988,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.1-QA',
+  version: '1.0.2-VF6A',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

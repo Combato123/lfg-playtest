@@ -1340,9 +1340,9 @@
       for (var i = 0; i < 6; i++) {
         (function () {
           var tag = document.createElement('div');
+          /* VF6-10 FIX: Transparent 3-tier flex stack so friendly NPCs never look like hostile boxed enemy plates! */
           tag.style.cssText = 'position:absolute;left:0;top:0;display:none;pointer-events:auto;cursor:pointer;' +
-            'background:linear-gradient(180deg,rgba(16,14,30,0.92),rgba(9,8,18,0.94));border:1.5px solid rgba(250,204,21,0.68);border-radius:9px;' +
-            'padding:3px 9px;font-size:10px;font-weight:800;color:#fef08a;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,0.75);text-align:center;';
+            'flex-direction:column;align-items:center;gap:2px;white-space:nowrap;text-align:center;';
           tag.addEventListener('click', function () {
             var nid = tag.dataset.npcid;
             var found = qState.liveNpcs.find(function (n) { return n.def.npcId === nid; });
@@ -1670,40 +1670,48 @@
 
       var distView = lh ? Math.hypot((lh.x || 0) - ent.x, (lh.z || 0) - ent.z) : 99;
       if (distView <= 26.0 && usedTags < qState.overheadPool.length) {
-        vProj.set(ent.x, gy + (qInt ? 2.76 : 2.30) * (Number(d.scale) || 1.0), ent.z).project(camera);
+        vProj.set(ent.x, gy + (qInt ? 2.82 : 2.34) * (Number(d.scale) || 1.0), ent.z).project(camera);
         if (vProj.z >= -1.0 && vProj.z <= 1.0) {
           var sx = (vProj.x * 0.5 + 0.5) * window.innerWidth;
           var sy = (-vProj.y * 0.5 + 0.5) * window.innerHeight;
           if (sx > -60 && sx < window.innerWidth + 60 && sy > -30 && sy < window.innerHeight + 30) {
             var tagEl = qState.overheadPool[usedTags++];
             tagEl.dataset.npcid = d.npcId;
-            tagEl.style.display = 'block';
+            tagEl.style.display = 'flex';
             tagEl.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) translate(-50%,-100%)';
-            var qBadge = '';
-            var borderCol = 'rgba(148,163,184,0.45)';
-            var nameCol = '#e2e8f0';
+
+            var tier1Banner = '';
+            var plateBg = 'linear-gradient(180deg, rgba(16,44,36,0.92), rgba(10,28,24,0.94))';
+            var plateBorder = 'rgba(110,231,183,0.68)';
+            var nameCol = '#ecfdf5';
+
             if (qInt) {
+              var shortQTitle = String(qInt.quest.title || '').replace(/^(MSQ-\d+|SQ-\d+):\s*/i, '');
               if (qInt.state === 'TURN_IN') {
-                qBadge = '<span style="color:#4ade80;">[COMPLETE] </span>';
-                borderCol = '#4ade80';
-                nameCol = '#bbf7d0';
+                tier1Banner = '<div style="padding:2px 8px;border-radius:10px;background:linear-gradient(135deg,#065f46,#047857);border:1.5px solid #4ade80;color:#ecfdf5;font-size:8.8px;font-weight:900;letter-spacing:0.35px;box-shadow:0 2px 8px rgba(0,0,0,0.75);">&#10003; QUEST COMPLETE: ' + esc(shortQTitle) + '</div>';
+                plateBorder = '#4ade80';
               } else if (qInt.quest.pinType === 'MSQ') {
-                qBadge = '<span style="color:#facc15;">[MAIN QUEST] </span>';
-                borderCol = '#facc15';
-                nameCol = '#fef08a';
+                tier1Banner = '<div style="padding:2px 8px;border-radius:10px;background:linear-gradient(135deg,#78350f,#92400e);border:1.5px solid #fde047;color:#fffbeb;font-size:8.8px;font-weight:900;letter-spacing:0.35px;box-shadow:0 2px 8px rgba(0,0,0,0.75);">&#9733; MAIN QUEST: ' + esc(shortQTitle) + '</div>';
+                plateBg = 'linear-gradient(180deg, rgba(38,32,20,0.93), rgba(22,19,14,0.95))';
+                plateBorder = 'rgba(253,224,71,0.72)';
+                nameCol = '#fef9c3';
               } else {
-                qBadge = '<span style="color:#38bdf8;">[SIDE QUEST] </span>';
-                borderCol = '#38bdf8';
-                nameCol = '#bae6fd';
+                tier1Banner = '<div style="padding:2px 8px;border-radius:10px;background:linear-gradient(135deg,#0c4a6e,#0369a1);border:1.5px solid #38bdf8;color:#e0f2fe;font-size:8.8px;font-weight:900;letter-spacing:0.35px;box-shadow:0 2px 8px rgba(0,0,0,0.75);">&#9670; SIDE QUEST: ' + esc(shortQTitle) + '</div>';
+                plateBorder = '#7dd3fc';
               }
             }
-            tagEl.style.borderColor = borderCol;
-            var htmlSig = d.npcId + ':' + (qInt ? (qInt.state + ':' + qInt.quest.pinType) : 'IDLE');
+
+            var htmlSig = d.npcId + ':' + (qInt ? (qInt.state + ':' + qInt.quest.questId) : 'IDLE');
             if (tagEl.dataset.sig !== htmlSig) {
               tagEl.dataset.sig = htmlSig;
               tagEl.innerHTML =
-                '<div style="color:' + nameCol + ';font-size:10px;font-weight:900;">' + qBadge + esc(d.name) + '</div>' +
-                '<div style="color:#93c5fd;font-size:8.5px;font-weight:700;">&lt;' + esc(d.title) + '&gt;</div>';
+                tier1Banner +
+                '<div style="padding:2.5px 10px;border-radius:11px;background:' + plateBg + ';border:1.5px solid ' + plateBorder + ';color:' + nameCol + ';font-size:10.2px;font-weight:900;box-shadow:0 3px 10px rgba(0,0,0,0.72);">' +
+                  esc(d.name) +
+                '</div>' +
+                '<div style="color:#a7f3d0;font-size:8.6px;font-weight:800;text-shadow:0 1px 4px #000,0 0 6px #000;padding:0 4px;">' +
+                  esc(d.title) +
+                '</div>';
             }
           }
         }
@@ -1873,7 +1881,7 @@
   }
 
   root.LFGQuestsNpcs = {
-    version: '1.0.1-QA',
+    version: '1.0.2-VF6B',
     REGION_NPCS: REGION_NPCS,
     QUEST_CATALOG: QUEST_CATALOG,
     state: qState,
