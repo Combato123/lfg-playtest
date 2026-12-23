@@ -386,11 +386,20 @@
  };
 
  jZone.addEventListener('pointerdown', function (e) {
+ e.stopImmediatePropagation();
+ e.preventDefault();
  rawScreenInput.joyPid = e.pointerId;
+ if (jZone.setPointerCapture && e.pointerId !== undefined) {
+  try { jZone.setPointerCapture(e.pointerId); } catch (_) {}
+ }
  updateStickFromEvent(e.clientX, e.clientY);
  }, true);
+ jZone.addEventListener('touchstart', function (e) {
+  e.stopImmediatePropagation();
+ }, { capture: true, passive: true });
  root.addEventListener('pointermove', function (e) {
  if (rawScreenInput.joyPid !== null && e.pointerId === rawScreenInput.joyPid) {
+ e.stopImmediatePropagation();
  updateStickFromEvent(e.clientX, e.clientY);
  }
  }, true);
@@ -1897,20 +1906,52 @@
        }
       }
      }
-     /* If isAuto fires while steering out of melee reach, skip auto-swing so engine never lunges/locks feet */
+     /* STEP 10A FIX: Allow upper-body basic attacks smoothly WHILE circling/strafing within weapon reach!
+      * Only skip background auto-swing when out of reach so the engine never lunges your feet while steering. */
      if (isAuto && isSteering && curSel) {
       var wId = String(lh.weaponId || '');
       var isRng = (wId.indexOf('staff') >= 0 || wId.indexOf('rod') >= 0 || wId.indexOf('bow') >= 0);
-      var reach = isRng ? 17.5 : 3.45;
+      var reach = isRng ? 18.2 : 4.25;
       if (Math.hypot((curSel.x || 0) - (lh.x || 0), (curSel.z || 0) - (lh.z || 0)) > reach) {
        return false;
       }
      }
     }
 
+    /* Deliberate MMORPG swing tempo + Snapshot enemy HP to trigger 70ms player-hit emissive flash! */
+    var preHpById = null;
+    if (lh && lh.isLocal && lh.classId !== 'sanctum_cleric' && Array.isArray(this.enemies)) {
+     preHpById = {};
+     for (var phi = 0; phi < this.enemies.length; phi++) {
+      var pen = this.enemies[phi];
+      if (pen && pen.hp > 0) preHpById[pen.id] = pen.hp;
+     }
+    }
+
     var actOut = origPrimaryAct.apply(this, arguments);
-    /* Prevent any subtle melee-assist snap from overriding player steering coordinates! */
-    if (isSteering && lh && Math.hypot((lh.x || 0) - savedX, (lh.z || 0) - savedZ) > 0.08) {
+
+    if (preHpById && Array.isArray(this.enemies)) {
+     var nowHitMs = Date.now();
+     for (var ahi = 0; ahi < this.enemies.length; ahi++) {
+      var aen = this.enemies[ahi];
+      if (!aen || preHpById[aen.id] === undefined) continue;
+      var lost = preHpById[aen.id] - (aen.hp || 0);
+      if (lost > 0) {
+       aen.__v100PlayerHitFlashUntilMs = nowHitMs + 75;
+       /* +35% bonus damage if target is currently in 4s EXPOSED Interrupt Window! */
+       if ((aen.__v100ExposedTimer || 0) > 0 && aen.hp > 0) {
+        var expBonus = Math.max(4, Math.round(lost * 0.35));
+        aen.hp = Math.max(0, aen.hp - expBonus);
+       }
+      }
+     }
+    }
+    /* Delicate combo pacing (~16% weightier swing interval so basic attacks feel deliberate, never frantic auto-blur) */
+    if (actOut && lh && lh.isLocal && typeof lh.attackTimer === 'number' && lh.attackTimer > 0.15 && lh.attackTimer < 0.62) {
+     lh.attackTimer = Math.min(0.72, lh.attackTimer * 1.16);
+    }
+    /* Keep player feet 100% under player thumbstick/WASD control while circling! */
+    if (isSteering && lh && Math.hypot((lh.x || 0) - savedX, (lh.z || 0) - savedZ) > 0.04) {
      lh.x = savedX;
      lh.z = savedZ;
      lh.prevX = savedPrevX;
@@ -3135,24 +3176,28 @@
      if (en.__v090Overland && en.hp > 0) {
       var dCenter = Math.hypot(en.x || 0, en.z || 0);
       var dHome = Math.hypot((en.x || 0) - (en.__v090HomeX || 0), (en.z || 0) - (en.__v090HomeZ || 0));
-      if ((en.__v090Aggroed && heroInSanctuary) || dCenter <= safeRad + 2.5 || dHome > 29.0) {
-       en.__v090Aggroed = false;
-       en.__v090EvadeReturning = true;
-       en.hp = en.maxHp;
-       en.threat = {};
-       en.threatTable = {};
-       if (dCenter <= safeRad + 1.5) {
-        /* Push smoothly just outside the sanctuary perimeter so walk-back never clips city steps */
-        var pushAng = Math.atan2(en.__v090HomeX || 1, en.__v090HomeZ || 1);
-        en.prevX = en.x; en.prevZ = en.z;
-        en.x = Math.sin(pushAng) * (safeRad + 3.2);
-        en.z = Math.cos(pushAng) * (safeRad + 3.2);
+      if ((en.__v090Aggroed && heroInSanctuary) || dCenter <= safeRad + 2.2 || dHome > 30.5) {
+       if (en.__v090Aggroed) {
+        en.__v090Aggroed = false;
+        en.__v090EvadeReturning = true;
+        en.hp = en.maxHp;
+        en.threat = {};
+        en.threatTable = {};
+       }
+       /* STEP 10A FIX: Smooth radial slide (never a sudden coordinate teleport!) if a mob brushes the 25.5m city perimeter */
+       if (dCenter > 0.1 && dCenter < safeRad + 2.2) {
+        var slideStep = Math.min(0.35, (safeRad + 2.4) - dCenter);
+        var rux = (en.x || 0) / dCenter, ruz = (en.z || 0) / dCenter;
+        en.x += rux * slideStep;
+        en.z += ruz * slideStep;
+        if (typeof en.prevX === 'number') en.prevX += rux * slideStep;
+        if (typeof en.prevZ === 'number') en.prevZ += ruz * slideStep;
        }
       } else if (en.__v090Aggroed && lh && (en.toppledTimer || 0) <= 0) {
-       /* STEP 8A COMBAT CHALLENGE TUNING: Tighter overland attack cadence (2.15s Boss / 2.35s Mob),
-        * brisk 3.85 m/s pursuit, and tactical pack-flank spacing so mobs surround rather than clump! */
-       var wantInterval = en.isBoss ? 2.15 : 2.35;
-       if (!en.attackInterval || en.attackInterval > wantInterval) en.attackInterval = wantInterval;
+       /* STEP 10A DELIBERATE COMBAT TEMPO: Readable enemy attack cadence (2.45s Boss / 2.65s Mob),
+        * brisk 3.85 m/s pursuit, and prevX/prevZ-synced pack-flank spacing so mobs never vibrate! */
+       var wantInterval = en.isBoss ? 2.45 : 2.68;
+       if (!en.attackInterval || Math.abs(en.attackInterval - wantInterval) > 0.4) en.attackInterval = wantInterval;
        var wantSpd = en.isBoss ? 3.45 : 3.88;
        if (!en.moveSpeed || en.moveSpeed < wantSpd) { en.moveSpeed = wantSpd; en.speed = wantSpd; }
        if (!en.isBoss) {
@@ -3164,10 +3209,12 @@
          var sepZ = (en.z || 0) - (oEn.z || 0);
          var sepD = Math.hypot(sepX, sepZ);
          if (sepD > 0.02 && sepD < 1.55) {
-          var push = (1.55 - sepD) * 2.4 * stepSec;
+          var push = (1.55 - sepD) * 2.1 * stepSec;
           var ux = sepX / sepD, uz = sepZ / sepD;
           en.x += ux * push; en.z += uz * push;
+          if (typeof en.prevX === 'number') { en.prevX += ux * push; en.prevZ += uz * push; }
           oEn.x -= ux * push; oEn.z -= uz * push;
+          if (typeof oEn.prevX === 'number') { oEn.prevX -= ux * push; oEn.prevZ -= uz * push; }
          }
         }
        }
@@ -3178,8 +3225,160 @@
    return prevStepTop.apply(this, arguments);
   };
 
-  if (CWP.step) CWP.step = sanctuaryLeashStep;
-  else CWP.stepTick = sanctuaryLeashStep;
+  var step10aCombatAndCompanionMaster = function (dt) {
+   var stepDt = Math.min(0.08, Math.max(0.016, Number(dt) || 0.05));
+   var ss = this.saveStore || resolveActiveSaveStore();
+   var lh = this.getLocalHero ? this.getLocalHero() : null;
+
+   /* 1. Automatic Resource Fuel Growth: 100 base at Lv.1 + 3 Max Stamina/Magicka per Hero Level (+ Attributes/Gear) */
+   if (lh && ss && ss.profile && !this.pausedByStartMenu) {
+    var cid = ss.profile.activeClassId || lh.classId || 'ironclad_vanguard';
+    var cp = ss.getClassProgress ? ss.getClassProgress(cid) : null;
+    var hLv = Math.max(1, Number(cp && cp.level) || 1);
+    var attrPts = (cp && cp.attributes) ? (Number(lh.resourceType === 'MAGICKA' ? cp.attributes.magicka : cp.attributes.stamina) || 0) : 0;
+    var minMaxRes = 100 + (hLv - 1) * 3 + attrPts * 6;
+    if (!lh.maxResource || lh.maxResource < minMaxRes) {
+     var diffR = minMaxRes - (lh.maxResource || 100);
+     lh.maxResource = minMaxRes;
+     if (!this.inCombat) lh.resource = Math.min(lh.maxResource, (lh.resource || 0) + diffR);
+    }
+
+    /* 2. AI Companion Support-Role Balance (Tank holds aggro, Cleric heals at 0.0 dmg, AI DPS deals ~38% support chip so YOU own the kill!) */
+    if (Array.isArray(this.party)) {
+     for (var pai = 0; pai < this.party.length; pai++) {
+      var ally = this.party[pai];
+      if (!ally || ally.isLocal || ally.isRemoteHuman || ally.isHuman) continue;
+      if (ally.classId === 'sanctum_cleric') {
+       /* DEC-007: Strictly 0.0 offensive damage; keep healPower intact */
+       continue;
+      }
+      if (!ally.__v100RawAiAtk) ally.__v100RawAiAtk = Math.max(18, Number(ally.atk) || 40);
+      var supportRatio = (ally.classId === 'ironclad_vanguard') ? 0.34 : 0.42;
+      ally.atk = Math.max(12, Math.round(ally.__v100RawAiAtk * supportRatio));
+     }
+    }
+   }
+
+   /* Snapshot enemy toppled state & pre-step HP so we detect Posture Topple / Interrupts & Player Hit-Flashes */
+   var preToppled = {};
+   var preEnHp = {};
+   if (Array.isArray(this.enemies)) {
+    for (var pei = 0; pei < this.enemies.length; pei++) {
+     var pe = this.enemies[pei];
+     if (!pe || pe.hp <= 0) continue;
+     preToppled[pe.id] = (pe.toppledTimer || 0) > 0;
+     preEnHp[pe.id] = pe.hp;
+    }
+   }
+
+   var out = sanctuaryLeashStep.apply(this, arguments);
+
+   /* 3. Authoritative Post-Step Companion Position Lock (Overrides lfg_qa_grind_fix_v091.js's old [-2.2, 2.2] tug-of-war!) */
+   if (this.zone === 'CAMP' && !this.pausedByStartMenu && !this.inCombat && Array.isArray(this.party)) {
+    for (var cmi = 0; cmi < this.party.length; cmi++) {
+     var cm = this.party[cmi];
+     if (!cm || cm.isLocal || cm.hp <= 0) continue;
+     var cs = p1State.compSmooth[cm.id];
+     if (cs && Number.isFinite(cs.x) && Number.isFinite(cs.z)) {
+      cm.x = cs.x;
+      cm.z = cs.z;
+      cm.vx = cs.vx;
+      cm.vz = cs.vz;
+      cm.yaw = cs.yaw;
+     }
+    }
+   }
+
+   /* 4. 4-Second "EXPOSED (+35% DMG)" Interrupt Window & 3rd-Hit Combo +5 Resource Sustain */
+   if (lh && !this.pausedByStartMenu) {
+    if (Array.isArray(this.enemies)) {
+     var nowE = Date.now();
+     for (var eei = 0; eei < this.enemies.length; eei++) {
+      var ee = this.enemies[eei];
+      if (!ee || ee.hp <= 0) continue;
+      if ((ee.__v100ExposedTimer || 0) > 0) {
+       ee.__v100ExposedTimer = Math.max(0, ee.__v100ExposedTimer - stepDt);
+      }
+      var justToppled = !preToppled[ee.id] && ((ee.toppledTimer || 0) > 0 || (ee.statuses && ee.statuses.BOSS_TOPPLED));
+      if (justToppled && (ee.__v100ExposedTimer || 0) <= 0.2) {
+       ee.__v100ExposedTimer = 4.0;
+       ee.__v100PlayerHitFlashUntilMs = nowE + 140;
+       if (this.callbacks && this.callbacks.onSfx) this.callbacks.onSfx('PERFECT_BLOCK');
+       if (this.callbacks && this.callbacks.onFct) {
+        this.callbacks.onFct({ x: ee.x, y: 1.35, z: ee.z, text: 'EXPOSED! (+35% DMG 4s)', color: '#fde047', kind: 'PLAYER_CRIT' });
+       }
+      } else if (preEnHp[ee.id] !== undefined && ee.hp < preEnHp[ee.id]) {
+       /* Flash warm-white for 70ms when local hero is actively swinging or releasing a skill */
+       var hAct = lh.actionState && String(lh.actionState.mode || '');
+       if (hAct && (lh.actionState.timer || 0) > 0) {
+        ee.__v100PlayerHitFlashUntilMs = nowE + 72;
+       }
+      }
+     }
+    }
+
+    /* +5 Resource refund on 3rd-hit basic combo finisher so active weaving sustains multi-bar rotations */
+    var curCombo = Number(lh.comboStep) || 0;
+    if (curCombo === 3 && p1State.__lastHeroComboStep !== 3 && this.inCombat) {
+     lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + 5);
+    }
+    p1State.__lastHeroComboStep = curCombo;
+
+    /* 5. Rapid Out-of-Combat Recovery (2.5s after combat ends, ramp HP & Resource recovery so zero downtime between pulls!) */
+    if (this.inCombat) {
+     p1State.__oocSinceMs = 0;
+     /* Steady in-combat base resource trickle (+2.2/s extra -> ~6-7/s total with engine base) */
+     lh.resource = Math.min(lh.maxResource || 100, (lh.resource || 0) + 2.2 * stepDt);
+    } else {
+     if (!p1State.__oocSinceMs) p1State.__oocSinceMs = Date.now();
+     if (Date.now() - p1State.__oocSinceMs >= 2500) {
+      if (Array.isArray(this.party)) {
+       for (var rhi = 0; rhi < this.party.length; rhi++) {
+        var rHero = this.party[rhi];
+        if (!rHero || rHero.hp <= 0) continue;
+        if (rHero.hp < rHero.maxHp) {
+         rHero.hp = Math.min(rHero.maxHp, rHero.hp + rHero.maxHp * 0.14 * stepDt);
+        }
+        if ((rHero.resource || 0) < (rHero.maxResource || 100)) {
+         rHero.resource = Math.min(rHero.maxResource || 100, (rHero.resource || 0) + (rHero.maxResource || 100) * 0.22 * stepDt);
+        }
+       }
+      }
+     }
+    }
+   }
+   return out;
+  };
+
+  /* Re-assert outermost step wrapper after v091 & hybrid (55ms) finish installing their hooks! */
+  var installOutermostStep10A = function () {
+   if (CWP.__v100OutermostStep10aInstalled) return;
+   var curTop = CWP.step || CWP.stepTick;
+   if (curTop === step10aCombatAndCompanionMaster) return;
+   CWP.__v100OutermostStep10aInstalled = true;
+   var prevOuter = curTop;
+   var masterOuter = function (dt) {
+    /* Temporarily bind sanctuaryLeashStep's downstream target if needed, or run post-outer */
+    var r = prevOuter.apply(this, arguments);
+    if (this.zone === 'CAMP' && !this.pausedByStartMenu && !this.inCombat && Array.isArray(this.party)) {
+     for (var ci = 0; ci < this.party.length; ci++) {
+      var cm = this.party[ci];
+      if (!cm || cm.isLocal || cm.hp <= 0) continue;
+      var cs = p1State.compSmooth[cm.id];
+      if (cs && Number.isFinite(cs.x) && Number.isFinite(cs.z)) {
+       cm.x = cs.x; cm.z = cs.z; cm.vx = cs.vx; cm.vz = cs.vz; cm.yaw = cs.yaw;
+      }
+     }
+    }
+    return r;
+   };
+   if (CWP.step) CWP.step = masterOuter;
+   else CWP.stepTick = masterOuter;
+  };
+
+  if (CWP.step) CWP.step = step10aCombatAndCompanionMaster;
+  else CWP.stepTick = step10aCombatAndCompanionMaster;
+  setTimeout(installOutermostStep10A, 130);
 
   /* 10E. STEP 9B: STEEPER LV. 2-50 FARMING XP CURVE & AUTHORITATIVE DUNGEON / CAVE LEVEL GATES
    * - Lv.1 -> 2 stays brisk (100 XP) for Watch-Captain Vane's opening tutorial.
@@ -3359,6 +3558,19 @@
   if (!scene || !camera || !camera.position || isStartMenuOpen()) return;
   var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
 
+  /* STEP 10A: 70ms Warm-White Emissive Hit-Flash on Enemy Rigs When YOUR Attacks Land! */
+  var wFlash = resolveActiveWorld();
+  var flashById = {};
+  var nowFlMs = Date.now();
+  if (wFlash && Array.isArray(wFlash.enemies)) {
+   for (var fei = 0; fei < wFlash.enemies.length; fei++) {
+    var fen = wFlash.enemies[fei];
+    if (fen && (fen.__v100PlayerHitFlashUntilMs || 0) > nowFlMs) {
+     flashById[fen.id] = true;
+    }
+   }
+  }
+
   for (var i = 0; i < scene.children.length; i++) {
    var top = scene.children[i];
    if (!top) continue;
@@ -3371,6 +3583,32 @@
     if (rig.userData.isLocalHero) continue;
     var isCharRig = !!(rig.userData.classId || rig.userData.isEnemy || rig.userData.unitType === 'ENEMY' || rig.userData.unitType === 'NPC' || rig.userData.__v100GlbMonster || rig.userData.__v100Phase2GlbRig);
     if (!isCharRig) continue;
+
+    /* Apply or restore 70ms Player-Hit Emissive Flash on Enemy Meshes */
+    var rigEid = rig.userData.entityId || rig.userData.enemyId || rig.userData.id || '';
+    var wantFlash = !!(rigEid && flashById[rigEid]);
+    if (wantFlash || rig.userData.__v100HitFlashing) {
+     rig.userData.__v100HitFlashing = wantFlash;
+     rig.traverse(function (node) {
+      if (!node || !node.isMesh || !node.material) return;
+      var mats = Array.isArray(node.material) ? node.material : [node.material];
+      for (var mfi = 0; mfi < mats.length; mfi++) {
+       var mt = mats[mfi];
+       if (!mt || !mt.emissive) continue;
+       if (wantFlash) {
+        if (mt.__v100SavedEmHex === undefined) {
+         mt.__v100SavedEmHex = mt.emissive.getHex();
+         mt.__v100SavedEmInt = (mt.emissiveIntensity !== undefined) ? mt.emissiveIntensity : 1.0;
+        }
+        mt.emissive.setHex(0xfff1c2);
+        mt.emissiveIntensity = 0.85;
+       } else if (mt.__v100SavedEmHex !== undefined) {
+        mt.emissive.setHex(mt.__v100SavedEmHex);
+        mt.emissiveIntensity = mt.__v100SavedEmInt;
+       }
+      }
+     });
+    }
 
     /* Skip rigs intentionally hidden by death or zone logic */
     if (!rig.visible && !rig.userData.__v100HiddenByNearCam) continue;
@@ -3429,7 +3667,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.5-STEP9B',
+  version: '1.0.6-STEP10A',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

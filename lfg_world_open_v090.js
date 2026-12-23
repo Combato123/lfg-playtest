@@ -468,13 +468,17 @@
  /* STEP 8A FIX: Seamless walkable South Stone Bridge deck & flared approach aprons
   * spanning x in [-3.85, +3.85], z in [19.0, 34.6] so stepping near the bridge sides
   * NEVER drops elevation into the river channel or triggers water repulsion! */
+ function getSouthBridgeDeckY(z) {
+  var clampedSpan = Math.max(-1.0, Math.min(1.0, (z - 26.8) / 8.0));
+  var spanT = Math.cos(clampedSpan * Math.PI * 0.5);
+  return 0.04 + Math.max(0, spanT) * 0.72;
+ }
+
  function getWalkableSurfaceHeight(regionId, x, z) {
   var spec = REGION_SPECS[regionId] || REGION_SPECS.REG_01_ASHENHOLD_BASIN;
   var th = getTerrainHeight(regionId, x, z);
-  if (spec.hasSouthRiver && Math.abs(x) <= 3.85 && z >= 19.0 && z <= 34.6) {
-   var clampedSpan = Math.max(-1.0, Math.min(1.0, (z - 26.8) / 7.4));
-   var spanT = Math.cos(clampedSpan * Math.PI * 0.5);
-   var bridgeDeckY = 0.04 + Math.max(0, spanT) * 0.82;
+  if (spec.hasSouthRiver && Math.abs(x) <= 3.92 && z >= 18.8 && z <= 34.8) {
+   var bridgeDeckY = getSouthBridgeDeckY(z);
    if (bridgeDeckY > th) return bridgeDeckY;
   }
   return Math.max(spec.waterLevel - 0.18, th);
@@ -808,9 +812,8 @@
    worldMgr._placeKitSingle(worldGroup, 'Arch_Domed_Sanctuary_Pavilion', 13.8, 0, -3.8, -0.34, 1.0, true);
    worldMgr._placeKitSingle(worldGroup, 'Arch_Campfire_Hearth', -4.5, 0, -2.5, 0, 1.0, true);
    worldMgr._placeKitSingle(worldGroup, 'Arch_Armory_Forge_Pavilion', 4.5, 0, -2.5, 0, 1.0, true);
-   if (spec.hasSouthRiver) {
-    worldMgr._placeKitSingle(worldGroup, 'Arch_Stone_River_Bridge', 0, 0.05, 26.8, 0, 1.12, true);
-   }
+   /* STEP 10A FIX: Removed oversized Arch_Stone_River_Bridge .glb hump (~1.75m) that clipped character waists;
+    * replaced below by 1:1 surface-matched 16-segment Curved Ashlar Stone Bridge whose top deck equals getSouthBridgeDeckY(z)! */
   } else {
    var cath = new THREE.Mesh(new THREE.BoxGeometry(11.5, 8.5, 4.2), wallMat);
    cath.position.set(0, 4.25, -13.2);
@@ -827,17 +830,61 @@
    { kind: 'CIRCLE', x: 4.5, z: -2.5, r: 1.65 }
   );
 
-  /* STEP 8A FIX: Widened 7.2m South River Bridge Deck + Smooth Sliding Stone Parapets at x = +/-3.55m */
+  /* STEP 10A FIX: 1:1 Surface-Matched 16-Segment Curved Ashlar Stone Bridge (Top Face === getSouthBridgeDeckY(z)) */
   if (spec.hasSouthRiver) {
-   var brDeck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.38, 14.8), wallMat);
-   brDeck.position.set(0, 0.44, 26.8);
-   brDeck.receiveShadow = true;
-   var railL = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.05, 13.8), wallMat);
-   railL.position.set(-3.52, 1.0, 26.8);
-   var railR = railL.clone();
-   railR.position.x = 3.52;
-   worldGroup.add(brDeck, railL, railR);
-   /* Smooth box parapet rails keep hero on the 6.4m inner deck (inner wall at +/-3.22m, well inside +/-3.85m deck!) */
+   var bridgeGrp = new THREE.Group();
+   bridgeGrp.name = 'LFG_Step10A_UnifiedSouthBridge';
+   var segCount = 16;
+   var zStart = 18.8, zEnd = 34.8;
+   var segLen = (zEnd - zStart) / segCount;
+   var deckThick = 0.34;
+   for (var bsi = 0; bsi < segCount; bsi++) {
+    var z0 = zStart + bsi * segLen;
+    var z1 = z0 + segLen;
+    var zMid = (z0 + z1) * 0.5;
+    var y0 = getSouthBridgeDeckY(z0);
+    var y1 = getSouthBridgeDeckY(z1);
+    var yTop = getSouthBridgeDeckY(zMid);
+    var slopePitch = Math.atan2(y1 - y0, segLen);
+    var slabLen = Math.hypot(segLen, y1 - y0) + 0.06;
+    var segDeck = new THREE.Mesh(new THREE.BoxGeometry(7.36, deckThick, slabLen), wallMat);
+    segDeck.position.set(0, yTop - deckThick * 0.5 - 0.01, zMid);
+    segDeck.rotation.x = -slopePitch;
+    segDeck.receiveShadow = true;
+    segDeck.castShadow = true;
+    bridgeGrp.add(segDeck);
+
+    /* Stepped low stone curb-parapets along the outer +/-3.54m edges (never crossing the central 6.4m walkway) */
+    if (bsi >= 1 && bsi <= segCount - 2) {
+     var curbH = 0.78;
+     var curbL = new THREE.Mesh(new THREE.BoxGeometry(0.42, curbH, slabLen), wallMat);
+     curbL.position.set(-3.54, yTop + curbH * 0.5 - 0.04, zMid);
+     curbL.rotation.x = -slopePitch;
+     var curbR = curbL.clone();
+     curbR.position.x = 3.54;
+     bridgeGrp.add(curbL, curbR);
+    }
+   }
+   /* Under-deck riverside stone support piers (strictly below yTop - 0.36 so nothing ever protrudes through the deck!) */
+   var pierZs = [22.4, 26.8, 31.2];
+   for (var pzi = 0; pzi < pierZs.length; pzi++) {
+    var pz = pierZs[pzi];
+    var pyTop = getSouthBridgeDeckY(pz) - deckThick;
+    var pierH = Math.max(0.8, pyTop + 1.15);
+    var pier = new THREE.Mesh(new THREE.BoxGeometry(6.8, pierH, 1.05), wallMat);
+    pier.position.set(0, pyTop - pierH * 0.5, pz);
+    bridgeGrp.add(pier);
+   }
+   /* Four corner bridge abutment pillars outside the +/-3.54m rails */
+   var postCoords = [[-3.56, 19.6], [3.56, 19.6], [-3.56, 34.0], [3.56, 34.0]];
+   for (var pci = 0; pci < postCoords.length; pci++) {
+    var pxC = postCoords[pci][0], pzC = postCoords[pci][1];
+    var pyBase = getSouthBridgeDeckY(pzC);
+    var postM = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.28, 0.66), wallMat);
+    postM.position.set(pxC, pyBase + 0.58, pzC);
+    bridgeGrp.add(postM);
+   }
+   worldGroup.add(bridgeGrp);
    colliders.push(
     { kind: 'BOX', x: -3.55, z: 26.8, hx: 0.32, hz: 6.85 },
     { kind: 'BOX', x: 3.55, z: 26.8, hx: 0.32, hz: 6.85 }
@@ -1345,6 +1392,63 @@
     return origBuildZone.apply(this, arguments);
    };
 
+   var elevFrameCounter = 1;
+   var applyCampSurfaceElevationPass = function (scene, camera, frameId, adjustCamera) {
+    var w = owState.world;
+    var pg = typeof document !== 'undefined' ? document.getElementById('pregame-start-screen') : null;
+    var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+    if (pgOpen || !w || w.zone !== 'CAMP' || !scene) return 0;
+
+    var regId = w.currentRegionId || owState.activeRegionId || 'REG_01_ASHENHOLD_BASIN';
+    var localHeroY = 0;
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    if (lh && Number.isFinite(lh.x) && Number.isFinite(lh.z)) {
+     localHeroY = getWalkableSurfaceHeight(regId, lh.x, lh.z);
+    }
+
+    var groundRigIfUnit = function (m) {
+     if (!m || !m.visible || !m.position || !m.userData) return;
+     var ud = m.userData;
+     var isUnit = !!(ud.classId || ud.unitType === 'ENEMY' || ud.unitType === 'NPC' || ud.isEnemy || ud.monsterRig || ud.monsterId || ud.__v100GlbMonster || ud.__v100Phase2GlbRig);
+     if (!isUnit) return;
+     if (ud.__v100LastElevFrameId === frameId) return;
+     ud.__v100LastElevFrameId = frameId;
+     var surfY = getWalkableSurfaceHeight(regId, m.position.x, m.position.z);
+     var rawBob = (m.position.y >= -0.04 && m.position.y <= 0.30) ? m.position.y : 0;
+     m.position.y = rawBob + surfY;
+     ud.__v090AppliedTerrainY = surfY;
+     if (ud.isLocalHero) localHeroY = surfY;
+    };
+
+    for (var ci = 0; ci < scene.children.length; ci++) {
+     var top = scene.children[ci];
+     if (!top) continue;
+     if (top.name === 'LFG_V086_RoleGroundRings' && top.children) {
+      for (var ri = 0; ri < top.children.length; ri++) {
+       var rg = top.children[ri];
+       if (rg && rg.visible) {
+        rg.position.y = getWalkableSurfaceHeight(regId, rg.position.x, rg.position.z) + 0.045;
+       }
+      }
+      continue;
+     }
+     groundRigIfUnit(top);
+     if (top.children && top.children.length > 0 && !(top.userData && top.userData.classId)) {
+      for (var ki = 0; ki < top.children.length; ki++) {
+       groundRigIfUnit(top.children[ki]);
+      }
+     }
+    }
+
+    if (adjustCamera && camera && camera.position) {
+     owState.smoothedCamLiftY += (localHeroY - owState.smoothedCamLiftY) * 0.24;
+     var targetCamY = camera.position.y + owState.smoothedCamLiftY;
+     var groundUnderCam = getWalkableSurfaceHeight(regId, camera.position.x, camera.position.z) + 1.15;
+     camera.position.y = Math.max(targetCamY, groundUnderCam);
+    }
+    return localHeroY;
+   };
+
    var origRenderFrame = GWM.prototype.renderFrame;
    GWM.prototype.renderFrame = function (scene, camera) {
     owState.worldMgr = this;
@@ -1360,46 +1464,53 @@
      this.buildZone(this.lastWorldGroup, this.lastScene, 'CAMP');
     }
 
-    if (!pgOpen && w && w.zone === 'CAMP' && scene && camera) {
-     var regId = w.currentRegionId || owState.activeRegionId || 'REG_01_ASHENHOLD_BASIN';
-     var localHeroY = 0;
+    var curFrameId = ++elevFrameCounter;
+    var camAdjustedThisFrame = false;
 
-     for (var ci = 0; ci < scene.children.length; ci++) {
-      var top = scene.children[ci];
-      if (!top) continue;
-      if (top.name === 'LFG_V086_RoleGroundRings' && top.children) {
-       for (var ri = 0; ri < top.children.length; ri++) {
-        var rg = top.children[ri];
-        if (rg && rg.visible) {
-         rg.position.y = getWalkableSurfaceHeight(regId, rg.position.x, rg.position.z) + 0.045;
-        }
-       }
-       continue;
-      }
-      var kids = (top.userData && (top.userData.classId || top.userData.isEnemy || top.userData.monsterId)) ? [top] : (top.children || []);
-      for (var ki = 0; ki < kids.length; ki++) {
-       var m = kids[ki];
-       if (!m || !m.visible || !m.position || !m.userData) continue;
-       if (m.userData.classId || m.userData.unitType === 'ENEMY' || m.userData.isEnemy || m.userData.monsterRig) {
-        var prevApplied = Number(m.userData.__v090AppliedTerrainY || 0);
-        var baseAnimY = (Math.abs(m.position.y - prevApplied) < 0.001) ? 0 : (m.position.y < 0.25 ? m.position.y : 0);
-        var surfY = getWalkableSurfaceHeight(regId, m.position.x, m.position.z);
-        m.position.y = baseAnimY + surfY;
-        m.userData.__v090AppliedTerrainY = surfY;
-        if (m.userData.isLocalHero) localHeroY = surfY;
+    /* STEP 10A FIX: Strip previous frame's terrain offset before origRenderFrame so static NPCs never accumulate Y,
+     * AND hook renderer.render so that AFTER lfg_world_render.js resets dynamic hero/enemy mesh.position.y = 0,
+     * every character is elevated onto the South Stone Bridge & hills BEFORE WebGL draws the pixels! */
+    if (!pgOpen && w && w.zone === 'CAMP' && scene) {
+     for (var sci = 0; sci < scene.children.length; sci++) {
+      var sTop = scene.children[sci];
+      if (!sTop) continue;
+      var sList = (sTop.userData && sTop.userData.__v090AppliedTerrainY) ? [sTop] : (sTop.children || []);
+      for (var ski = 0; ski < sList.length; ski++) {
+       var sm = sList[ski];
+       if (sm && sm.userData && sm.userData.__v090AppliedTerrainY) {
+        sm.position.y = Math.max(0, sm.position.y - Number(sm.userData.__v090AppliedTerrainY || 0));
+        sm.userData.__v090AppliedTerrainY = 0;
        }
       }
      }
+    }
 
-     owState.smoothedCamLiftY += (localHeroY - owState.smoothedCamLiftY) * 0.22;
-     var targetCamY = camera.position.y + owState.smoothedCamLiftY;
-     var groundUnderCam = getTerrainHeight(regId, camera.position.x, camera.position.z) + 1.15;
-     camera.position.y = Math.max(targetCamY, groundUnderCam);
-    } else {
+    if (this.renderer && typeof this.renderer.render === 'function' && !this.renderer.__v100PreDrawElevHooked) {
+     var rawGlRender = this.renderer.render;
+     var hookedGlRender = function (scArg, camArg) {
+      if (scArg && scArg === owState.scene && camArg && camArg === owState.camera) {
+       applyCampSurfaceElevationPass(scArg, camArg, owState.__curElevFrameId || 0, !owState.__curCamAdjusted);
+       owState.__curCamAdjusted = true;
+      }
+      return rawGlRender.apply(this, arguments);
+     };
+     hookedGlRender.__v100PreDrawElevHooked = true;
+     this.renderer.render = hookedGlRender;
+    }
+
+    owState.__curElevFrameId = curFrameId;
+    owState.__curCamAdjusted = false;
+    if (pgOpen || !w || w.zone !== 'CAMP') {
      owState.smoothedCamLiftY = 0;
     }
 
-    return origRenderFrame.apply(this, arguments);
+    var rfOut = origRenderFrame.apply(this, arguments);
+    /* Ensure post-render scene graph & camera also hold the elevated Y for 2D overhead plate/FCT projection */
+    if (!pgOpen && w && w.zone === 'CAMP' && scene && camera) {
+     applyCampSurfaceElevationPass(scene, camera, curFrameId, !owState.__curCamAdjusted);
+     owState.__curCamAdjusted = true;
+    }
+    return rfOut;
    };
   }
 
@@ -1530,9 +1641,36 @@
         }
        }
 
+       /* STEP 10A FIX: Snapshot localHero pre-step position & input vector so if lfg_engine.js's internal
+        * dungeon stuck-watchdog fires a silent ~2.0m-3.5m unstick teleport (fooled by floating-origin resetting
+        * local.x/z to 0,0 every tick!), we immediately reject the bogus jump and step smoothly along moveX/moveZ! */
+       var preLocalX = local.x || 0;
+       var preLocalZ = local.z || 0;
+       var preMoveX = Number(local.moveX) || 0;
+       var preMoveZ = Number(local.moveZ) || 0;
+       var actModePre = (local.actionState && String(local.actionState.mode || local.actionState.kind || '')) || '';
+       var isDashPre = (actModePre.indexOf('DODGE') >= 0 || actModePre.indexOf('ROLL') >= 0 || actModePre.indexOf('DASH') >= 0 || actModePre.indexOf('LEAP') >= 0);
+
        var stepOut;
        try {
         stepOut = origStep.apply(this, arguments);
+        if (!root.__LFG_MANUAL_UNSTICK_ACTIVE__) {
+         var postMode = (local.actionState && String(local.actionState.mode || local.actionState.kind || '')) || '';
+         var isDashPost = isDashPre || (postMode.indexOf('DODGE') >= 0 || postMode.indexOf('ROLL') >= 0 || postMode.indexOf('DASH') >= 0 || postMode.indexOf('LEAP') >= 0);
+         var safeDt = Math.min(0.10, Math.max(0.016, Number(dt) || 0.05));
+         var maxLegitDelta = (isDashPost ? 19.0 : (local.activeMountId ? 11.5 : 7.6)) * safeDt + 0.16;
+         var actualDelta = Math.hypot((local.x || 0) - preLocalX, (local.z || 0) - preLocalZ);
+         var moveMag = Math.hypot(preMoveX, preMoveZ);
+         var dotDir = ((local.x || 0) - preLocalX) * preMoveX + ((local.z || 0) - preLocalZ) * preMoveZ;
+         var backwardsSnap = (!isDashPost && moveMag > 0.25 && actualDelta > 0.55 && dotDir < -0.08);
+         if (actualDelta > maxLegitDelta || backwardsSnap) {
+          var cleanSpd = local.activeMountId ? 8.8 : (Number(local.moveSpeed || local.speed) || 5.2);
+          local.prevX = preLocalX;
+          local.prevZ = preLocalZ;
+          local.x = preLocalX + (moveMag > 0.01 ? (preMoveX * cleanSpd * safeDt) : 0);
+          local.z = preLocalZ + (moveMag > 0.01 ? (preMoveZ * cleanSpd * safeDt) : 0);
+         }
+        }
        } finally {
         this.colliders = savedColliders;
         if (useShift) {
@@ -1648,10 +1786,19 @@
     }, true);
    }
   }
+   var manualUnstickBtn = document.getElementById('unstick-hero-btn');
+   if (manualUnstickBtn && !manualUnstickBtn.__v100ManualUnstickWired) {
+    manualUnstickBtn.__v100ManualUnstickWired = true;
+    manualUnstickBtn.addEventListener('click', function () {
+     root.__LFG_MANUAL_UNSTICK_ACTIVE__ = true;
+     setTimeout(function () { root.__LFG_MANUAL_UNSTICK_ACTIVE__ = false; }, 250);
+    }, true);
+   }
  }
 
  root.LFGOpenWorld = {
-  version: '1.0.4-STEP8A',
+  version: '1.0.6-STEP10A',
+  getSouthBridgeDeckY: getSouthBridgeDeckY,
   WORLD_HALF: WORLD_HALF,
   PLAYABLE_LIMIT: PLAYABLE_LIMIT,
   CITY_SAFE_RADIUS: CITY_SAFE_RADIUS,
