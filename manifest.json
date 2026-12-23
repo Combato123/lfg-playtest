@@ -1,0 +1,24 @@
+{
+  "name": "Looking for Group -- Six Lands 3D Co-Op MMORPG",
+  "short_name": "Looking for Group",
+  "description": "Dark-Medieval 3D Action Co-Op MMORPG across the Six Lands by Anyting Possible (Jake & Gemini).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090814",
+  "theme_color": "#0b0918",
+  "categories": [
+    "games",
+    "rpg",
+    "action"
+  ],
+  "icons": [
+    {
+      "src": "./assets/Anyting_Possible_Icon_Mark_Dark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

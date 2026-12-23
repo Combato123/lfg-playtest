@@ -385,9 +385,9 @@
  moveSpeed: camp.isMiniBoss ? 3.15 : 3.55,
  speed: camp.isMiniBoss ? 3.15 : 3.55,
  attackRange: 2.55,
- attackInterval: camp.isMiniBoss ? 2.75 : 3.05,
- attackTimer: 1.1 + (memberIdx * 0.45),
- heavyCooldown: 7.5,
+ attackInterval: camp.isMiniBoss ? 3.15 : 3.45,
+ attackTimer: 1.45 + (memberIdx * 0.55),
+ heavyCooldown: 9.2,
  heavyTimer: 4.5 + memberIdx,
  posture: 0,
  maxPosture: tpl.postureCap || (camp.isMiniBoss ? 100 : 60),
@@ -486,93 +486,93 @@
  ss.grantClassXp(cid, xpGain);
  }
 
-    var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
-    var cls = (Eng && Eng.CLASS_MAP) ? Eng.CLASS_MAP.get(cid) : null;
-    var lh = world.getLocalHero ? world.getLocalHero() : null;
-    var needsFirstWeapon = !!(lh && (!lh.weaponId || lh.weaponId === 'bare_fists'));
-    var dropRoll = Math.random();
+ var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
+ var cls = (Eng && Eng.CLASS_MAP) ? Eng.CLASS_MAP.get(cid) : null;
+ var lh = world.getLocalHero ? world.getLocalHero() : null;
+ var needsFirstWeapon = !!(lh && (!lh.weaponId || lh.weaponId === 'bare_fists'));
+ var dropRoll = Math.random();
 
-    /* STEP 10C ECONOMY BALANCE: Steady direct crafting material drops on monster kills
-     * so lowering wearable gear drop rate from 34% -> 8% keeps Forge materials healthy! */
-    if (deadEnemy.isBoss) {
-      ss.profile.aetherIronOre = (Number(ss.profile.aetherIronOre) || 0) + 3;
-      ss.profile.temperingFlux = (Number(ss.profile.temperingFlux) || 0) + 2;
-      ss.profile.resonantCatalysts = (Number(ss.profile.resonantCatalysts) || 0) + 1;
-    } else if (Math.random() < 0.52) {
-      ss.profile.aetherIronOre = (Number(ss.profile.aetherIronOre) || 0) + 1;
-      if (Math.random() < 0.45) ss.profile.heartwood = (Number(ss.profile.heartwood) || 0) + 1;
-      if (Math.random() < 0.35) ss.profile.temperingFlux = (Number(ss.profile.temperingFlux) || 0) + 1;
-    }
+ /* STEP 10C ECONOMY BALANCE: Steady direct crafting material drops on monster kills
+ * so lowering wearable gear drop rate from 34% -> 8% keeps Forge materials healthy! */
+ if (deadEnemy.isBoss) {
+ ss.profile.aetherIronOre = (Number(ss.profile.aetherIronOre) || 0) + 3;
+ ss.profile.temperingFlux = (Number(ss.profile.temperingFlux) || 0) + 2;
+ ss.profile.resonantCatalysts = (Number(ss.profile.resonantCatalysts) || 0) + 1;
+ } else if (Math.random() < 0.52) {
+ ss.profile.aetherIronOre = (Number(ss.profile.aetherIronOre) || 0) + 1;
+ if (Math.random() < 0.45) ss.profile.heartwood = (Number(ss.profile.heartwood) || 0) + 1;
+ if (Math.random() < 0.35) ss.profile.temperingFlux = (Number(ss.profile.temperingFlux) || 0) + 1;
+ }
 
-    /* STEP 10C RARITY LADDER: 8% rare meaningful gear drop on standard overland mobs (Field Bosses guaranteed Blue/Green Overland Set)! */
-    var fieldBossDrop = !!(deadEnemy.isBoss && dropRoll < 0.85);
-    if (needsFirstWeapon || fieldBossDrop || (!deadEnemy.isBoss && dropRoll < 0.08)) {
-      var bag = Array.isArray(ss.profile.inventory) ? ss.profile.inventory : (ss.profile.inventory = []);
-      var rar = deadEnemy.isBoss ? 'RARE_BLUE' : 'COMMON_IRON';
-      var newItem = null;
-      var GS52 = root.LFGGearSets52;
+ /* STEP 10C RARITY LADDER: 8% rare meaningful gear drop on standard overland mobs (Field Bosses guaranteed Blue/Green Overland Set)! */
+ var fieldBossDrop = !!(deadEnemy.isBoss && dropRoll < 0.85);
+ if (needsFirstWeapon || fieldBossDrop || (!deadEnemy.isBoss && dropRoll < 0.08)) {
+ var bag = Array.isArray(ss.profile.inventory) ? ss.profile.inventory : (ss.profile.inventory = []);
+ var rar = deadEnemy.isBoss ? 'RARE_BLUE' : 'COMMON_IRON';
+ var newItem = null;
+ var GS52 = root.LFGGearSets52;
 
-      if (GS52 && typeof GS52.rollOverlandDropForActiveClass === 'function') {
-        newItem = GS52.rollOverlandDropForActiveClass(world, ss, cid, deadEnemy, needsFirstWeapon, rar);
-      } else if (needsFirstWeapon && cls && Array.isArray(cls.allowedWeapons) && cls.allowedWeapons.length > 0) {
-        var wArch = cls.allowedWeapons[0];
-        var wDef = Eng && Eng.WEAPON_MAP ? Eng.WEAPON_MAP.get(wArch) : null;
-        var wName = (wDef && wDef.tierTemplates && wDef.tierTemplates.COMMON_IRON && wDef.tierTemplates.COMMON_IRON.itemName) || (deadEnemy.__v090SetPrefix + ' ' + wArch.replace(/_/g, ' '));
-        newItem = {
-          itemId: 'ow_wpn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-          id: 'ow_wpn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-          slot: 'WEAPON',
-          kind: 'WEAPON',
-          classId: cid,
-          weaponId: wArch,
-          weaponArchetypeId: wArch,
-          requiredClassId: cid,
-          name: wName,
-          itemName: wName,
-          rarity: 'COMMON_IRON',
-          setTier: 'OVERLAND',
-          originPlace: 'Ashenhold Outskirts',
-          biomeThemeId: deadEnemy.__v090BiomeThemeId || 'ASHENHOLD_RELIQUARY',
-          itemLevel: Math.max(1, cp.level || 1),
-          basePower: 112 + lv * 7,
-          atk: 14 + lv * 2,
-          atkBonus: 14 + lv * 2,
-          def: 6 + lv * 2,
-          defBonus: 6 + lv * 2
-        };
-      } else {
-        var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
-        var eqMap = (ss.profile.equippedArmor && ss.profile.equippedArmor[cid]) || {};
-        var missingSlots = slots.filter(function (sl) { return !eqMap[sl] || eqMap[sl].isRagtag || eqMap[sl].rarity === 'RAGTAG_WORN'; });
-        var pickSl = missingSlots.length > 0
-          ? missingSlots[Math.floor(Math.random() * missingSlots.length)]
-          : slots[Math.floor(Math.random() * slots.length)];
-        var slotNames = { HEAD: 'Visage', SHOULDERS: 'Pauldrons', CHEST: 'Cuirass', BREECHES: 'Greaves', SHOES: 'Sabatons' };
-        var setId = 'SET_OW_' + (deadEnemy.__v090BiomeThemeId || 'ASHENHOLD');
-        var builtId = 'ow_arm_' + Date.now() + '_' + Math.floor(Math.random() * 999);
-        var builtNm = (deadEnemy.__v090SetPrefix || 'Outrider') + ' ' + slotNames[pickSl];
-        newItem = {
-          itemId: builtId,
-          id: builtId,
-          slot: pickSl,
-          kind: 'ARMOR',
-          classId: cid,
-          requiredClassId: cid,
-          setId: setId,
-          setName: (deadEnemy.__v090SetPrefix || 'Outrider') + ' Overland Vestments',
-          setTier: 'OVERLAND',
-          originPlace: 'Six Lands Overland',
-          biomeThemeId: deadEnemy.__v090BiomeThemeId || 'ASHENHOLD_RELIQUARY',
-          name: builtNm,
-          itemName: builtNm,
-          rarity: rar,
-          itemLevel: Math.max(1, cp.level || 1),
-          atk: (rar === 'RARE_BLUE' ? 13 : 9) + lv * 2,
-          atkBonus: (rar === 'RARE_BLUE' ? 13 : 9) + lv * 2,
-          def: (rar === 'RARE_BLUE' ? 20 : 14) + lv * 3,
-          defBonus: (rar === 'RARE_BLUE' ? 20 : 14) + lv * 3
-        };
-      }
+ if (GS52 && typeof GS52.rollOverlandDropForActiveClass === 'function') {
+ newItem = GS52.rollOverlandDropForActiveClass(world, ss, cid, deadEnemy, needsFirstWeapon, rar);
+ } else if (needsFirstWeapon && cls && Array.isArray(cls.allowedWeapons) && cls.allowedWeapons.length > 0) {
+ var wArch = cls.allowedWeapons[0];
+ var wDef = Eng && Eng.WEAPON_MAP ? Eng.WEAPON_MAP.get(wArch) : null;
+ var wName = (wDef && wDef.tierTemplates && wDef.tierTemplates.COMMON_IRON && wDef.tierTemplates.COMMON_IRON.itemName) || (deadEnemy.__v090SetPrefix + ' ' + wArch.replace(/_/g, ' '));
+ newItem = {
+ itemId: 'ow_wpn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+ id: 'ow_wpn_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+ slot: 'WEAPON',
+ kind: 'WEAPON',
+ classId: cid,
+ weaponId: wArch,
+ weaponArchetypeId: wArch,
+ requiredClassId: cid,
+ name: wName,
+ itemName: wName,
+ rarity: 'COMMON_IRON',
+ setTier: 'OVERLAND',
+ originPlace: 'Ashenhold Outskirts',
+ biomeThemeId: deadEnemy.__v090BiomeThemeId || 'ASHENHOLD_RELIQUARY',
+ itemLevel: Math.max(1, cp.level || 1),
+ basePower: 112 + lv * 7,
+ atk: 14 + lv * 2,
+ atkBonus: 14 + lv * 2,
+ def: 6 + lv * 2,
+ defBonus: 6 + lv * 2
+ };
+ } else {
+ var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+ var eqMap = (ss.profile.equippedArmor && ss.profile.equippedArmor[cid]) || {};
+ var missingSlots = slots.filter(function (sl) { return !eqMap[sl] || eqMap[sl].isRagtag || eqMap[sl].rarity === 'RAGTAG_WORN'; });
+ var pickSl = missingSlots.length > 0
+ ? missingSlots[Math.floor(Math.random() * missingSlots.length)]
+ : slots[Math.floor(Math.random() * slots.length)];
+ var slotNames = { HEAD: 'Visage', SHOULDERS: 'Pauldrons', CHEST: 'Cuirass', BREECHES: 'Greaves', SHOES: 'Sabatons' };
+ var setId = 'SET_OW_' + (deadEnemy.__v090BiomeThemeId || 'ASHENHOLD');
+ var builtId = 'ow_arm_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+ var builtNm = (deadEnemy.__v090SetPrefix || 'Outrider') + ' ' + slotNames[pickSl];
+ newItem = {
+ itemId: builtId,
+ id: builtId,
+ slot: pickSl,
+ kind: 'ARMOR',
+ classId: cid,
+ requiredClassId: cid,
+ setId: setId,
+ setName: (deadEnemy.__v090SetPrefix || 'Outrider') + ' Overland Vestments',
+ setTier: 'OVERLAND',
+ originPlace: 'Six Lands Overland',
+ biomeThemeId: deadEnemy.__v090BiomeThemeId || 'ASHENHOLD_RELIQUARY',
+ name: builtNm,
+ itemName: builtNm,
+ rarity: rar,
+ itemLevel: Math.max(1, cp.level || 1),
+ atk: (rar === 'RARE_BLUE' ? 13 : 9) + lv * 2,
+ atkBonus: (rar === 'RARE_BLUE' ? 13 : 9) + lv * 2,
+ def: (rar === 'RARE_BLUE' ? 20 : 14) + lv * 3,
+ defBonus: (rar === 'RARE_BLUE' ? 20 : 14) + lv * 3
+ };
+ }
 
  if (newItem) {
  bag.unshift(newItem);
@@ -696,6 +696,10 @@
  }
 
  if (en.__v090Aggroed) {
+ if ((en.__v12bFlinchTimer || 0) > 0) {
+ en.__v12bFlinchTimer = Math.max(0, en.__v12bFlinchTimer - stepSec);
+ en.vx = 0; en.vz = 0;
+ }
  en.prevYaw = Number.isFinite(en.yaw) ? en.yaw : (en.prevYaw || 0);
  activeAggroCount++;
  } else {
