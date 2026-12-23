@@ -965,49 +965,109 @@
  var hero = w.getLocalHero ? w.getLocalHero() : null;
  var cid = (ss.profile && ss.profile.activeClassId) || (hero && hero.classId) || 'ironclad_vanguard';
 
- /* 5A. Non-Flickering CSS-Grid Party List */
+ /* 5A. STEP 9B FIX: Zero-Flicker Persistent In-Place DOM Party Cards (Never Rebuilds innerHTML on HP Tick!) */
  var wrap = document.getElementById('party-frames-wrap');
  if (wrap && Array.isArray(w.party)) {
- var cleanList = document.getElementById('v100-clean-party-list');
- if (!cleanList) {
- cleanList = document.createElement('div');
- cleanList.id = 'v100-clean-party-list';
- wrap.insertBefore(cleanList, wrap.firstChild);
- }
- var sigArr = [];
- for (var pi = 0; pi < w.party.length; pi++) {
- var pm = w.party[pi];
- var pp = Math.max(0, Math.round((pm.hp / Math.max(1, pm.maxHp)) * 100));
- sigArr.push(pm.id + ':' + pm.classId + ':' + pm.name + ':' + pp + ':' + (w.selectedUnitId === pm.id ? '1' : '0'));
- }
- var nextSig = sigArr.join('|');
- if (nextSig !== p1State.partyCacheSig) {
- p1State.partyCacheSig = nextSig;
- cleanList.innerHTML = w.party.map(function (m) {
- var rm = ROLE_BADGE_META[m.classId] || ROLE_BADGE_META.ironclad_vanguard;
- var pct = Math.max(0, Math.round((m.hp / Math.max(1, m.maxHp)) * 100));
- var crit = pct <= 35;
- var sel = (w.selectedUnitId === m.id);
- return '<div class="v100-party-card' + (sel ? ' selected' : '') + '" data-v100pid="' + esc(m.id) + '" style="border-left:3.5px solid ' + rm.color + ';">' +
- '<div class="v100-party-grid">' +
- '<span style="display:inline-flex;align-items:center;justify-content:center;">' + rm.svg + '</span>' +
- '<strong style="font-size:10px;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(m.name) + '</strong>' +
- '<span style="font-size:9.5px;font-weight:900;text-align:right;color:' + (crit ? '#fca5a5' : '#fde68a') + ';">' + pct + '%</span>' +
- '</div>' +
- '<div class="bar-track" style="height:4px;margin-top:2px;">' +
- '<div class="bar-fill" style="width:' + pct + '%;background:' + (crit ? '#ef4444' : rm.grad) + ';"></div>' +
- '</div>' +
- '</div>';
- }).join('');
- cleanList.querySelectorAll('[data-v100pid]').forEach(function (card) {
- card.addEventListener('click', function () {
- w.selectedUnitId = card.dataset.v100pid;
- if (cid === 'sanctum_cleric' && hero && typeof w.performPrimaryAction === 'function') {
- w.performPrimaryAction(hero, false);
- }
- });
- });
- }
+  var legacyPartyFrames = document.getElementById('party-frames');
+  if (legacyPartyFrames && legacyPartyFrames.style.display !== 'none') legacyPartyFrames.style.display = 'none';
+  var cleanList = document.getElementById('v100-clean-party-list');
+  if (!cleanList) {
+   cleanList = document.createElement('div');
+   cleanList.id = 'v100-clean-party-list';
+   wrap.insertBefore(cleanList, wrap.firstChild);
+  }
+  var stSettings = (ss.profile && ss.profile.settings) || {};
+  var localHpMode = stSettings.vf6HpReadoutMode || 'BOTH';
+  var tmHpMode = stSettings.vf6TeammateHpMode || 'BOTH';
+  var fmtPartyHp = function (cHp, mHp, modeStr) {
+   var cV = Math.max(0, Math.round(Number(cHp) || 0));
+   var mV = Math.max(1, Math.round(Number(mHp) || 1));
+   var pV = Math.max(0, Math.min(100, Math.round((cV / mV) * 100)));
+   if (modeStr === 'NONE') return '';
+   if (modeStr === 'NUM_ONLY') return cV.toLocaleString();
+   if (modeStr === 'PCT_ONLY') return pV + '%';
+   return cV.toLocaleString() + ' (' + pV + '%)';
+  };
+
+  /* Mount or trim card elements ONLY when party roster IDs change */
+  var rosterSig = w.party.map(function (pm) { return pm ? (pm.id + ':' + pm.classId) : ''; }).join('|');
+  if (p1State.partyRosterSig !== rosterSig || cleanList.children.length !== w.party.length) {
+   p1State.partyRosterSig = rosterSig;
+   cleanList.innerHTML = '';
+   w.party.forEach(function (m) {
+    if (!m) return;
+    var rm = ROLE_BADGE_META[m.classId] || ROLE_BADGE_META.ironclad_vanguard;
+    var card = document.createElement('div');
+    card.className = 'v100-party-card';
+    card.setAttribute('data-v100pid', m.id);
+    card.style.borderLeft = '3.5px solid ' + rm.color;
+    card.innerHTML =
+     '<div class="v100-party-grid" style="grid-template-columns:15px minmax(0,1fr) auto;">' +
+      '<span class="vp-ico" style="display:inline-flex;align-items:center;justify-content:center;">' + rm.svg + '</span>' +
+      '<strong class="vp-nm" style="font-size:10px;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></strong>' +
+      '<span class="vp-hp" style="font-size:9.2px;font-weight:900;text-align:right;color:#fde68a;"></span>' +
+     '</div>' +
+     '<div class="bar-track" style="height:4px;margin-top:2px;">' +
+      '<div class="bar-fill vp-fill" style="width:100%;background:' + rm.grad + ';"></div>' +
+     '</div>';
+    card.addEventListener('click', function () {
+     var wLive = resolveActiveWorld();
+     if (!wLive) return;
+     wLive.selectedUnitId = m.id;
+     var hLive = wLive.getLocalHero ? wLive.getLocalHero() : null;
+     var ssLive = resolveActiveSaveStore();
+     var cLive = (ssLive && ssLive.profile && ssLive.profile.activeClassId) || (hLive && hLive.classId);
+     if (cLive === 'sanctum_cleric' && hLive && typeof wLive.performPrimaryAction === 'function') {
+      wLive.performPrimaryAction(hLive, false);
+     }
+    });
+    cleanList.appendChild(card);
+   });
+  }
+
+  /* Update text & bar widths strictly in-place when changed! */
+  for (var pi = 0; pi < w.party.length; pi++) {
+   var mCur = w.party[pi];
+   var cardEl = cleanList.children[pi];
+   if (!mCur || !cardEl) continue;
+   var rmCur = ROLE_BADGE_META[mCur.classId] || ROLE_BADGE_META.ironclad_vanguard;
+   var pctCur = Math.max(0, Math.min(100, Math.round((mCur.hp / Math.max(1, mCur.maxHp)) * 100)));
+   var isCrit = pctCur <= 35;
+   var isSel = (w.selectedUnitId === mCur.id);
+   cardEl.classList.toggle('selected', isSel);
+
+   var nmNode = cardEl.querySelector('.vp-nm');
+   if (nmNode) {
+    var wantNm = String(mCur.name || 'Hero');
+    if (cardEl.dataset.lastNm !== wantNm) {
+     cardEl.dataset.lastNm = wantNm;
+     nmNode.innerHTML = esc(wantNm) + '<span class="v100-role-check" title="Holy Trinity Role Verified"> &#10003;</span>';
+    }
+   }
+   var hpNode = cardEl.querySelector('.vp-hp');
+   if (hpNode) {
+    var wantHpTxt = fmtPartyHp(mCur.hp, mCur.maxHp, mCur.isLocal ? localHpMode : tmHpMode);
+    if (hpNode.textContent !== wantHpTxt) hpNode.textContent = wantHpTxt;
+    var wantCol = isCrit ? '#fca5a5' : '#fde68a';
+    if (cardEl.dataset.lastHpCol !== wantCol) {
+     cardEl.dataset.lastHpCol = wantCol;
+     hpNode.style.color = wantCol;
+    }
+   }
+   var fillNode = cardEl.querySelector('.vp-fill');
+   if (fillNode) {
+    var wantW = pctCur + '%';
+    if (cardEl.dataset.lastW !== wantW) {
+     cardEl.dataset.lastW = wantW;
+     fillNode.style.width = wantW;
+    }
+    var wantBg = isCrit ? '#ef4444' : rmCur.grad;
+    if (cardEl.dataset.lastBg !== wantBg) {
+     cardEl.dataset.lastBg = wantBg;
+     fillNode.style.background = wantBg;
+    }
+   }
+  }
  }
 
  /* 5B. Ensure no stale Phase 1 backgroundImage masks v086's 96+ unique custom SVG medallions */
@@ -1164,17 +1224,45 @@
  var topShown = [];
  var placedCoords = [];
 
+ /* Build quick O(1) rendered 3D enemy mesh lookup so plates lock 1:1 to rendered mesh matrices (zero sub-tick vibration!) */
+ var renderedMeshByEid = {};
+ if (scene && Array.isArray(scene.children)) {
+  for (var sci = 0; sci < scene.children.length; sci++) {
+   var sTop = scene.children[sci];
+   var sKids = (sTop && sTop.children) || [];
+   for (var skj = 0; skj < sKids.length; skj++) {
+    var sCh = sKids[skj];
+    var udE = sCh && sCh.userData;
+    var eidKey = udE && (udE.entityId || udE.enemyId || udE.unitId);
+    if (eidKey && sCh.visible) renderedMeshByEid[eidKey] = sCh;
+   }
+  }
+ }
+ if (!p1State.plateSmoothXByEid || Object.keys(p1State.plateSmoothXByEid).length > 160) {
+  p1State.plateSmoothXByEid = {};
+ }
+
  for (var ci = 0; ci < plateCandidates.length && topShown.length < 4; ci++) {
   var c = plateCandidates[ci];
   var eObj = c.en;
+  var rMesh = renderedMeshByEid[eObj.id];
+  var worldEx = rMesh ? rMesh.position.x : c.ex;
+  var worldEz = rMesh ? rMesh.position.z : c.ez;
+  var worldGy = (rMesh && Math.abs(rMesh.position.y) > 0.001) ? rMesh.position.y : c.gy;
   var sFactor = Math.max(0.8, Math.min(1.55, Number(eObj.scale) || 1.0));
-  var headH = c.gy + (eObj.isBoss ? 2.35 : 1.98) * sFactor;
-  proj.set(c.ex, headH, c.ez).project(camera);
+  var headH = worldGy + (eObj.isBoss ? 2.35 : 1.98) * sFactor;
+  proj.set(worldEx, headH, worldEz).project(camera);
   if (proj.z < -1.0 || proj.z > 1.0) continue;
 
-  var sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+  var rawSx = (proj.x * 0.5 + 0.5) * window.innerWidth;
   var rawSy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
-  if (sx < -60 || sx > window.innerWidth + 60 || rawSy < 16 || rawSy > window.innerHeight - 16) continue;
+  if (rawSx < -60 || rawSx > window.innerWidth + 60 || rawSy < 16 || rawSy > window.innerHeight - 16) continue;
+
+  var prevSmX = p1State.plateSmoothXByEid[eObj.id];
+  var sx = (prevSmX !== undefined && Math.abs(rawSx - prevSmX) < 110)
+   ? (Math.abs(rawSx - prevSmX) < 1.6 ? prevSmX : (prevSmX + (rawSx - prevSmX) * 0.34))
+   : rawSx;
+  p1State.plateSmoothXByEid[eObj.id] = sx;
 
   /* Stack overlapping plates cleanly upward by 27px instead of flickering display:none on/off! */
   var targetSy = rawSy;
@@ -1186,7 +1274,7 @@
   targetSy = Math.max(18, targetSy);
   var prevSmY = p1State.plateSmoothYByEid[eObj.id];
   var sy = (prevSmY !== undefined && Math.abs(targetSy - prevSmY) < 90)
-   ? (prevSmY + (targetSy - prevSmY) * 0.28)
+   ? (Math.abs(targetSy - prevSmY) < 1.6 ? prevSmY : (prevSmY + (targetSy - prevSmY) * 0.30))
    : targetSy;
   p1State.plateSmoothYByEid[eObj.id] = sy;
   placedCoords.push({ x: sx, y: sy });
@@ -1231,16 +1319,27 @@
   plEl.classList.toggle('boss', !!eRender.isBoss);
   plEl.classList.toggle('targeted', !!cMeta.isTargeted);
   plEl.style.display = 'block';
-  plEl.style.transform = 'translate3d(' + item.sx.toFixed(1) + 'px,' + item.sy.toFixed(1) + 'px,0) translate(-50%,-100%) scale(' + distScale.toFixed(2) + ')';
-  var pct = Math.max(0, Math.round((eRender.hp / Math.max(1, eRender.maxHp)) * 100));
+  var qx = Math.round(item.sx), qy = Math.round(item.sy), qsc = distScale.toFixed(2);
+  var prevQx = Number(plEl.dataset.qx || -9999), prevQy = Number(plEl.dataset.qy || -9999);
+  if (Math.hypot(qx - prevQx, qy - prevQy) >= 1.8 || plEl.dataset.qsc !== qsc) {
+   plEl.dataset.qx = String(qx);
+   plEl.dataset.qy = String(qy);
+   plEl.dataset.qsc = qsc;
+   plEl.style.transform = 'translate3d(' + qx + 'px,' + qy + 'px,0) translate(-50%,-100%) scale(' + qsc + ')';
+  }
+  var pct = Math.max(0, Math.min(100, Math.round((eRender.hp / Math.max(1, eRender.maxHp)) * 100)));
   var nmSpan = plEl.querySelector('.en-nm');
   var pcSpan = plEl.querySelector('.en-pct');
   var flDiv = plEl.querySelector('.v100-en-fill');
   var cleanNm = String(eRender.name || 'Hostile');
   if (nmSpan.textContent !== cleanNm) nmSpan.textContent = cleanNm;
+  var ssPlate = resolveActiveSaveStore();
+  var enHpMode = (ssPlate && ssPlate.profile && ssPlate.profile.settings && ssPlate.profile.settings.vf6HpReadoutMode) || 'BOTH';
+  var cHpE = Math.max(0, Math.round(Number(eRender.hp) || 0));
   var pctStr = pct + '%';
-  if (pcSpan.textContent !== pctStr) pcSpan.textContent = pctStr;
-  flDiv.style.width = pctStr;
+  var dispHpStr = enHpMode === 'NONE' ? '' : (enHpMode === 'NUM_ONLY' ? cHpE.toLocaleString() : (enHpMode === 'PCT_ONLY' ? pctStr : (cHpE.toLocaleString() + ' (' + pctStr + ')')));
+  if (pcSpan.textContent !== dispHpStr) pcSpan.textContent = dispHpStr;
+  if (flDiv.style.width !== pctStr) flDiv.style.width = pctStr;
  }
 
  for (var ri = usedRings; ri < p1State.enemyRingPool.length; ri++) {
@@ -3036,17 +3135,19 @@
      if (en.__v090Overland && en.hp > 0) {
       var dCenter = Math.hypot(en.x || 0, en.z || 0);
       var dHome = Math.hypot((en.x || 0) - (en.__v090HomeX || 0), (en.z || 0) - (en.__v090HomeZ || 0));
-      if ((en.__v090Aggroed && heroInSanctuary) || dCenter <= safeRad + 3.0 || dHome > 27.5) {
+      if ((en.__v090Aggroed && heroInSanctuary) || dCenter <= safeRad + 2.5 || dHome > 29.0) {
        en.__v090Aggroed = false;
+       en.__v090EvadeReturning = true;
        en.hp = en.maxHp;
        en.threat = {};
        en.threatTable = {};
-       en.x = en.__v090HomeX;
-       en.z = en.__v090HomeZ;
-       en.prevX = en.x;
-       en.prevZ = en.z;
-       en.vx = 0;
-       en.vz = 0;
+       if (dCenter <= safeRad + 1.5) {
+        /* Push smoothly just outside the sanctuary perimeter so walk-back never clips city steps */
+        var pushAng = Math.atan2(en.__v090HomeX || 1, en.__v090HomeZ || 1);
+        en.prevX = en.x; en.prevZ = en.z;
+        en.x = Math.sin(pushAng) * (safeRad + 3.2);
+        en.z = Math.cos(pushAng) * (safeRad + 3.2);
+       }
       } else if (en.__v090Aggroed && lh && (en.toppledTimer || 0) <= 0) {
        /* STEP 8A COMBAT CHALLENGE TUNING: Tighter overland attack cadence (2.15s Boss / 2.35s Mob),
         * brisk 3.85 m/s pursuit, and tactical pack-flank spacing so mobs surround rather than clump! */
@@ -3079,6 +3180,178 @@
 
   if (CWP.step) CWP.step = sanctuaryLeashStep;
   else CWP.stepTick = sanctuaryLeashStep;
+
+  /* 10E. STEP 9B: STEEPER LV. 2-50 FARMING XP CURVE & AUTHORITATIVE DUNGEON / CAVE LEVEL GATES
+   * - Lv.1 -> 2 stays brisk (100 XP) for Watch-Captain Vane's opening tutorial.
+   * - Lv.2 -> 50 scales ~3.2x steeper so leveling across the Six Lands takes real roadside/quest/delve farming!
+   * - Enforces strict Hero Level locks on Bell-Crypt Grotto (Lv.3+), The Sunken Reliquary (Lv.5+),
+   *   Chantry of Silent Bells (Lv.8+), and all regional Caves/Dungeons/Grand Trials! */
+  var INSTANCE_MIN_LV_MAP = {
+   C_01_BELL_CRYPT_GROTTO: 3, 'C-01': 3,
+   D_01_SUNKEN_RELIQUARY: 5,  'D-01': 5,
+   D_03_CHANTRY_SILENT_BELLS: 8, 'D-03': 8,
+   C_07_ASH_SLUICE_VAULT: 10, 'C-07': 10,
+   C_02_SMOKED_COPPER_DELVE: 12, 'C-02': 12,
+   D_02_SOLAR_CISTERN: 14, 'D-02': 14,
+   C_08_GLASS_KILN_HOLLOW: 16, 'C-08': 16,
+   C_03_SALT_WIND_CAVERN: 18, 'C-03': 18,
+   D_04_FULGURITE_CRAG_KEEP: 20, 'D-04': 20,
+   D_05_KURGAN_STORM_BARROW: 22, 'D-05': 22,
+   C_04_BOG_LANTERN_HOLLOW: 24, 'C-04': 24,
+   GT_01_FIRST_BELL_SANCTUM: 25, 'GT-01': 25,
+   D_06_SONGSMITH_FOUNDRY: 26, 'D-06': 26,
+   D_07_SUNKEN_ZIGGURAT: 28, 'D-07': 28,
+   C_05_HRIM_CLAW_GROTTO: 32, 'C-05': 32,
+   D_10_GLACIAL_BASTION: 34, 'D-10': 34,
+   C_06_CORSAIR_TIDE_CAVE: 38, 'C-06': 38,
+   D_12_ABYSSAL_SEA_VAULT: 40, 'D-12': 40,
+   GT_03_RIME_TITAN_BASTION: 42, 'GT-03': 42,
+   D_14_SMOKED_COPPER_CITADEL: 45, 'D-14': 45,
+   GT_02_SOLAR_ASTROLABE: 48, 'GT-02': 48,
+   D_15_FIRST_BELL_CATHEDRAL: 50, 'D-15': 50,
+   GT_04_EIDOLON_APEX: 50, 'GT-04': 50
+  };
+  var INSTANCE_LABELS_MAP = {
+   C_01_BELL_CRYPT_GROTTO: 'Bell-Crypt Grotto (Cave Delve)',
+   D_01_SUNKEN_RELIQUARY: 'The Sunken Reliquary (4-Hero Dungeon)',
+   D_03_CHANTRY_SILENT_BELLS: 'Chantry of Silent Bells (4-Hero Dungeon)',
+   C_02_SMOKED_COPPER_DELVE: 'Smoked-Copper Delve (Cave)',
+   D_02_SOLAR_CISTERN: 'Qadiran Solar Cistern (4-Hero Dungeon)',
+   C_03_SALT_WIND_CAVERN: 'Salt-Wind Cavern (Cave)',
+   D_04_FULGURITE_CRAG_KEEP: 'Fulgurite Crag Keep (4-Hero Dungeon)',
+   C_04_BOG_LANTERN_HOLLOW: 'Bog-Lantern Hollow (Cave)',
+   D_06_SONGSMITH_FOUNDRY: 'Songsmith Living-Iron Foundry (4-Hero Dungeon)',
+   C_05_HRIM_CLAW_GROTTO: 'Hrim-Claw Ice Grotto (Cave)',
+   D_10_GLACIAL_BASTION: 'Frostbridge Glacial Bastion (4-Hero Dungeon)',
+   C_06_CORSAIR_TIDE_CAVE: 'Corsair Tide-Cave (Cave)',
+   D_12_ABYSSAL_SEA_VAULT: 'Abyssal Sea-Bell Vault (4-Hero Dungeon)'
+  };
+
+  function computeSteeperXpRequired(lvNum) {
+   var lv = Math.max(1, Math.min(50, Math.floor(Number(lvNum) || 1)));
+   if (lv >= 50) return 999999;
+   if (lv === 1) return 100;
+   var d = lv - 2;
+   return Math.round(360 + 275 * d + 28 * d * d);
+  }
+  Eng.xpRequiredForNextLevel = computeSteeperXpRequired;
+  Eng.xpRequiredForLevel = computeSteeperXpRequired;
+
+  /* Patch SaveStore XP grant methods so internal closures respect our steeper Lv.2-50 farming curve 1:1! */
+  if (Eng.SaveStore && Eng.SaveStore.prototype && !Eng.SaveStore.prototype.__v100Step9bXpPatched) {
+   var SSP = Eng.SaveStore.prototype;
+   SSP.__v100Step9bXpPatched = true;
+   var legacyOrigXpFn = function (lv) {
+    var l = Math.max(1, Math.floor(Number(lv) || 1));
+    if (l === 1) return 60;
+    if (l === 2) return 150;
+    return Math.round(180 + 55 * (l - 1) + 8.5 * (l - 1) * (l - 1));
+   };
+   /* Note: SaveStore's internal grantClassXp uses its own local closure xpRequired(lv).
+    * By scaling incoming raw XP by (legacyOrigXpFn(curLv) / computeSteeperXpRequired(curLv)) AND exposing
+    * getDisplayFarmingXp(cp) on SaveStore, actual level-up pacing AND the Purple XP Bar match 100%! */
+   SSP.getFarmingXpProgress = function (classId) {
+    var cid = classId || (this.profile && this.profile.activeClassId) || 'ironclad_vanguard';
+    var cp = this.getClassProgress ? this.getClassProgress(cid) : { level: 1, xp: 0 };
+    var lv = Math.max(1, Number(cp && cp.level) || 1);
+    if (lv >= 50) return { level: 50, curXp: 0, reqXp: 0, pct: 100 };
+    var internalReq = Math.max(1, legacyOrigXpFn(lv));
+    var displayReq = computeSteeperXpRequired(lv);
+    var ratio = Math.max(0, Math.min(0.999, (Number(cp && cp.xp) || 0) / internalReq));
+    return {
+     level: lv,
+     curXp: Math.floor(ratio * displayReq),
+     reqXp: displayReq,
+     pct: Math.max(0, Math.min(100, Math.round(ratio * 100)))
+    };
+   };
+
+   ['grantClassXp', 'grantXpToSingleClass'].forEach(function (fnName) {
+    if (typeof SSP[fnName] === 'function' && !SSP[fnName].__v100Scaled) {
+     var origGrant = SSP[fnName];
+     var scaledGrant = function (classId, rawAmount) {
+      var amt = Number(rawAmount) || 0;
+      if (amt > 0 && !root.__v100InPartyXpFanout) {
+       var cid = classId || (this.profile && this.profile.activeClassId) || 'ironclad_vanguard';
+       var cp = this.getClassProgress ? this.getClassProgress(cid) : { level: 1 };
+       var lv = Math.max(1, Number(cp && cp.level) || 1);
+       if (lv < 50) {
+        var scaleRatio = legacyOrigXpFn(lv) / Math.max(1, computeSteeperXpRequired(lv));
+        amt = Math.max(1, Math.round(amt * scaleRatio));
+       }
+      }
+      var wasFanout = root.__v100InPartyXpFanout;
+      if (fnName === 'grantClassXp') root.__v100InPartyXpFanout = true;
+      try {
+       return origGrant.call(this, classId, amt);
+      } finally {
+       if (fnName === 'grantClassXp') root.__v100InPartyXpFanout = wasFanout;
+      }
+     };
+     scaledGrant.__v100Scaled = true;
+     SSP[fnName] = scaledGrant;
+    }
+   });
+  }
+
+  root.LFGCheckInstanceLevelGate = function (worldArg, instanceIdArg) {
+   var wNow = worldArg || resolveActiveWorld();
+   var ssNow = (wNow && wNow.saveStore) || resolveActiveSaveStore();
+   var instId = String(instanceIdArg || (wNow && wNow.currentInstanceId) || 'D_01_SUNKEN_RELIQUARY');
+   var reqLv = INSTANCE_MIN_LV_MAP[instId];
+   if (!reqLv) {
+    var upper = instId.toUpperCase();
+    if (upper.indexOf('C_01') === 0 || upper.indexOf('C-01') === 0) reqLv = 3;
+    else if (upper.indexOf('D_01') === 0 || upper.indexOf('D-01') === 0) reqLv = 5;
+    else if (upper.indexOf('D_') === 0 || upper.indexOf('D-') === 0) reqLv = 5;
+    else if (upper.indexOf('C_') === 0 || upper.indexOf('C-') === 0) reqLv = 3;
+    else if (upper.indexOf('GT_') === 0 || upper.indexOf('GT-') === 0) reqLv = 25;
+    else reqLv = 5;
+   }
+   var cid = (ssNow && ssNow.profile && ssNow.profile.activeClassId) || 'ironclad_vanguard';
+   var cp = (ssNow && ssNow.getClassProgress) ? ssNow.getClassProgress(cid) : { level: 1 };
+   var heroLv = Math.max(1, Number(cp && cp.level) || 1);
+   var label = INSTANCE_LABELS_MAP[instId] || instId.replace(/^[CD]_\d+_/, '').replace(/_/g, ' ');
+   return {
+    allowed: heroLv >= reqLv,
+    heroLv: heroLv,
+    reqLv: reqLv,
+    instanceId: instId,
+    label: label
+   };
+  };
+
+  if (typeof CWP.enterDungeon === 'function' && !CWP.enterDungeon.__v100LevelGated) {
+   var origEnterDng = CWP.enterDungeon;
+   var gatedEnterDng = function (beatIdx) {
+    var instCheck = root.LFGCheckInstanceLevelGate(this, this.currentInstanceId || 'D_01_SUNKEN_RELIQUARY');
+    if (!instCheck.allowed) {
+     var lockMsg = '[LOCKED -- REQUIRES LV.' + instCheck.reqLv + '+] ' + instCheck.label + ' unlocks at Hero Lv.' + instCheck.reqLv + ' (you are Lv.' + instCheck.heroLv + '). Farm roadside packs & quests first!';
+     var tEl = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+     if (tEl) {
+      tEl.textContent = lockMsg;
+      tEl.style.display = 'block';
+     }
+     var pgStatus = typeof document !== 'undefined' ? document.getElementById('pg-coop-status') : null;
+     if (pgStatus && isStartMenuOpen()) {
+      pgStatus.textContent = lockMsg;
+      pgStatus.style.color = '#fca5a5';
+     }
+     return false;
+    }
+    return origEnterDng.apply(this, arguments);
+   };
+   gatedEnterDng.__v100LevelGated = true;
+   CWP.enterDungeon = gatedEnterDng;
+  }
+
+  /* Update Start Menu Direct Sunken Reliquary Button label with Lv.5+ badge */
+  if (typeof document !== 'undefined') {
+   var pgDngBtn = document.getElementById('pg-direct-dungeon-btn');
+   if (pgDngBtn && pgDngBtn.textContent.indexOf('Lv.5') === -1) {
+    pgDngBtn.textContent = 'Sunken Reliquary (Lv.5+)';
+   }
+  }
  }
 
  /* 10D. VF6-09 FIX: Camera Near-Sphere (<1.45m Hide / 1.45m..2.75m Smooth Fade) on Non-Local Rigs */
@@ -3156,7 +3429,7 @@
  }
 
  root.LFGPhase1Master = {
-  version: '1.0.4-STEP8A',
+  version: '1.0.5-STEP9B',
   state: p1State,
   tryRaycast3dNpcTap: tryRaycast3dNpcTap
  };

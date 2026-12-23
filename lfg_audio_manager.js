@@ -1,6 +1,6 @@
 /**
  * Looking for Group (LFG) - Standalone Background Music, Seasonal DSP & Dynamic Crossfade Manager
- * Module: lfg_audio_manager.js (v0.8.4 - Full 14-Track Region/Boss/Jukebox/DSP Sync + v0.8.3 QA Patch + v0.8.4 Producer Boot Splash Loader)
+ * Module: lfg_audio_manager.js (v1.0.5-STEP9A - 50% Default Volume + Full 14-Track Region/Boss/Jukebox/DSP Sync)
  * Compatible with lfg_engine.js v3.3.0 / v3.4.0, lfg_render_hud.js v0.8.2 & lfg_soundboard_preview.html
  */
 
@@ -185,8 +185,9 @@ export class LFGAudioManager {
   constructor(options = {}) {
     this.basePath = (options.basePath || "./audio").replace(/\/+$/, "");
     this.fallbackBasePath = "../audio";
-    this.volume = 0.75;
+    this.volume = 0.50;
     this.muted = false;
+    this._v215Default50Migrated = false;
     this.dialogueDucked = false;
     this.unlocked = false;
     this.currentTrackId = null;
@@ -235,8 +236,17 @@ export class LFGAudioManager {
     this._boundSaveStore = saveStore;
     if (saveStore && saveStore.profile && saveStore.profile.settings) {
       const st = saveStore.profile.settings;
+      /* STEP 9A: Migrate legacy untouched 0.75 (75%) default volume down to 0.50 (50%) once */
+      if (!st.v215Vol50Migrated) {
+        st.v215Vol50Migrated = true;
+        if (st.musicVolume === undefined || Math.abs(Number(st.musicVolume) - 0.75) < 0.015) {
+          st.musicVolume = 0.50;
+        }
+      }
       if (typeof st.musicVolume === "number") this.volume = Math.max(0, Math.min(1, st.musicVolume));
+      else { this.volume = 0.50; st.musicVolume = 0.50; }
       if (typeof st.muted === "boolean") this.muted = st.muted;
+      this._v215Default50Migrated = true;
       this._savePrefs();
       this._applyImmediateGain();
       this._emit();
@@ -270,18 +280,26 @@ export class LFGAudioManager {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (typeof parsed.volume === "number") this.volume = Math.max(0, Math.min(1, parsed.volume));
+        if (typeof parsed.volume === "number") {
+          if (!parsed.v215Default50 && Math.abs(parsed.volume - 0.75) < 0.015) {
+            this.volume = 0.50;
+          } else {
+            this.volume = Math.max(0, Math.min(1, parsed.volume));
+          }
+        }
         if (typeof parsed.muted === "boolean") this.muted = parsed.muted;
+        this._v215Default50Migrated = true;
       }
     } catch (_) {}
   }
 
   _savePrefs() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.muted }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.muted, v215Default50: true }));
       if (this._boundSaveStore && this._boundSaveStore.profile && this._boundSaveStore.profile.settings) {
         this._boundSaveStore.profile.settings.musicVolume = this.volume;
         this._boundSaveStore.profile.settings.muted = this.muted;
+        this._boundSaveStore.profile.settings.v215Vol50Migrated = true;
       }
     } catch (_) {}
   }
@@ -632,7 +650,6 @@ if (typeof window !== "undefined") {
   window.LFGAudio = LFGAudio;
   window.LFG_AUDIO_CATALOG = LFG_AUDIO_CATALOG;
 
-  /* Auto-load v0.8.4 Producer Boot Splash & Favicon (no-op on standalone soundboard preview) */
   const maybeBootBrandSplash = () => {
     if (window.__LFG_BRAND_SPLASH_APPLIED__) return;
     if (typeof document !== "undefined" && (document.getElementById("webgl-canvas") || document.getElementById("pregame-start-screen") || window.LFGEngine)) {
@@ -641,7 +658,6 @@ if (typeof window !== "undefined") {
   };
   maybeBootBrandSplash();
 
-  /* Auto-load v0.8.3 QA Hotfix Patch (BUG-82-01..08); safe no-op on standalone soundboard preview */
   if (window.LFGEngine && !window.__LFG_QA_PATCH_V083_APPLIED__) {
     import("./lfg_qa_patch_v083.js").catch(() => {});
   } else if (typeof document !== "undefined") {

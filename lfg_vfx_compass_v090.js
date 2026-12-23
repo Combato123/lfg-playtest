@@ -84,7 +84,7 @@
     hoverPin: null,
     activePins: [],
     filters: { quests: true, shrines: true, delves: true, camps: true, chests: true },
-    minimapCollapsed: false,
+    minimapCollapsed: true,
     minimapZoomMeters: 62.0,
     lastToastText: '',
     toastHideAtMs: 0,
@@ -667,24 +667,20 @@
       '  box-shadow: 0 3px 10px rgba(0,0,0,0.72) !important; white-space: nowrap; max-width: min(74vw, 520px);',
       '  overflow: hidden; text-overflow: ellipsis;',
       '}',
-      /* STEP 8B FIX: Non-Overlapping Top-Center Event Toast & Lowered Upgrade Toast (Never Cut Off by Mini-Map!) */
+      /* STEP 9A FIX: Top-Center Target Crest & Non-Overlapping Event Toast (100% Clear of Right Vertical Skill Rail!) */
+      'body #boss-hud {',
+      '  top: 56px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+      '  width: min(268px, 42vw) !important; z-index: 8 !important;',
+      '}',
       'body #combat-toast {',
-      '  top: 59px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
-      '  max-width: min(460px, 68vw) !important; text-align: center !important; z-index: 10 !important;',
+      '  top: 58px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+      '  max-width: min(440px, 64vw) !important; text-align: center !important; z-index: 10 !important;',
       '  background: linear-gradient(180deg, rgba(20,16,32,0.95), rgba(11,9,20,0.96)) !important;',
       '  border: 1.5px solid rgba(212,175,55,0.68) !important; border-radius: 9px !important;',
       '  box-shadow: 0 6px 18px rgba(0,0,0,0.85) !important; padding: 5px 12px !important;',
       '}',
-      'body #upgrade-equip-toast-btn { top: 188px !important; right: 12px !important; }',
-
-      /* STEP 8B FIX: Combat Top-Right Swap -- Mini-Map Fades Out & Compact Target Crest Docks Top-Right! */
-      'body #boss-hud {',
-      '  top: 44px !important; right: 12px !important; left: auto !important; transform: none !important;',
-      '  width: min(248px, 34vw) !important; z-index: 8 !important;',
-      '}',
-      'body.v100-target-crest-up #v100-minimap-widget {',
-      '  opacity: 0 !important; pointer-events: none !important; transform: translateY(-4px) scale(0.95) !important;',
-      '}',
+      'body.v100-target-crest-up #combat-toast { top: 124px !important; }',
+      'body #upgrade-equip-toast-btn { top: 46px !important; right: 74px !important; }',
 
       '#v090-compass-overlay {',
       '  position: absolute; inset: 0; pointer-events: none; overflow: hidden;',
@@ -746,26 +742,36 @@
       '  box-shadow: 0 6px 18px rgba(0,0,0,0.85);',
       '}',
 
-      /* 3. Connected Overworld Corner Mini-Map Radar */
+      /* 3. STEP 9A FIX: Upward-Expanding Mini-Map Docked in Column Above [Potion] (Above [DODGE/BLOCK] & [ATK]!) */
       '#v100-minimap-widget {',
-      '  position: fixed; top: 44px; right: 12px; width: 136px; height: 136px; z-index: 7;',
+      '  position: fixed; top: auto !important; bottom: 128px !important; right: 76px !important;',
+      '  width: 126px; height: 126px; z-index: 7;',
       '  border-radius: 12px; overflow: hidden; pointer-events: auto;',
-      '  background: rgba(10,12,22,0.92); border: 1.5px solid rgba(212,175,55,0.65);',
-      '  box-shadow: 0 6px 18px rgba(0,0,0,0.75);',
-      '  transition: width 0.18s ease, height 0.18s ease, opacity 0.22s ease, transform 0.22s ease;',
+      '  background: rgba(10,12,22,0.94); border: 1.5px solid rgba(212,175,55,0.68);',
+      '  box-shadow: 0 6px 18px rgba(0,0,0,0.80);',
+      '  transition: width 0.18s ease, height 0.18s ease, opacity 0.2s ease;',
       '}',
-      '@media (max-height: 460px) {',
-      '  #v100-minimap-widget { width: 112px; height: 112px; top: 42px; right: 12px; }',
+      '@media (max-height: 480px) {',
+      '  #v100-minimap-widget { width: 112px; height: 112px; bottom: 128px !important; right: 74px !important; }',
       '}',
-      '#v100-minimap-widget.collapsed { width: 82px; height: 24px; border-radius: 8px; }',
+      'body.desktop-mmo-hud #v100-minimap-widget {',
+      '  right: auto !important; left: calc(50% + 264px) !important; bottom: 54px !important;',
+      '}',
+      '#v100-minimap-widget.collapsed {',
+      '  width: 104px !important; height: 27px !important; border-radius: 14px !important; cursor: pointer;',
+      '  background: linear-gradient(145deg, rgba(24,20,42,0.95), rgba(12,10,22,0.97)) !important;',
+      '  border: 1.5px solid #d4af37 !important;',
+      '}',
       '#v100-minimap-canvas { width: 100%; height: 100%; display: block; cursor: pointer; }',
       '#v100-minimap-widget.collapsed #v100-minimap-canvas { display: none; }',
       '#v100-minimap-hdr {',
       '  position: absolute; top: 0; left: 0; right: 0; height: 20px;',
-      '  display: flex; justify-content: space-between; align-items: center; padding: 0 5px;',
+      '  display: flex; justify-content: space-between; align-items: center; padding: 0 6px;',
       '  background: linear-gradient(180deg, rgba(9,8,18,0.88), rgba(9,8,18,0.0)); pointer-events: none;',
       '}',
-      '#v100-minimap-widget.collapsed #v100-minimap-hdr { height: 24px; background: rgba(12,10,24,0.95); }',
+      '#v100-minimap-widget.collapsed #v100-minimap-hdr {',
+      '  height: 27px; justify-content: center; gap: 5px; background: transparent; pointer-events: auto; cursor: pointer;',
+      '}',
       '#v100-minimap-coords { font-size: 8.6px; font-weight: 800; color: #fde68a; font-family: Georgia, serif; text-shadow: 0 1px 2px #000; }',
       '#v100-minimap-collapse-btn {',
       '  pointer-events: auto; background: rgba(15,23,42,0.85); color: #fde047;',
@@ -1099,7 +1105,7 @@
             title: (isMsq ? 'Main Quest: ' : 'Side Quest: ') + String(qi.quest ? qi.quest.title : npc.name).replace(/^(?:MSQ|SQ)-\d+:\s*/i, ''),
             sub: (isTurn ? 'Ready to Complete -- Speak to ' : 'Quest Giver: ') + npc.name + ' (' + npc.title + ')',
             color: isTurn ? '#4ade80' : (isMsq ? '#facc15' : '#38bdf8'),
-            prio: isTurn ? 99 : (isMsq ? 96 : 88)
+            prio: isTurn ? 118 : (isMsq ? 114 : 88)
           });
         } else if (!npc.patrol) {
           pins.push({
@@ -1204,7 +1210,9 @@
     ctx.scale(s, s);
 
     if (kind === 'QUEST_MSQ') {
-      /* Ornate ESO-Inspired Gold Solar Main-Quest Crest */
+      /* Ornate ESO-Inspired Gold Solar Main-Quest Crest (Always Top Layer + High-Visibility Halo!) */
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
+      ctx.beginPath(); ctx.arc(0, 0, 14.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2.0;
@@ -1402,7 +1410,7 @@
 
   /* Continent-Wide Dungeons, Delves & 4 Pinnacle Grand Trials (LFG-ENV-001) */
   var CONTINENT_LANDMARKS = [
-    { x: 454, y: 268, kind: 'DUNGEON', color: '#f87171', reg: 'REG_01_ASHENHOLD_BASIN', title: 'The Sunken Reliquary (4-Hero Dungeon)', sub: 'Ashenhold Basin -- Lv.1+ Group Dungeon' },
+    { x: 454, y: 268, kind: 'DUNGEON', color: '#f87171', reg: 'REG_01_ASHENHOLD_BASIN', title: 'The Sunken Reliquary (4-Hero Dungeon)', sub: 'Ashenhold Basin -- Lv.5+ Group Dungeon' },
     { x: 398, y: 294, kind: 'CAVE',    color: '#c084fc', reg: 'REG_01_ASHENHOLD_BASIN', title: 'Bell-Crypt Grotto (Overland Cave)',     sub: 'Ashenhold Basin -- Lv.3+ Cave Delve' },
     { x: 548, y: 286, kind: 'DUNGEON', color: '#facc15', reg: 'REG_01_ASHENHOLD_BASIN', title: 'First-Bell Sanctum (Grand Trial I)',    sub: 'Pinnacle 8-Beat Raid -- Ashenhold Heartland' },
     { x: 742, y: 492, kind: 'CAVE',    color: '#c084fc', reg: 'REG_02_QADIRAN_GLASS_WASTES', title: 'Smoked-Copper Delve (Cave)',       sub: 'Qadiran Glass Wastes -- Lv.14+ Delve' },
@@ -2014,6 +2022,17 @@
           executeMapWaystoneFastTravel(vcState.mapRegionId);
           return;
         }
+        if (root.LFGCheckInstanceLevelGate) {
+          var instGate = root.LFGCheckInstanceLevelGate(w, hit.instanceId);
+          if (!instGate.allowed) {
+            var tLock = document.getElementById('combat-toast');
+            if (tLock) {
+              tLock.textContent = '[LOCKED -- REQUIRES LV.' + instGate.reqLv + '+] ' + instGate.label + ' unlocks at Hero Lv.' + instGate.reqLv + ' (currently Lv.' + instGate.heroLv + ').';
+              tLock.style.display = 'block';
+            }
+            return;
+          }
+        }
         if (w && !w.inCombat) {
           w.currentRegionId = vcState.mapRegionId;
           w.currentInstanceId = hit.instanceId;
@@ -2478,11 +2497,12 @@
 
     var el = document.createElement('div');
     el.id = 'v100-minimap-widget';
+    if (vcState.minimapCollapsed) el.classList.add('collapsed');
     el.innerHTML =
       '<canvas id="v100-minimap-canvas" width="160" height="160"></canvas>' +
       '<div id="v100-minimap-hdr">' +
-      '  <span id="v100-minimap-coords">Map [M]</span>' +
-      '  <button type="button" id="v100-minimap-collapse-btn" title="Collapse or Expand Radar">_</button>' +
+      '  <span id="v100-minimap-coords">&#9830; Map</span>' +
+      '  <button type="button" id="v100-minimap-collapse-btn" title="Expand or Collapse Mini-Map Radar">' + (vcState.minimapCollapsed ? '&#9650;' : '_') + '</button>' +
       '</div>' +
       '<div id="v100-minimap-zoom-row">' +
       '  <button type="button" id="v100-mm-zin" title="Zoom Radar In">+</button>' +
@@ -2490,11 +2510,19 @@
       '</div>';
     document.body.appendChild(el);
 
-    document.getElementById('v100-minimap-collapse-btn').addEventListener('click', function (e) {
-      e.stopPropagation();
+    var toggleMmCollapse = function (e) {
+      if (e) e.stopPropagation();
       vcState.minimapCollapsed = !vcState.minimapCollapsed;
       el.classList.toggle('collapsed', vcState.minimapCollapsed);
-      e.currentTarget.textContent = vcState.minimapCollapsed ? 'Map' : '_';
+      var cBtn = document.getElementById('v100-minimap-collapse-btn');
+      if (cBtn) cBtn.innerHTML = vcState.minimapCollapsed ? '&#9650;' : '_';
+    };
+
+    document.getElementById('v100-minimap-collapse-btn').addEventListener('click', toggleMmCollapse);
+    el.addEventListener('click', function (e) {
+      if (vcState.minimapCollapsed) {
+        toggleMmCollapse(e);
+      }
     });
 
     document.getElementById('v100-mm-zin').addEventListener('click', function (e) {
@@ -2592,7 +2620,7 @@
       var OWc = root.LFGOpenWorld;
       var spC = OWc && OWc.REGION_SPECS && OWc.REGION_SPECS[regId];
       var shortPlace = spC ? spC.cityName.split(' ')[0] : 'Ashenhold';
-      coordsEl.textContent = vcState.minimapCollapsed ? 'Map [M]' : shortPlace;
+      coordsEl.innerHTML = vcState.minimapCollapsed ? '&#9830; Map' : esc(shortPlace);
     }
     if (vcState.minimapCollapsed) return;
 
@@ -3086,7 +3114,7 @@
   }
 
   root.LFGVfxCompass = {
-    version: '1.0.4-STEP8B',
+    version: '1.0.5-STEP9B',
     state: vcState,
     buildRealisticSpellAtlas: buildRealisticSpellAtlas,
     bakeRegionalTopographicCanvas: bakeRegionalTopographicCanvas,

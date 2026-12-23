@@ -1,38 +1,17 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - STAGE 06 / v0.9.0 STEP 2: ROAMING OPEN-WORLD
+ * LOOKING FOR GROUP (LFG) - STAGE 06 / v1.0.5-STEP9B: ROAMING OPEN-WORLD
  * MONSTER PACKS & WASTELAND MINI-BOSSES, FIELD ORE/TIMBER/PLANT HARVESTING &
  * LV.2 OUTRIDER STARTER RIDING HORSE GALLOP SYSTEM
  * File: lfg_overland_sim_v090.js
  * Architecture: Crash-Safe Modular Overlay (DEC-038..049, DEC-105, DEC-109)
  *
- * Implements Video Feedback 3 & Approved Human QA Decisions:
- * 1. Roaming Open-World Monster Packs & Roadside Mini-Bosses (Outside Safe City):
- *    - Keeps Capital City perimeters (r <= 25.5m) as 100% peaceful sanctuaries.
- *    - Populates open fields, hills, riverbanks, and wastelands across all 6
- *      Connected Regions (REG_01..REG_06) with 8 roaming monster camps + 1
- *      territory mini-boss per region (patrol formations, aggro radius, 26m
- *      territory leash + return-evade reset, and 90s respawn timer).
- *    - Integrates directly with CombatWorld's existing enemy array so players
- *      fight open-world monsters with full ESO Weave Canceling, Active Block,
- *      Dodge-Roll, AI Companion combat assistance, Red Telegraphs, Posture
- *      Topple, Party XP, and Overland 5-piece set armor & biome weapon drops!
- * 2. Field Mining, Timber & Plant Harvesting Across the Countryside:
- *    - Scatters 22 interactive 3D harvest nodes per region (Bell-Iron Rock
- *      Veins, Fallen Silverwood Logs, and Glowing Briar-Flax / Oasis Herb
- *      Clusters) across hillsides, riverbanks, and road shoulders.
- *    - Shows a live "[F] Mine Bell-Iron Vein" / "[F] Harvest Briar-Flax"
- *      Context Action Pill within 3.2m out of combat, plays a crisp harvest
- *      swing + audio cue, credits SaveStore materials (+35% Rank 10 Mastery
- *      double-yield support), and respawns depleted nodes after 75s.
- * 3. Early Lv.2 Starter Outrider Riding Horse & Fast Overland Gallop (OQ-V90-02):
- *    - Adds MNT_00_OUTRIDER_STEED ("Ashenhold Outrider Horse") unlocked at
- *      Lv.2 (or immediately once the opening gate quest completes), while
- *      preserving the 6 Mythical Armored Mounts at Lv.12-50 (DEC-049).
- *    - Upgrades overland mounted traversal across the 260m x 260m open roads
- *      with ~1.78x gallop velocity, dynamic hoof-dust particles, subtle ride
- *      camera pull-back, and instant auto-dismount on combat/skill cast
- *      (strictly 0.0 offensive mount damage, preserving DEC-007).
- * Pure 7-bit ASCII.
+ * Step 9B Upgrades:
+ * - Steady 45s standard camp respawns & 75s Field Boss respawns.
+ * - Open-World Collider resolution on peaceful patrols + smooth evade walk-back
+ *   to camp (__v090EvadeReturning) so monsters never phase through walls or
+ *   teleport/snap back on leash!
+ * - Tuned 8 XP field node harvest nip to support the steeper Lv.2-50 farming curve.
+ * - Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
   'use strict';
@@ -54,7 +33,7 @@
         { archetypeId: 'ash_hound', name: 'Ashenhold Feral Hound', scale: 0.92, hpMul: 0.78, atkMul: 0.86 },
         { archetypeId: 'bell_cultist', name: 'Pale-Choir Outrider', scale: 1.0, hpMul: 0.95, atkMul: 0.92 }
       ],
-      miniBoss: { archetypeId: 'knell_brute_gargant', name: 'Gargant Road-Warden', scale: 1.32, hpMul: 2.35, atkMul: 1.22, postureCap: 100 }
+      miniBoss: { archetypeId: 'knell_brute_gargant', name: 'Gargant Road-Warden', scale: 1.15, hpMul: 2.35, atkMul: 1.22, postureCap: 100 }
     },
     REG_02_QADIRAN_GLASS_WASTES: {
       biomeThemeId: 'QADIRA_SOLAR',
@@ -144,11 +123,10 @@
     var waterLv = spec ? spec.waterLevel : -1.35;
     var nodes = [];
 
-    /* Place 2 guaranteed early-road starter nodes right near the South Outskirts Watchpost (+46..+60m) */
     var starterSpots = [
-      { kind: 'ORE',   label: 'Bell-Iron Rock Vein',   x: 5.4,  z: 49.5 },
-      { kind: 'PLANT', label: 'Glowing Briar-Flax',    x: -5.8, z: 58.2 },
-      { kind: 'WOOD',  label: 'Fallen Silverwood Log', x: 7.2,  z: 64.0 }
+      { kind: 'ORE', label: 'Bell-Iron Rock Vein', x: 5.4, z: 49.5 },
+      { kind: 'PLANT', label: 'Glowing Briar-Flax', x: -5.8, z: 58.2 },
+      { kind: 'WOOD', label: 'Fallen Silverwood Log', x: 7.2, z: 64.0 }
     ];
     for (var s = 0; s < starterSpots.length; s++) {
       var st = starterSpots[s];
@@ -164,9 +142,9 @@
     }
 
     var kinds = [
-      { kind: 'ORE',   label: 'Bell-Iron Rock Vein' },
+      { kind: 'ORE', label: 'Bell-Iron Rock Vein' },
       { kind: 'PLANT', label: regionId === 'REG_02_QADIRAN_GLASS_WASTES' ? 'Oasis Sun-Aloe Herb' : 'Glowing Briar-Flax' },
-      { kind: 'WOOD',  label: 'Fallen Silverwood Timber' }
+      { kind: 'WOOD', label: 'Fallen Silverwood Timber' }
     ];
 
     for (var i = 0; i < 48 && nodes.length < 22; i++) {
@@ -176,7 +154,7 @@
       var nz = Math.sin(ang) * rad;
       if (OW) {
         var rd = OW.getRoadDistance(spec, nx, nz);
-        if (rd < 3.6) continue; /* Keep road center clear, allow road shoulders! */
+        if (rd < 3.6) continue;
         var hy = OW.getTerrainHeight(regionId, nx, nz);
         if (hy < waterLv + 0.35 || hy > 9.5) continue;
       }
@@ -239,7 +217,6 @@
         sprig2.position.set(0.38, 0.48, -0.10);
         nMesh.add(log, sprig1, sprig2);
       } else {
-        /* Glowing Briar-Flax / Alchemy Herb Cluster */
         for (var lf = 0; lf < 5; lf++) {
           var la = (lf / 5) * Math.PI * 2;
           var leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.56, 5), mossMat);
@@ -272,7 +249,6 @@
     node.respawnAtMs = Date.now() + 75000;
     if (node.mesh) node.mesh.visible = false;
 
-    /* Rank 10 Gatherer's Fortune Mastery check (+35% double-yield) */
     var acRank = (ss.profile.astralCrucible && ss.profile.astralCrucible.rank) || 0;
     var bonusProc = (acRank >= 10 && Math.random() < 0.35) ? 2 : 1;
     var rewardLabel = '';
@@ -292,7 +268,6 @@
       rewardLabel = '+' + plantAmt + ' Briar-Flax & +1 First-Bell Amber';
     }
 
-    /* Trigger Hero Harvest Swing Animation & XP Nip */
     var lh = w && w.getLocalHero ? w.getLocalHero() : null;
     if (lh) {
       lh.comboStep = ((lh.comboStep || 0) % 3) + 1;
@@ -300,14 +275,15 @@
         w.callbacks.onFct({ x: node.x, y: 1.35, z: node.z, text: rewardLabel, color: '#4ade80' });
       }
     }
+    /* STEP 9B: Trimmed passive gathering XP nip (18 -> 8 XP) so leveling stays centered on monster/quest/dungeon farming! */
     if (typeof ss.grantClassXp === 'function' && ss.profile.activeClassId) {
-      ss.grantClassXp(ss.profile.activeClassId, 18);
+      ss.grantClassXp(ss.profile.activeClassId, 8);
     }
     ss.save();
 
     var toast = document.getElementById('combat-toast');
     if (toast) {
-      toast.textContent = 'Harvested ' + node.label + ': ' + rewardLabel + ' (+18 XP)';
+      toast.textContent = 'Harvested ' + node.label + ': ' + rewardLabel + ' (+8 XP)';
       toast.style.display = 'block';
     }
 
@@ -324,7 +300,6 @@
     var spec = (OW && OW.REGION_SPECS && OW.REGION_SPECS[regionId]) || { levelBand: [1, 14] };
     var roster = REGIONAL_MONSTER_ROSTERS[regionId] || REGIONAL_MONSTER_ROSTERS.REG_01_ASHENHOLD_BASIN;
 
-    /* Scale monster level gently within region band (Camp 0 on starter road stays Lv.1!) */
     var minLv = spec.levelBand[0] || 1;
     var maxLv = spec.levelBand[1] || 14;
     var effLv = camp.isStarterPack ? 1 : Math.max(minLv, Math.min(maxLv, Math.max(minLv, heroLv || minLv)));
@@ -336,6 +311,10 @@
     var offRad = camp.isMiniBoss ? 0.0 : 2.15;
     var sx = camp.cx + Math.cos(offAngle) * offRad;
     var sz = camp.cz + Math.sin(offAngle) * offRad;
+    if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+      var cSpawn = OW.resolveOpenWorldColliders(regionId, sx, sz, camp.isMiniBoss ? 0.95 : 0.58);
+      sx = cSpawn.x; sz = cSpawn.z;
+    }
 
     var eid = 'ow_mob_' + (++simState.enemySeq);
     return {
@@ -384,6 +363,7 @@
       __v090HomeZ: sz,
       __v090RoamPhase: hashSim(memberIdx + 1, camp.idx + 3, 919) * Math.PI * 2,
       __v090Aggroed: false,
+      __v090EvadeReturning: false,
       __v090BiomeThemeId: roster.biomeThemeId,
       __v090SetPrefix: roster.setPrefix
     };
@@ -396,7 +376,6 @@
     var seed = spec ? spec.seed : 101;
     var camps = [];
 
-    /* Camp 0: Starter Roadside Scavenger Pack on South Outskirts Trail (x: 4.5, z: 45.5) */
     camps.push({
       idx: 0,
       campId: regionId + '_camp_0_outskirts',
@@ -409,7 +388,6 @@
       spawnedIds: []
     });
 
-    /* Camps 1..7: Open-Field, Riverbank, Ruin & Wasteland Roaming Packs (strictly outside r >= 36m) */
     var fixedAngles = [0.45, 1.18, 2.05, 2.75, 3.62, 4.45, 5.38];
     for (var i = 0; i < fixedAngles.length; i++) {
       var ang = fixedAngles[i] + (hashSim(i, 21, seed) - 0.5) * 0.28;
@@ -436,7 +414,6 @@
       });
     }
 
-    /* Camp 8: Roaming Regional Wasteland Mini-Boss! */
     camps.push({
       idx: 8,
       campId: regionId + '_camp_miniboss',
@@ -460,7 +437,7 @@
 
     var lv = deadEnemy.level || 1;
     var cid = ss.profile.activeClassId || 'ironclad_vanguard';
-    var xpGain = deadEnemy.isBoss ? (115 + lv * 14) : (34 + lv * 5);
+    var xpGain = deadEnemy.isBoss ? (95 + lv * 12) : (26 + lv * 4);
     var goldGain = deadEnemy.isBoss ? (35 + lv * 4) : (8 + lv * 2);
 
     ss.profile.gold = (Number(ss.profile.gold) || 0) + goldGain;
@@ -468,7 +445,6 @@
       ss.grantClassXp(cid, xpGain);
     }
 
-    /* Drop Overland Set Armor or First Class Dedicated Weapon! */
     var cp = ss.getClassProgress ? ss.getClassProgress(cid) : { level: 1 };
     var cls = (Eng && Eng.CLASS_MAP) ? Eng.CLASS_MAP.get(cid) : null;
     var lh = world.getLocalHero ? world.getLocalHero() : null;
@@ -502,7 +478,6 @@
       } else {
         var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
         var eqMap = (ss.profile.equippedArmor && ss.profile.equippedArmor[cid]) || {};
-        /* Smart-loot 2x bias toward unowned/ragtag armor slots (DEC-024) */
         var missingSlots = slots.filter(function (sl) { return !eqMap[sl] || eqMap[sl].isRagtag || eqMap[sl].rarity === 'RAGTAG_WORN'; });
         var pickSl = missingSlots.length > 0
           ? missingSlots[Math.floor(Math.random() * missingSlots.length)]
@@ -538,7 +513,7 @@
         }
       }
     } else if (world.callbacks && typeof world.callbacks.onFct === 'function') {
-      world.callbacks.onFct({ x: deadEnemy.x, y: 1.6, z: deadEnemy.z, text: '+' + xpGain + ' XP  +' + goldGain + 'g', color: '#fde047' });
+      world.callbacks.onFct({ x: deadEnemy.x, y: 1.6, z: deadEnemy.z, text: '+' + xpGain + ' XP +' + goldGain + 'g', color: '#fde047' });
     }
 
     ss.save();
@@ -564,7 +539,6 @@
 
     if (!Array.isArray(world.enemies)) world.enemies = [];
 
-    /* If region changed, clear stale overland mobs from prior region */
     if (simState.activeRegionId !== regId) {
       simState.activeRegionId = regId;
       world.enemies = world.enemies.filter(function (e) { return !e.__v090Overland; });
@@ -572,7 +546,7 @@
       for (var ci = 0; ci < camps.length; ci++) camps[ci].spawnedIds = [];
     }
 
-    /* 1. Spawn / Respawn Roaming Overland Camps */
+    /* 1. Spawn / Respawn Roaming Overland Camps (45s Mobs / 75s Field Bosses!) */
     var byId = {};
     for (var ei = 0; ei < world.enemies.length; ei++) {
       var curE = world.enemies[ei];
@@ -594,7 +568,7 @@
       }
 
       if (!anyAlive && camp.spawnedIds.length > 0 && camp.respawnAtMs === 0) {
-        camp.respawnAtMs = nowMs + 90000; /* 90s open-world camp respawn */
+        camp.respawnAtMs = nowMs + (camp.isMiniBoss ? 75000 : 45000);
         camp.spawnedIds = [];
       }
 
@@ -610,7 +584,6 @@
       }
     }
 
-    /* Prune dead overland corpses after 1.5s so arrays stay lean */
     world.enemies = world.enemies.filter(function (e) {
       if (!e.__v090Overland) return true;
       if (e.hp > 0) return true;
@@ -622,7 +595,7 @@
       return (nowMs - e.__v090DeadAtMs) < 1200;
     });
 
-    /* 2. Peaceful Patrol Wander, Aggro Radius & City Sanctuary / Leash Enforcement */
+    /* 2. Peaceful Patrol Wander, Smooth Evade Walk-Back, Aggro Radius & Collider Resolution */
     var heroInCitySafe = (Math.hypot(lh.x || 0, lh.z || 0) <= safeRad);
     var activeAggroCount = 0;
     var stepSec = Math.min(0.08, Number(dt) || 0.05);
@@ -636,13 +609,14 @@
       var dCenter = Math.hypot(en.x || 0, en.z || 0);
 
       var aggroRad = en.isBoss ? 14.5 : 12.0;
-      if (!heroInCitySafe && (dHero <= aggroRad || en.hp < en.maxHp) && dHome <= 28.0 && dCenter > safeRad + 1.5) {
+      if (!en.__v090EvadeReturning && !heroInCitySafe && (dHero <= aggroRad || en.hp < en.maxHp) && dHome <= 28.0 && dCenter > safeRad + 1.5) {
         en.__v090Aggroed = true;
       }
 
-      /* Leash Reset if kited > 28m from camp OR onto Capital City Sanctuary steps! */
-      if (en.__v090Aggroed && (heroInCitySafe || dHome > 28.5 || dCenter <= safeRad + 1.5 || dHero > 26.0)) {
+      /* Leash Reset: Walk back smoothly to camp instead of hard-teleporting! */
+      if (en.__v090Aggroed && (heroInCitySafe || dHome > 29.5 || dCenter <= safeRad + 2.0 || dHero > 28.0)) {
         en.__v090Aggroed = false;
+        en.__v090EvadeReturning = true;
         en.hp = en.maxHp;
         en.threat = {};
         en.threatTable = {};
@@ -651,28 +625,48 @@
       if (en.__v090Aggroed) {
         activeAggroCount++;
       } else {
-        /* Gentle organic figure-8 patrol loop around home camp while unaggroed */
-        en.__v090RoamPhase += stepSec * 0.55;
-        var goalX = en.__v090HomeX + Math.cos(en.__v090RoamPhase) * 3.4;
-        var goalZ = en.__v090HomeZ + Math.sin(en.__v090RoamPhase * 1.5) * 2.8;
+        var goalX, goalZ, walkSpd;
+        if (en.__v090EvadeReturning) {
+          goalX = en.__v090HomeX;
+          goalZ = en.__v090HomeZ;
+          walkSpd = 5.4;
+          if (Math.hypot(goalX - (en.x || 0), goalZ - (en.z || 0)) <= 1.2) {
+            en.__v090EvadeReturning = false;
+          }
+        } else {
+          en.__v090RoamPhase += stepSec * 0.55;
+          goalX = en.__v090HomeX + Math.cos(en.__v090RoamPhase) * 3.2;
+          goalZ = en.__v090HomeZ + Math.sin(en.__v090RoamPhase * 1.5) * 2.6;
+          walkSpd = 1.45;
+        }
         var gdx = goalX - (en.x || 0);
         var gdz = goalZ - (en.z || 0);
         var gLen = Math.hypot(gdx, gdz);
-        if (gLen > 0.15) {
+        if (gLen > 0.12) {
           en.prevX = en.x;
           en.prevZ = en.z;
-          var moveStep = Math.min(gLen, 1.45 * stepSec);
-          en.x += (gdx / gLen) * moveStep;
-          en.z += (gdz / gLen) * moveStep;
+          var moveStep = Math.min(gLen, walkSpd * stepSec);
+          var nx = (en.x || 0) + (gdx / gLen) * moveStep;
+          var nz = (en.z || 0) + (gdz / gLen) * moveStep;
+          if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+            var colP = OW.resolveOpenWorldColliders(regId, nx, nz, en.isBoss ? 0.88 : 0.52);
+            nx = colP.x; nz = colP.z;
+          }
+          en.x = nx;
+          en.z = nz;
+          en.vx = (nx - en.prevX) / Math.max(0.016, stepSec);
+          en.vz = (nz - en.prevZ) / Math.max(0.016, stepSec);
           en.prevYaw = en.yaw;
           en.yaw = Math.atan2(gdx, gdz);
+        } else {
+          en.vx = 0;
+          en.vz = 0;
         }
       }
     }
 
     world.inCombat = (activeAggroCount > 0);
 
-    /* Auto-dismount cleanly if entering active overland monster combat (DEC-049) */
     if (world.inCombat && lh.activeMountId) {
       dismountOverlandSteed(world, 'Combat engaged -- dismounted!');
     }
@@ -784,7 +778,6 @@
       return true;
     }
 
-    /* Pick highest prestige unlocked mount, or our sleek chestnut Outrider Riding Horse! */
     var unlocked = ss.profile.unlockedMounts || [STARTER_HORSE_ID];
     var chosen = unlocked[unlocked.length - 1] || STARTER_HORSE_ID;
     lh.activeMountId = chosen;
@@ -816,7 +809,6 @@
     var brassMat = new THREE.MeshStandardMaterial({ color: brassHex, roughness: 0.25, metalness: 0.88 });
     var hoofMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.5, metalness: 0.2 });
 
-    /* Contoured Barrel Chest & Hindquarters */
     var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 1.18, 14), coatMat);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.92, 0.02);
@@ -826,7 +818,6 @@
     croup.position.set(0, 0.94, -0.54);
     grp.add(barrel, chest, croup);
 
-    /* Leather Travel Saddle, Blanket, Pommel & Stirrups */
     var blanket = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.68), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.72 }));
     blanket.position.set(0, 1.18, 0.02);
     var saddleSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 0.54), saddleMat);
@@ -835,7 +826,6 @@
     pommel.position.set(0, 1.32, 0.24);
     grp.add(blanket, saddleSeat, pommel);
 
-    /* Muscular Arched Horse Neck, Sculpted Head, Bridle & Flowing Mane/Tail */
     var neckPivot = new THREE.Group();
     neckPivot.position.set(0, 1.08, 0.58);
     var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 0.66, 12), coatMat);
@@ -867,12 +857,11 @@
     tailPivot.add(tail);
     grp.add(tailPivot);
 
-    /* 4 Articulated Galloping Legs */
     var legCoords = [
       { x: -0.21, z: 0.48, front: true },
-      { x:  0.21, z: 0.48, front: true },
+      { x: 0.21, z: 0.48, front: true },
       { x: -0.22, z: -0.48, front: false },
-      { x:  0.22, z: -0.48, front: false }
+      { x: 0.22, z: -0.48, front: false }
     ];
     var legs = [];
     for (var li = 0; li < legCoords.length; li++) {
@@ -915,7 +904,6 @@
     var speed = Math.hypot(lh.vx || 0, lh.vz || 0);
     var mounted = !!(lh.activeMountId);
 
-    /* Animate 4-Beat Gallop Stride on Hero's Mounted Steed */
     for (var ci = 0; ci < scene.children.length; ci++) {
       var top = scene.children[ci];
       var kids = (top && top.userData && top.userData.classId) ? [top] : ((top && top.children) || []);
@@ -940,7 +928,6 @@
       }
     }
 
-    /* Spawn Warm Dust Puffs Under Galloping Hooves */
     if (mounted && speed > 2.8) {
       simState.hoofSpawnTimer -= dt;
       if (simState.hoofSpawnTimer <= 0 && simState.hoofDustParticles.length < 18) {
@@ -986,7 +973,6 @@
     var WorldMod = root.LFGWorld;
     var Eng = root.LFGEngine;
 
-    /* A. Upgrade buildOverlandMountRig so MNT_00_OUTRIDER_STEED renders our sculpted horse */
     if (Models && !Models.__v090MountPatched) {
       Models.__v090MountPatched = true;
       var origBuildMount = Models.buildOverlandMountRig;
@@ -999,7 +985,6 @@
       };
     }
 
-    /* B. Hook GothicWorldManager.buildZone & renderFrame for 3D Field Nodes + Hoof Gallop */
     var GWM = WorldMod && (WorldMod.GothicWorldManager || WorldMod.WorldSceneManager);
     if (GWM && GWM.prototype && !GWM.prototype.__v090SimPatched) {
       GWM.prototype.__v090SimPatched = true;
@@ -1009,8 +994,8 @@
         var out = prevBuildZone.apply(this, arguments);
         if (zoneMode === 'CAMP') {
           var regId = (simState.world && simState.world.currentRegionId) ||
-            (root.LFGOpenWorld && root.LFGOpenWorld.state.activeRegionId) ||
-            'REG_01_ASHENHOLD_BASIN';
+                      (root.LFGOpenWorld && root.LFGOpenWorld.state.activeRegionId) ||
+                      'REG_01_ASHENHOLD_BASIN';
           buildFieldHarvestMeshes3D(this.THREE || root.THREE, worldGroup, regId);
         }
         return out;
@@ -1025,11 +1010,10 @@
         lastRenderMs = now;
         clockSec += dt;
 
-        /* Ensure 3D Field Nodes exist if Step 1 built the zone right before Step 2 attached */
         if (this.lastZoneMode === 'CAMP' && this.lastWorldGroup) {
           var curReg = (simState.world && simState.world.currentRegionId) ||
-            (root.LFGOpenWorld && root.LFGOpenWorld.state.builtRegionId) ||
-            'REG_01_ASHENHOLD_BASIN';
+                       (root.LFGOpenWorld && root.LFGOpenWorld.state.builtRegionId) ||
+                       'REG_01_ASHENHOLD_BASIN';
           if (simState.nodesBuiltForRegion !== curReg) {
             buildFieldHarvestMeshes3D(this.THREE || root.THREE, this.lastWorldGroup, curReg);
           }
@@ -1040,7 +1024,6 @@
       };
     }
 
-    /* C. Hook CombatWorld.prototype.step & castSkill for Overland Spawns, Gallop Speed & Auto-Dismount */
     if (Eng && Eng.CombatWorld && Eng.CombatWorld.prototype && !Eng.CombatWorld.prototype.__v090SimStepPatched) {
       var CWP = Eng.CombatWorld.prototype;
       CWP.__v090SimStepPatched = true;
@@ -1050,7 +1033,6 @@
         simState.world = this;
         if (this.saveStore) simState.saveStore = this.saveStore;
 
-        /* Auto-unlock Lv.2 Outrider Horse as soon as hero reaches Lv.2 */
         if (this.saveStore) ensureStarterHorseUnlocked(this.saveStore);
 
         var lh = this.getLocalHero ? this.getLocalHero() : null;
@@ -1059,13 +1041,11 @@
 
         var res = prevStep.apply(this, arguments);
 
-        /* Apply responsive ~1.78x Overland Gallop Stride boost when mounted in Open World */
         if (this.zone === 'CAMP' && !this.pausedByStartMenu && !this.inCombat && lh && lh.activeMountId) {
           var dx = (lh.x || 0) - prevX;
           var dz = (lh.z || 0) - prevZ;
           var stepDist = Math.hypot(dx, dz);
           if (stepDist > 0.0005 && stepDist < 1.8) {
-            /* If engine hadn't already applied a 1.6x mount multiplier (e.g. MNT_00), boost cleanly to ~8.6 m/s gallop */
             var curSpd = stepDist / Math.max(0.016, Number(dt) || 0.05);
             var boostFactor = curSpd < 6.4 ? 0.78 : 0.16;
             var OW = root.LFGOpenWorld;
@@ -1083,7 +1063,6 @@
         return res;
       };
 
-      /* Auto-dismount immediately on skill cast (DEC-049) */
       var prevCast = CWP.castSkill;
       if (typeof prevCast === 'function') {
         CWP.castSkill = function (hero, skillId, opts) {
@@ -1096,7 +1075,6 @@
       }
     }
 
-    /* D. Wire #mount-whistle-btn, Keyboard [H], Context Action Pill & [F] Harvest Key */
     if (typeof document !== 'undefined') {
       var mntBtn = document.getElementById('mount-whistle-btn');
       if (mntBtn && !mntBtn.__v090HorseBound) {
@@ -1146,9 +1124,8 @@
     }
   }
 
-  /* Public API for Step 3 (Quests, NPCs & Lv.1 Outskirts Opening) & Step 4 (Compass Pins) */
   root.LFGOverlandSim = {
-    version: '0.9.0',
+    version: '1.0.5-STEP9B',
     STARTER_HORSE_ID: STARTER_HORSE_ID,
     state: simState,
     ensureRegionFieldNodes: ensureRegionFieldNodes,

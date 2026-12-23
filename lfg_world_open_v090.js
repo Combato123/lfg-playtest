@@ -1471,10 +1471,28 @@
         owState.shiftOffX = ox;
         owState.shiftOffZ = oz;
 
+        /* STEP 9B FIX: Disable legacy dungeon 2.5s auto-unstick watchdog in open-world CAMP (manual Tome Unstick stays active!) */
+        this._stuckTimer = 0;
+        this.stuckTimer = 0;
+        this.autoUnstickTimer = 0;
+        if (this.callbacks && this.callbacks.onFeed && !this.callbacks.onFeed.__v100CampUnstickFiltered) {
+         var origOnFeed = this.callbacks.onFeed;
+         var wSelfRef = this;
+         var filteredFeed = function (msg) {
+          if (wSelfRef && wSelfRef.zone === 'CAMP' && typeof msg === 'string' && msg.toLowerCase().indexOf('auto-unstick') >= 0) {
+           return;
+          }
+          return origOnFeed.apply(this, arguments);
+         };
+         filteredFeed.__v100CampUnstickFiltered = true;
+         this.callbacks.onFeed = filteredFeed;
+        }
         if (Array.isArray(this.party)) {
          for (var pi = 0; pi < this.party.length; pi++) {
           var p = this.party[pi];
           if (!p) continue;
+          p.stuckTimer = 0;
+          p._stuckTimer = 0;
           p.x -= ox; p.z -= oz;
           if (typeof p.prevX === 'number') p.prevX -= ox;
           if (typeof p.prevZ === 'number') p.prevZ -= oz;
@@ -1485,7 +1503,7 @@
          for (var ei = 0; ei < this.enemies.length; ei++) {
           var en = this.enemies[ei];
           if (!en) continue;
-          if (Math.hypot((en.x || 0) - ox, (en.z || 0) - oz) <= 18.5) {
+          if (Math.hypot((en.x || 0) - ox, (en.z || 0) - oz) <= 34.0) {
            en.x -= ox; en.z -= oz;
            if (typeof en.prevX === 'number') en.prevX -= ox;
            if (typeof en.prevZ === 'number') en.prevZ -= oz;
@@ -1556,11 +1574,15 @@
          owState.inShiftedStep = false;
         }
 
-        /* Apply Open-World 260m x 260m Colliders & Sync prevX/prevZ Delta so Sub-Tick Lerp NEVER Snaps! */
+        /* Apply Open-World 260m x 260m Colliders to BOTH Party & Active Overland Enemies + Sync prevX/prevZ Deltas! */
+        this._stuckTimer = 0;
+        this.stuckTimer = 0;
         if (Array.isArray(this.party)) {
          for (var cpi = 0; cpi < this.party.length; cpi++) {
           var cp = this.party[cpi];
           if (!cp || cp.hp <= 0) continue;
+          cp.stuckTimer = 0;
+          cp._stuckTimer = 0;
           var preColX = cp.x, preColZ = cp.z;
           var resolved = resolveOpenWorldColliders(regId, cp.x, cp.z, 0.45);
           var corrX = resolved.x - preColX;
@@ -1569,6 +1591,21 @@
           cp.z = resolved.z;
           if (typeof cp.prevX === 'number' && Math.abs(corrX) > 0.0001) cp.prevX += corrX;
           if (typeof cp.prevZ === 'number' && Math.abs(corrZ) > 0.0001) cp.prevZ += corrZ;
+         }
+        }
+        if (Array.isArray(this.enemies)) {
+         for (var cei = 0; cei < this.enemies.length; cei++) {
+          var cen = this.enemies[cei];
+          if (!cen || cen.hp <= 0) continue;
+          if (local && Math.hypot((cen.x || 0) - (local.x || 0), (cen.z || 0) - (local.z || 0)) > 36.0) continue;
+          var preEx = cen.x, preEz = cen.z;
+          var resEn = resolveOpenWorldColliders(regId, preEx, preEz, cen.isBoss ? 0.88 : 0.52);
+          var dEx = resEn.x - preEx;
+          var dEz = resEn.z - preEz;
+          cen.x = resEn.x;
+          cen.z = resEn.z;
+          if (typeof cen.prevX === 'number' && Math.abs(dEx) > 0.0001) cen.prevX += dEx;
+          if (typeof cen.prevZ === 'number' && Math.abs(dEz) > 0.0001) cen.prevZ += dEz;
          }
         }
 

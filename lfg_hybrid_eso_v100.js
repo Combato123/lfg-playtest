@@ -381,6 +381,12 @@
  if (!clericClean) {
  issues.push('Healer zero-attack guardrail violation detected.');
  }
+ var instGate = (root.LFGCheckInstanceLevelGate && w)
+  ? root.LFGCheckInstanceLevelGate(w, (w && w.currentInstanceId) || 'D_01_SUNKEN_RELIQUARY')
+  : { allowed: (((ss && ss.getClassProgress) ? (ss.getClassProgress(cid).level || 1) : 1) >= 5), reqLv: 5, heroLv: 1, label: 'The Sunken Reliquary' };
+ if (!instGate.allowed) {
+  issues.push(instGate.label + ' requires Hero Lv.' + instGate.reqLv + '+ (currently Lv.' + instGate.heroLv + '). Farm open-world camps & quests first!');
+ }
 
  return {
  classId: cid,
@@ -394,7 +400,9 @@
  fivePieceActive: fivePieceActive,
  holyTrinityOk: trinityOk,
  clericZeroAttackOk: clericClean,
- verified: weaponValid && trinityOk && clericClean,
+ dungeonLevelOk: !!instGate.allowed,
+ dungeonReqLv: instGate.reqLv || 5,
+ verified: weaponValid && trinityOk && clericClean && !!instGate.allowed,
  fullRaidSetReady: weaponValid && trinityOk && clericClean && fivePieceActive,
  issues: issues
  };
@@ -1036,24 +1044,74 @@
    /* Hide Top-Left 5-Button Clutter Bar & Dev Status Pills */
    '#v100-topleft-gothic-bar, #undying-momentum-pill, #active-input-mode-pill { display: none !important; }',
 
-   /* Unified Adventurer\'s Tome Top Chapter Ribbon (Injected across Gear, Skills, Quests, Queue, Codex, Estates, Emporium & Settings!) */
-   '.v100-tome-ribbon {',
-   ' display: flex; gap: 4px; align-items: center; overflow-x: auto; padding: 4px 5px; margin-bottom: 4px;',
-   ' background: linear-gradient(180deg, rgba(11, 9, 20, 0.94), rgba(18, 15, 30, 0.92));',
-   ' border: 1px solid rgba(212, 175, 55, 0.42); border-radius: 9px;',
-   ' scrollbar-width: none;',
+   /* STEP 9A FIX: Mobile Landscape Scroll Unlock (100dvh) on Start Menu & Adventurer\'s Tome Drawer */
+   '#pregame-start-screen { height: 100dvh !important; max-height: 100dvh !important; }',
+   '#pregame-start-screen .pg-col {',
+   ' max-height: calc(100dvh - 18px) !important; overflow-y: auto !important;',
+   ' -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain;',
    '}',
-   '.v100-tome-ribbon::-webkit-scrollbar { display: none; }',
+   '#hud-menu-drawer {',
+   ' max-height: calc(100dvh - 52px) !important; overflow-y: auto !important;',
+   ' -webkit-overflow-scrolling: touch !important; touch-action: pan-y !important;',
+   '}',
+   '#hud-menu-drawer .v085-hub-grid #mount-whistle-btn { display: flex !important; width: 100%; height: auto; }',
+
+   /* STEP 9A FIX: Clean, Compact Adventurer\'s Tome Chapter Switcher Bar (Zero Crowding!) */
+   '.v100-tome-ribbon {',
+   ' display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; margin-bottom: 3px;',
+   ' background: linear-gradient(90deg, rgba(24, 19, 38, 0.96), rgba(13, 11, 24, 0.96));',
+   ' border: 1px solid rgba(212, 175, 55, 0.44); border-radius: 8px;',
+   '}',
+   '.v100-tome-pill-strip { display: flex; gap: 3px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }',
+   '.v100-tome-pill-strip::-webkit-scrollbar { display: none; }',
    '.v100-tome-tab {',
-   ' flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;',
-   ' padding: 4px 8px; border-radius: 6px; font-size: 9.6px; font-weight: 800;',
-   ' background: rgba(26, 22, 44, 0.88); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.26);',
-   ' cursor: pointer; white-space: nowrap; transition: border-color 0.14s, color 0.14s, background 0.14s;',
+   ' flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px;',
+   ' padding: 3px 6px; border-radius: 5px; font-size: 8.9px; font-weight: 800;',
+   ' background: rgba(26, 22, 44, 0.85); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.24);',
+   ' cursor: pointer; white-space: nowrap;',
    '}',
    '.v100-tome-tab:hover { border-color: #fde047; color: #fef08a; }',
    '.v100-tome-tab.active {',
    ' background: linear-gradient(135deg, #78350f, #a16207); color: #fffbeb; border-color: #fde047;',
-   ' box-shadow: 0 0 10px rgba(250, 204, 21, 0.34);',
+   '}',
+   '.v100-tome-mobile-select {',
+   ' display: none; background: #120f22; color: #fde047; border: 1px solid rgba(212,175,55,0.65);',
+   ' border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; font-family: "Cinzel", Georgia, serif;',
+   '}',
+   '@media (max-width: 720px) {',
+   ' .v100-tome-pill-strip { display: none !important; }',
+   ' .v100-tome-mobile-select { display: inline-block !important; }',
+   '}',
+
+   /* STEP 9A FIX: Elder Scrolls-Style Bottom-Center Dual Vitals (Red Health + Green Stamina / Blue Magicka) */
+   'body #player-vitals-card {',
+   ' bottom: 10px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+   ' width: min(316px, 37vw) !important; background: transparent !important; border: none !important;',
+   ' padding: 0 !important; box-shadow: none !important; pointer-events: none !important;',
+   '}',
+   'body.desktop-mmo-hud #player-vitals-card {',
+   ' bottom: 76px !important; left: 50% !important; transform: translateX(-50%) !important; width: 344px !important;',
+   '}',
+   '#player-vitals-card.v100-eso-vitals-ready > div:first-child,',
+   '#player-vitals-card.v100-eso-vitals-ready .v100-hide-xp-row { display: none !important; }',
+   '.v100-eso-dual-bars {',
+   ' display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; align-items: center;',
+   '}',
+   '.v100-eso-bar-shell {',
+   ' position: relative; height: 14px; border-radius: 7px; overflow: hidden;',
+   ' background: rgba(8, 7, 16, 0.90); border: 1.5px solid rgba(212, 175, 55, 0.72);',
+   ' box-shadow: 0 3px 10px rgba(0,0,0,0.85), inset 0 1px 2px rgba(0,0,0,0.8);',
+   '}',
+   '.v100-eso-bar-shell .bar-track {',
+   ' width: 100% !important; height: 100% !important; margin: 0 !important; background: transparent !important; border-radius: 0 !important;',
+   '}',
+   '.v100-eso-bar-shell .v100-eso-bar-txt {',
+   ' position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;',
+   ' font-size: 8.8px !important; font-weight: 900 !important; color: #fffbeb !important;',
+   ' text-shadow: 0 1px 3px #000, 0 0 5px #000; pointer-events: none; white-space: nowrap;',
+   '}',
+   '@media (max-width: 960px) {',
+   ' body:not(.desktop-mmo-hud) #v100-loot-ticker { left: 12px !important; bottom: 166px !important; width: min(172px, 26vw) !important; }',
    '}',
 
    /* Keep Left Party List Locked High at top:14px (now that top-left 5-button bar is retired!) well clear of 144px Thumbstick */
@@ -1112,14 +1170,17 @@
    '}',
    'body.desktop-mmo-hud #v100-metronome-ring { right: auto; left: calc(50% + 202px); bottom: 12px; width: 60px; height: 60px; }',
    '#v100-quickslot-trigger-btn {',
-   ' position: fixed; right: 78px; bottom: 98px; z-index: 8; pointer-events: auto;',
-   ' display: inline-flex; align-items: center; gap: 5px;',
-   ' background: linear-gradient(145deg, rgba(16, 56, 48, 0.94), rgba(18, 26, 46, 0.96)); color: #fef08a;',
-   ' border: 1.5px solid #d4af37; border-radius: 14px; padding: 4px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer;',
-   ' box-shadow: 0 4px 12px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.16);',
+   ' position: fixed; right: 76px; bottom: 96px; width: 104px; height: 27px; z-index: 8; pointer-events: auto;',
+   ' display: inline-flex; align-items: center; justify-content: center; gap: 5px;',
+   ' background: linear-gradient(145deg, rgba(16, 56, 48, 0.95), rgba(18, 26, 46, 0.97)); color: #fef08a;',
+   ' border: 1.5px solid #d4af37; border-radius: 14px; padding: 0 8px; font-size: 9.3px; font-weight: 900; cursor: pointer;',
+   ' box-shadow: 0 4px 12px rgba(0,0,0,0.80), inset 0 1px 0 rgba(255,255,255,0.16);',
+   '}',
+   '@media (max-height: 480px) {',
+   ' #v100-quickslot-trigger-btn { right: 74px; bottom: 96px; }',
    '}',
    '#v100-quickslot-trigger-btn.on-cd { opacity: 0.62; border-color: #64748b; color: #cbd5e1; }',
-   'body.desktop-mmo-hud #v100-quickslot-trigger-btn { right: auto; left: calc(50% + 266px); bottom: 22px; }',
+   'body.desktop-mmo-hud #v100-quickslot-trigger-btn { right: auto; left: calc(50% + 264px); bottom: 20px; }',
 
    /* Gothic Radial Quickslot Wheel */
    '#v100-radial-wheel {',
@@ -1448,16 +1509,103 @@
  }
 
  var TOME_CHAPTERS = [
-  { id: 'MAP',      label: 'World Map',   ico: '&#9830;' },
-  { id: 'GEAR',     label: 'Gear & Bag',  ico: '&#9876;' },
-  { id: 'SKILLS',   label: 'Skills',      ico: '&#10022;' },
-  { id: 'QUESTS',   label: 'Quests',      ico: '&#9733;' },
-  { id: 'QUEUE',    label: 'Dungeon LFG', ico: '&#9874;' },
-  { id: 'CODEX',    label: 'Relic Codex', ico: '&#128214;' },
-  { id: 'ESTATES',  label: 'Estates',     ico: '&#8962;' },
-  { id: 'EMPORIUM', label: 'Emporium',    ico: '&#9819;' },
-  { id: 'SETTINGS', label: 'Settings',    ico: '&#9881;' }
+  { id: 'MAP',      short: 'Map',      label: 'World Map',      ico: '&#9830;' },
+  { id: 'GEAR',     short: 'Gear',     label: 'Gear & Bag',     ico: '&#9876;' },
+  { id: 'SKILLS',   short: 'Skills',   label: 'Skills Tome',    ico: '&#10022;' },
+  { id: 'QUESTS',   short: 'Quests',   label: 'Quest Journal',  ico: '&#9733;' },
+  { id: 'QUEUE',    short: 'LFG',      label: 'Dungeon LFG',    ico: '&#9874;' },
+  { id: 'CODEX',    short: 'Codex',    label: 'Relic Codex',    ico: '&#128214;' },
+  { id: 'ESTATES',  short: 'Estates',  label: '3D Estates',     ico: '&#8962;' },
+  { id: 'EMPORIUM', short: 'Shop',     label: 'Artisan Shop',   ico: '&#9819;' },
+  { id: 'SETTINGS', short: 'Settings', label: 'Settings',       ico: '&#9881;' }
  ];
+
+ function toggleLfgFullscreen() {
+  if (typeof document === 'undefined') return;
+  try {
+   var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+   if (!fsEl) {
+    var docEl = document.documentElement;
+    var p = docEl.requestFullscreen ? docEl.requestFullscreen() : (docEl.webkitRequestFullscreen ? docEl.webkitRequestFullscreen() : null);
+    if (p && typeof p.then === 'function') {
+     p.then(function () {
+      if (root.screen && root.screen.orientation && typeof root.screen.orientation.lock === 'function') {
+       root.screen.orientation.lock('landscape').catch(function () {});
+      }
+     }).catch(function () {});
+    }
+   } else {
+    if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+   }
+  } catch (_) {}
+ }
+
+ function upgradePlayerVitalsToEsoBottomBars() {
+  if (typeof document === 'undefined') return;
+  var card = document.getElementById('player-vitals-card');
+  if (!card || card.classList.contains('v100-eso-vitals-ready')) return;
+  var hpFill = document.getElementById('player-hp-fill');
+  var hpTxt = document.getElementById('player-hp-text');
+  var resFill = document.getElementById('player-res-fill');
+  var resTxt = document.getElementById('player-res-text');
+  var xpFill = document.getElementById('player-xp-fill');
+  if (!hpFill || !resFill || !hpTxt || !resTxt) return;
+
+  card.classList.add('v100-eso-vitals-ready');
+  var hpTrack = hpFill.parentElement;
+  var resTrack = resFill.parentElement;
+  var resMetaRow = resTxt.parentElement;
+  var xpTrack = xpFill ? xpFill.parentElement : null;
+
+  if (xpTrack) xpTrack.classList.add('v100-hide-xp-row');
+  if (resMetaRow && resMetaRow !== card) resMetaRow.classList.add('v100-hide-xp-row');
+
+  var castBar = document.getElementById('player-cast-bar');
+  var statusStrip = document.getElementById('player-status-strip');
+
+  var dual = document.createElement('div');
+  dual.className = 'v100-eso-dual-bars';
+
+  var hpShell = document.createElement('div');
+  hpShell.className = 'v100-eso-bar-shell';
+  hpTxt.classList.add('v100-eso-bar-txt');
+  if (hpTrack) hpShell.appendChild(hpTrack);
+  hpShell.appendChild(hpTxt);
+
+  var resShell = document.createElement('div');
+  resShell.className = 'v100-eso-bar-shell';
+  resTxt.classList.add('v100-eso-bar-txt');
+  if (resTrack) resShell.appendChild(resTrack);
+  resShell.appendChild(resTxt);
+
+  dual.appendChild(hpShell);
+  dual.appendChild(resShell);
+
+  if (castBar) {
+   castBar.style.textAlign = 'center';
+   castBar.style.marginBottom = '3px';
+   card.appendChild(castBar);
+  }
+  if (statusStrip) {
+   statusStrip.style.justifyContent = 'center';
+   statusStrip.style.marginBottom = '3px';
+   card.appendChild(statusStrip);
+  }
+  card.appendChild(dual);
+
+  /* Collapse Loot Ticker by default on short mobile landscape screens (< 460px) so bottom stays extra clean */
+  if (root.innerHeight && root.innerHeight < 460) {
+   var tk = document.getElementById('v100-loot-ticker');
+   if (tk && !tk.__v100AutoCompactMobile) {
+    tk.__v100AutoCompactMobile = true;
+    tk.classList.add('collapsed');
+    if (root.LFGQuestsNpcs && root.LFGQuestsNpcs.state) root.LFGQuestsNpcs.state.tickerCollapsed = true;
+    var tLbl = document.getElementById('v100-ticker-toggle-lbl');
+    if (tLbl) tLbl.textContent = '[ + ]';
+   }
+  }
+ }
 
  function closeAllAdventurerTomePanels() {
   if (typeof document === 'undefined') return;
@@ -1530,13 +1678,23 @@
     var card = t.isDrawer ? rootEl : rootEl.querySelector('.modal-card');
     if (!card || card.querySelector('.v100-tome-ribbon')) return;
 
+    var curObj = TOME_CHAPTERS.find(function (c) { return c.id === t.chapter; }) || TOME_CHAPTERS[0];
     var rib = document.createElement('div');
     rib.className = 'v100-tome-ribbon';
-    rib.innerHTML = TOME_CHAPTERS.map(function (ch) {
-     var act = (ch.id === t.chapter);
-     return '<button type="button" class="v100-tome-tab' + (act ? ' active' : '') + '" data-tomechap="' + ch.id + '">' +
-      '<span>' + ch.ico + '</span><span>' + esc(ch.label) + '</span></button>';
-    }).join('');
+    rib.innerHTML =
+     '<span style="font-size:9.6px;font-weight:900;color:#fde047;white-space:nowrap;font-family:\'Cinzel\',Georgia,serif;">&#128214; ' + esc(curObj.label) + '</span>' +
+     '<div class="v100-tome-pill-strip">' +
+      TOME_CHAPTERS.map(function (ch) {
+       var act = (ch.id === t.chapter);
+       return '<button type="button" class="v100-tome-tab' + (act ? ' active' : '') + '" data-tomechap="' + ch.id + '" title="' + esc(ch.label) + '">' +
+        '<span>' + ch.ico + '</span><span>' + esc(ch.short) + '</span></button>';
+      }).join('') +
+     '</div>' +
+     '<select class="v100-tome-mobile-select" aria-label="Switch Tome Chapter">' +
+      TOME_CHAPTERS.map(function (ch) {
+       return '<option value="' + ch.id + '"' + (ch.id === t.chapter ? ' selected' : '') + '>Switch: ' + esc(ch.label) + '</option>';
+      }).join('') +
+     '</select>';
 
     if (card.children.length > 1) {
      card.insertBefore(rib, card.children[1]);
@@ -1549,44 +1707,114 @@
       openAdventurerTomeChapter(b.getAttribute('data-tomechap'));
      });
     });
+    var mobSel = rib.querySelector('.v100-tome-mobile-select');
+    if (mobSel) {
+     mobSel.addEventListener('change', function () {
+      openAdventurerTomeChapter(mobSel.value);
+     });
+    }
    })(targets[i]);
   }
  }
 
  function upgradeMenuHubIntoAdventurersTome() {
   if (typeof document === 'undefined') return;
+  upgradePlayerVitalsToEsoBottomBars();
+
+  /* Add top-pinned [Full Screen] button on Start Menu Right Column so landscape phones never need portrait rotation! */
+  var pg = document.getElementById('pregame-start-screen');
+  if (pg && !document.getElementById('v100-pg-top-fs-btn')) {
+   var cols = pg.querySelectorAll('.pg-col');
+   var rCol = cols && cols.length > 1 ? cols[1] : null;
+   if (rCol) {
+    var topFsBar = document.createElement('div');
+    topFsBar.style.cssText = 'display:flex;gap:5px;justify-content:space-between;align-items:center;';
+    topFsBar.innerHTML =
+     '<button type="button" id="v100-pg-top-fs-btn" class="btn primary" style="flex:1;padding:5px 8px;font-size:10.5px;">&#9974; Full Screen</button>' +
+     '<button type="button" id="v100-pg-top-set-btn" class="btn" style="flex:1;padding:5px 8px;font-size:10.5px;">&#9881; Settings</button>';
+    rCol.insertBefore(topFsBar, rCol.firstChild);
+    document.getElementById('v100-pg-top-fs-btn').addEventListener('click', toggleLfgFullscreen);
+    document.getElementById('v100-pg-top-set-btn').addEventListener('click', function () {
+     var sb = document.getElementById('pg-open-settings-btn') || document.getElementById('settings-open-btn');
+     if (sb) sb.click();
+    });
+   }
+  }
+
   var drawer = document.getElementById('hud-menu-drawer');
   if (!drawer) return;
   var hdrStrong = drawer.querySelector('strong');
   if (hdrStrong && hdrStrong.textContent.indexOf('ADVENTURER') === -1) {
    hdrStrong.textContent = "ADVENTURER'S TOME";
   }
+
+  /* Inject 1-Tap [Full Screen] button right in Tome header next to [Close]! */
+  var closeBtn = document.getElementById('v085-hub-close-btn');
+  if (closeBtn && closeBtn.parentElement && !document.getElementById('v100-tome-fs-btn')) {
+   var fsBtn = document.createElement('button');
+   fsBtn.type = 'button';
+   fsBtn.id = 'v100-tome-fs-btn';
+   fsBtn.className = 'btn primary';
+   fsBtn.style.cssText = 'padding:2px 8px;font-size:9.8px;margin-left:auto;margin-right:4px;';
+   fsBtn.innerHTML = '&#9974; Full Screen';
+   fsBtn.addEventListener('click', toggleLfgFullscreen);
+   closeBtn.parentElement.insertBefore(fsBtn, closeBtn);
+  }
+
   var grid = drawer.querySelector('.v085-hub-grid');
-  if (grid && !document.getElementById('v100-hub-quests-tile')) {
-   var qTile = document.createElement('button');
-   qTile.type = 'button';
-   qTile.id = 'v100-hub-quests-tile';
-   qTile.className = 'v085-hub-tile';
-   qTile.innerHTML = '<span style="color:#fde047;font-size:15px;">&#9733;</span><span>Quest Journal</span>';
-   qTile.addEventListener('click', function () { openAdventurerTomeChapter('QUESTS'); });
+  if (grid) {
+   /* STEP 9A FIX: Move Mount (#mount-whistle-btn) out of top-right HUD into the FIRST tile of Tome (pushing Artisan Shop right!) */
+   var mntBtn = document.getElementById('mount-whistle-btn');
+   if (mntBtn && mntBtn.parentElement !== grid) {
+    mntBtn.className = 'v085-hub-tile highlight';
+    mntBtn.innerHTML =
+     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fde047" stroke-width="1.9"><path d="M15.5 4.5l3.5 3-2.5 4.2-3.5 1.8v6h-2.5v-4.8L7.2 16v3.5H4.8v-5.2l3.8-3.8 3.2-1.2 3.7-4.8z" fill="#fde047" fill-opacity="0.18"/></svg>' +
+     '<span id="v100-tome-mount-lbl">Mount [H]</span>';
+    mntBtn.addEventListener('click', function () {
+     drawer.classList.remove('open');
+    });
+    grid.insertBefore(mntBtn, grid.firstChild);
+   }
+   /* Update Mount tile active/dim cue based on outdoor OOC status */
+   if (mntBtn) {
+    var wNow = resolveWorld();
+    var canMountNow = !wNow || (!wNow.inCombat && (wNow.zone === 'CAMP' || wNow.zone === 'HOME'));
+    mntBtn.style.opacity = canMountNow ? '1' : '0.52';
+    var mLbl = document.getElementById('v100-tome-mount-lbl');
+    if (mLbl) {
+     var heroNow = wNow && wNow.getLocalHero ? wNow.getLocalHero() : null;
+     var wantMntTxt = (heroNow && heroNow.activeMountId) ? 'Dismount [H]' : 'Mount [H]';
+     if (mLbl.textContent !== wantMntTxt) mLbl.textContent = wantMntTxt;
+    }
+   }
 
-   var lfgTile = document.createElement('button');
-   lfgTile.type = 'button';
-   lfgTile.id = 'v100-hub-queue-tile';
-   lfgTile.className = 'v085-hub-tile';
-   lfgTile.innerHTML = '<span style="color:#38bdf8;font-size:15px;">&#9876;</span><span>Dungeon LFG</span>';
-   lfgTile.addEventListener('click', function () { openAdventurerTomeChapter('QUEUE'); });
+   if (!document.getElementById('v100-hub-quests-tile')) {
+    var qTile = document.createElement('button');
+    qTile.type = 'button';
+    qTile.id = 'v100-hub-quests-tile';
+    qTile.className = 'v085-hub-tile';
+    qTile.innerHTML = '<span style="color:#fde047;font-size:15px;">&#9733;</span><span>Quest Journal</span>';
+    qTile.addEventListener('click', function () { openAdventurerTomeChapter('QUESTS'); });
 
-   var cdxTile = document.createElement('button');
-   cdxTile.type = 'button';
-   cdxTile.id = 'v100-hub-codex-tile';
-   cdxTile.className = 'v085-hub-tile';
-   cdxTile.innerHTML = '<span style="color:#c084fc;font-size:15px;">&#10022;</span><span>Relic Codex</span>';
-   cdxTile.addEventListener('click', function () { openAdventurerTomeChapter('CODEX'); });
+    var lfgTile = document.createElement('button');
+    lfgTile.type = 'button';
+    lfgTile.id = 'v100-hub-queue-tile';
+    lfgTile.className = 'v085-hub-tile';
+    lfgTile.innerHTML = '<span style="color:#38bdf8;font-size:15px;">&#9876;</span><span>Dungeon LFG</span>';
+    lfgTile.addEventListener('click', function () { openAdventurerTomeChapter('QUEUE'); });
 
-   grid.insertBefore(cdxTile, grid.children[1] || null);
-   grid.insertBefore(lfgTile, grid.children[1] || null);
-   grid.insertBefore(qTile, grid.children[1] || null);
+    var cdxTile = document.createElement('button');
+    cdxTile.type = 'button';
+    cdxTile.id = 'v100-hub-codex-tile';
+    cdxTile.className = 'v085-hub-tile';
+    cdxTile.innerHTML = '<span style="color:#c084fc;font-size:15px;">&#10022;</span><span>Relic Codex</span>';
+    cdxTile.addEventListener('click', function () { openAdventurerTomeChapter('CODEX'); });
+
+    var afterShop = grid.children[2] || null;
+    grid.insertBefore(cdxTile, afterShop);
+    grid.insertBefore(lfgTile, afterShop);
+    grid.insertBefore(qTile, afterShop);
+   }
   }
   injectAdventurerTomeRibbonsEverywhere();
  }
@@ -1747,7 +1975,7 @@
  '<div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;">' +
  (!ver.weaponValid ? '<button type="button" class="btn" id="v100-qm-autofix-wpn">Equip Valid Signature Weapon</button>' : '') +
  '<button type="button" class="btn" id="v100-qm-sanctum-btn">Jump to Gothic Sanctum</button>' +
- '<button type="button" class="btn primary" id="v100-qm-launch-dng"' + (!ver.verified ? ' disabled' : '') + '>Launch Verified 8-Beat Dungeon (+Relic Shards)</button>' +
+ '<button type="button" class="btn primary" id="v100-qm-launch-dng"' + (!ver.verified ? ' disabled' : '') + '>' + (ver.dungeonLevelOk === false ? ('Locked: Requires Hero Lv.' + (ver.dungeonReqLv || 5) + '+') : 'Launch Verified 8-Beat Dungeon (+Relic Shards)') + '</button>' +
  '</div>';
 
  var fixBtn = document.getElementById('v100-qm-autofix-wpn');
@@ -2483,16 +2711,17 @@
   var p = ensureHybridProfileFields(ss);
   if (p) {
    if (!p.settings.vf6HpReadoutMode) p.settings.vf6HpReadoutMode = 'BOTH';
+   if (!p.settings.vf6TeammateHpMode) p.settings.vf6TeammateHpMode = 'BOTH';
    if (!p.settings.vf6AllyOverheadMode) p.settings.vf6AllyOverheadMode = 'BAR_PCT';
   }
 
-  /* 1. Upgrade #enemy-hp-mode-btn to 4-Mode Unified Health Readout + Add Teammate Overhead Health Bar Toggle */
+  /* 1. STEP 9A FIX: Explicit Independent 4-Mode Enemy Health Display & 4-Mode Teammate Health Display */
   var avPane = document.getElementById('set-pane-av');
   var hpModeBtn = document.getElementById('enemy-hp-mode-btn');
   if (hpModeBtn && !hpModeBtn.__v100Vf6HpWired) {
    hpModeBtn.__v100Vf6HpWired = true;
    var rowSpan = hpModeBtn.parentElement && hpModeBtn.parentElement.querySelector('span');
-   if (rowSpan) rowSpan.textContent = 'Health Readout Format (Party, Target & Overhead Bars)';
+   if (rowSpan) rowSpan.textContent = 'Enemy Health Display (Target Crest & Overhead Bars)';
    var curM = (p && p.settings.vf6HpReadoutMode) || 'BOTH';
    hpModeBtn.textContent = VF6_HP_MODE_LABELS[curM] || VF6_HP_MODE_LABELS.BOTH;
    hpModeBtn.classList.add('primary');
@@ -2510,16 +2739,43 @@
    }, true);
   }
 
+  if (avPane && !document.getElementById('v100-teammate-hp-format-row')) {
+   var tmFmtRow = document.createElement('div');
+   tmFmtRow.id = 'v100-teammate-hp-format-row';
+   tmFmtRow.className = 'slot-row';
+   var curTm = (p && p.settings.vf6TeammateHpMode) || 'BOTH';
+   tmFmtRow.innerHTML =
+    '<span>Teammate Health Display (Party List &amp; 3D Overhead)</span>' +
+    '<button type="button" id="v100-teammate-hp-format-btn" class="btn primary">' + esc(VF6_HP_MODE_LABELS[curTm] || VF6_HP_MODE_LABELS.BOTH) + '</button>';
+   if (hpModeBtn && hpModeBtn.parentElement && hpModeBtn.parentElement.parentNode === avPane) {
+    avPane.insertBefore(tmFmtRow, hpModeBtn.parentElement.nextSibling);
+   } else {
+    avPane.appendChild(tmFmtRow);
+   }
+   document.getElementById('v100-teammate-hp-format-btn').addEventListener('click', function (ev) {
+    var sNow = resolveSaveStore();
+    var pNow = ensureHybridProfileFields(sNow);
+    if (!pNow) return;
+    var orderTm = ['BOTH', 'NUM_ONLY', 'PCT_ONLY', 'NONE'];
+    var idx = orderTm.indexOf(pNow.settings.vf6TeammateHpMode || 'BOTH');
+    var nxt = orderTm[(idx + 1) % orderTm.length];
+    pNow.settings.vf6TeammateHpMode = nxt;
+    sNow.save();
+    ev.currentTarget.textContent = VF6_HP_MODE_LABELS[nxt];
+   });
+  }
+
   if (avPane && !document.getElementById('v100-ally-oh-mode-row')) {
    var allyRow = document.createElement('div');
    allyRow.id = 'v100-ally-oh-mode-row';
    allyRow.className = 'slot-row';
    var curA = (p && p.settings.vf6AllyOverheadMode) || 'BAR_PCT';
    allyRow.innerHTML =
-    '<span>Teammate 3D Overhead Health Bar &amp; Role Emblem</span>' +
+    '<span>Teammate 3D Overhead Health Bar Visibility</span>' +
     '<button type="button" id="v100-ally-oh-mode-btn" class="btn primary">' + esc(VF6_ALLY_OH_LABELS[curA]) + '</button>';
-   if (hpModeBtn && hpModeBtn.parentElement && hpModeBtn.parentElement.parentNode === avPane) {
-    avPane.insertBefore(allyRow, hpModeBtn.parentElement.nextSibling);
+   var tmAnchor = document.getElementById('v100-teammate-hp-format-row');
+   if (tmAnchor && tmAnchor.parentNode === avPane) {
+    avPane.insertBefore(allyRow, tmAnchor.nextSibling);
    } else {
     avPane.appendChild(allyRow);
    }
@@ -2738,6 +2994,7 @@
   if (!w || !ss || !ss.profile) return;
   var p = ensureHybridProfileFields(ss);
   var hpMode = (p.settings && p.settings.vf6HpReadoutMode) || 'BOTH';
+  var tmHpMode = (p.settings && p.settings.vf6TeammateHpMode) || 'BOTH';
   var allyOhMode = (p.settings && p.settings.vf6AllyOverheadMode) || 'BAR_PCT';
 
   /* 1. Sync 4-Mode Health Text across Left Party Cards, Top Target/Boss Crest & 3D Overhead Enemy Plates */
@@ -2754,7 +3011,7 @@
      var spans = grid.querySelectorAll('span');
      var readoutSpan = spans.length > 0 ? spans[spans.length - 1] : null;
      if (readoutSpan) {
-      var txt = formatHpByMode(m.hp, m.maxHp, hpMode);
+      var txt = formatHpByMode(m.hp, m.maxHp, m.isLocal ? hpMode : tmHpMode);
       if (readoutSpan.textContent !== txt) readoutSpan.textContent = txt;
      }
     }
@@ -2832,7 +3089,7 @@
     }
     var shortNm = String(ally.name || 'Ally').split(' ')[0];
     if (nmEl.textContent !== shortNm) nmEl.textContent = shortNm;
-    var showVal = (allyOhMode === 'BAR_PCT') ? formatHpByMode(ally.hp, ally.maxHp, hpMode === 'NONE' ? 'PCT_ONLY' : hpMode) : '';
+    var showVal = (allyOhMode === 'BAR_ONLY' || tmHpMode === 'NONE') ? '' : formatHpByMode(ally.hp, ally.maxHp, tmHpMode);
     if (valEl.textContent !== showVal) valEl.textContent = showVal;
     flEl.style.width = pctA + '%';
     flEl.style.background = pctA <= 35 ? '#ef4444' : rTheme.grad;
@@ -2866,22 +3123,84 @@
    var rawArmor  = Math.round(Number(lhHero.def || lhHero.armor) || 80);
    var kFactor   = 340 + 22 * (lv - 1);
    var mitPct    = Math.min(82, Math.round((rawArmor / (rawArmor + kFactor)) * 100));
-   var abilBonus = Math.round(rawPower * 1.35 + (Number(lhHero.maxResource) || 100) * 0.25);
    var maxHpVal  = Math.round(Number(lhHero.maxHp) || 1200);
    var maxResVal = Math.round(Number(lhHero.maxResource) || 100);
    var resName   = isMagRole ? 'Max Magicka' : 'Max Stamina';
    var pwrLabel  = isCleric ? 'Healing Power' : (isMagRole ? 'Magic Power' : 'Physical Power');
    var abilLabel = isCleric ? 'Ability Heal Bonus' : 'Ability Dmg Bonus';
 
+   /* STEP 9B FIX: Separate Naked Character Base Stats vs. Equipped Gear/Relic Bonuses -> Base (+Gear)! */
+   var eqWpn = (p.equippedWeapons && p.equippedWeapons[cid]) || null;
+   var eqArm = (p.equippedArmor && p.equippedArmor[cid]) || {};
+   var gearPwr = 0, gearDef = 0, gearHp = 0, gearRes = 0;
+   if (eqWpn && eqWpn.weaponId !== 'bare_fists' && eqWpn.weaponArchetypeId !== 'bare_fists' && !eqWpn.isRagtag) {
+    var wAtk = Number(eqWpn.atkBonus || eqWpn.atk || 0);
+    var wBaseP = Number(eqWpn.basePower || 0);
+    gearPwr += Math.round(wAtk > 0 ? wAtk : (wBaseP > 95 ? (wBaseP - 95) * 0.35 : 0));
+    gearDef += Math.round(Number(eqWpn.defBonus || eqWpn.def || 0));
+    gearHp  += Math.round(Number(eqWpn.hpBonus || eqWpn.hp || 0));
+   }
+   var armKeys = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+   for (var aki = 0; aki < armKeys.length; aki++) {
+    var aIt = eqArm[armKeys[aki]];
+    if (!aIt || aIt.isRagtag || aIt.rarity === 'RAGTAG_WORN') continue;
+    gearPwr += Math.round(Number(aIt.atkBonus || aIt.atk || 0));
+    gearDef += Math.round(Number(aIt.defBonus || aIt.def || 0));
+    gearHp  += Math.round(Number(aIt.hpBonus || aIt.hp || 0));
+    gearRes += Math.round(Number(aIt.resBonus || aIt.magickaBonus || aIt.staminaBonus || 0));
+   }
+   /* Clamp so Base is always >= 1 and Base + Gear === Total Stat */
+   gearPwr = Math.max(0, Math.min(rawPower - 12, gearPwr));
+   gearDef = Math.max(0, Math.min(rawArmor - 15, gearDef));
+   gearHp  = Math.max(0, Math.min(maxHpVal - 400, gearHp));
+   gearRes = Math.max(0, Math.min(maxResVal - 80, gearRes));
+   var basePwr = rawPower - gearPwr;
+   var baseDef = rawArmor - gearDef;
+   var baseHp  = maxHpVal - gearHp;
+   var baseRes = maxResVal - gearRes;
+
+   var baseAbil  = Math.round(basePwr * 1.35 + baseRes * 0.25);
+   var totalAbil = Math.round(rawPower * 1.35 + maxResVal * 0.25);
+   var gearAbil  = Math.max(0, totalAbil - baseAbil);
+
+   var fmtBaseGear = function (bVal, gVal, suffix) {
+    var sfx = suffix || '';
+    return bVal.toLocaleString() + (gVal > 0 ? (' <span style="color:#4ade80;font-weight:900;">(+' + gVal.toLocaleString() + ')</span>') : ' <span style="color:#64748b;">(+0)</span>') + sfx;
+   };
+
+   var xpSnap = (typeof ss.getFarmingXpProgress === 'function')
+    ? ss.getFarmingXpProgress(cid)
+    : (function () {
+       var EngXp = root.LFGEngine;
+       var cX = Math.max(0, Math.floor(Number(cp && cp.xp) || 0));
+       var rX = (lv >= 50) ? cX : Math.max(100, Math.round(Number(EngXp && EngXp.xpRequiredForNextLevel ? EngXp.xpRequiredForNextLevel(lv) : 360)));
+       return { level: lv, curXp: cX, reqXp: rX, pct: (lv >= 50 ? 100 : Math.max(0, Math.min(100, Math.round((cX / Math.max(1, rX)) * 100)))) };
+      })();
+
+   var xpBarHtml =
+    '<div id="v100-xp-progress-banner" style="background:linear-gradient(90deg,rgba(46,16,101,0.72),rgba(24,16,48,0.92));border:1px solid rgba(192,132,252,0.58);border-radius:8px;padding:5px 8px;margin-bottom:3px;">' +
+     '<div style="display:flex;justify-content:space-between;align-items:center;font-size:9.6px;font-weight:900;">' +
+      '<span style="color:#f3e8ff;">HERO LEVEL ' + lv + (lv >= 50 ? ' (MAX SOVEREIGN)' : (' &rarr; LV.' + (lv + 1))) + '</span>' +
+      '<span style="color:#fde047;">' + (lv >= 50 ? 'MAX LEVEL' : (xpSnap.curXp.toLocaleString() + ' / ' + xpSnap.reqXp.toLocaleString() + ' XP (' + xpSnap.pct + '%)')) + '</span>' +
+     '</div>' +
+     '<div style="width:100%;height:6px;background:rgba(9,8,20,0.88);border-radius:4px;overflow:hidden;margin-top:3px;border:1px solid rgba(192,132,252,0.32);">' +
+      '<div style="height:100%;width:' + xpSnap.pct + '%;background:linear-gradient(90deg,#7e22ce,#c084fc,#fde047);"></div>' +
+     '</div>' +
+    '</div>';
+
    var statsHtml =
-    '<div style="font-size:10px;font-weight:900;color:#7dd3fc;letter-spacing:0.4px;">LIVE CHARACTER COMBAT STATS (LV.' + lv + ')</div>' +
+    xpBarHtml +
+    '<div style="display:flex;justify-content:space-between;align-items:center;font-size:9.8px;font-weight:900;color:#7dd3fc;letter-spacing:0.35px;">' +
+     '<span>CHARACTER STATS (LV.' + lv + ')</span>' +
+     '<span style="font-size:8.6px;color:#86efac;font-weight:800;">Base (+Gear Bonus)</span>' +
+    '</div>' +
     '<div class="v100-stats-sheet">' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">' + pwrLabel + '</div><strong style="color:#fde047;font-size:11px;">' + rawPower + (isCleric ? ' (0 Enemy Dmg)' : '') + '</strong></div>' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">' + abilLabel + '</div><strong style="color:#c084fc;font-size:11px;">+' + abilBonus + '</strong></div>' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">Armor Mitigation</div><strong style="color:#38bdf8;font-size:11px;">' + rawArmor + ' (' + mitPct + '%)</strong></div>' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">Max Health</div><strong style="color:#fca5a5;font-size:11px;">' + maxHpVal.toLocaleString() + ' HP</strong></div>' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">' + resName + '</div><strong style="color:' + (isMagRole ? '#60a5fa' : '#4ade80') + ';font-size:11px;">' + maxResVal + '</strong></div>' +
-     '<div><div style="color:#94a3b8;font-size:8.6px;">Crit &amp; Haste</div><strong style="color:#86efac;font-size:11px;">' + Math.round(((lhHero.critChance || 0.12) * 100)) + '% Crit</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">' + pwrLabel + '</div><strong style="color:#fde047;font-size:10.4px;">' + fmtBaseGear(basePwr, gearPwr, isCleric ? ' (0 Dmg)' : '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">' + abilLabel + '</div><strong style="color:#e9d5ff;font-size:10.4px;">+' + fmtBaseGear(baseAbil, gearAbil, '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">Armor (' + mitPct + '% Mit)</div><strong style="color:#7dd3fc;font-size:10.4px;">' + fmtBaseGear(baseDef, gearDef, '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">Max Health</div><strong style="color:#fecaca;font-size:10.4px;">' + fmtBaseGear(baseHp, gearHp, '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">' + resName + '</div><strong style="color:' + (isMagRole ? '#93c5fd' : '#bbf7d0') + ';font-size:10.4px;">' + fmtBaseGear(baseRes, gearRes, '') + '</strong></div>' +
+     '<div><div style="color:#94a3b8;font-size:8.5px;">Crit Chance</div><strong style="color:#86efac;font-size:10.4px;">' + Math.round(((lhHero.critChance || 0.12) * 100)) + '% Crit</strong></div>' +
     '</div>';
 
    var gdStats = document.getElementById('v100-char-stats-panel');
@@ -2969,7 +3288,7 @@
  }
 
  root.LFGHybridEso = {
- version: '1.0.4-STEP8C',
+ version: '1.0.5-STEP9B',
  CLASS_HYBRID_SPECS: CLASS_HYBRID_SPECS,
  state: hyState,
  mintStatelessRoomHandoffToken: mintStatelessRoomHandoffToken,

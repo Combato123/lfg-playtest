@@ -4211,7 +4211,7 @@
   }
 
   root.LFGPhase2NextGen = {
-    version: '1.0.4-STEP8A',
+    version: '1.0.5-STEP9B',
     STAGE4_NEW_FURNISHINGS: STAGE4_NEW_FURNISHINGS,
     state: p2State,
     DEFAULT_MANIFEST: DEFAULT_MANIFEST,
