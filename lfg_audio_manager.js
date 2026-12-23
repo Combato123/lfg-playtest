@@ -1,6 +1,6 @@
 /**
  * Looking for Group (LFG) - Standalone Background Music, Seasonal DSP & Dynamic Crossfade Manager
- * Module: lfg_audio_manager.js (v1.0.5-STEP9A - 50% Default Volume + Full 14-Track Region/Boss/Jukebox/DSP Sync)
+ * Module: lfg_audio_manager.js (v1.1.0-STEP11A - 45% Default Startup Volume + Full 14-Track Region/Boss/Jukebox/DSP Sync)
  * Compatible with lfg_engine.js v3.3.0 / v3.4.0, lfg_render_hud.js v0.8.2 & lfg_soundboard_preview.html
  */
 
@@ -185,9 +185,9 @@ export class LFGAudioManager {
   constructor(options = {}) {
     this.basePath = (options.basePath || "./audio").replace(/\/+$/, "");
     this.fallbackBasePath = "../audio";
-    this.volume = 0.50;
+    this.volume = 0.45;
     this.muted = false;
-    this._v215Default50Migrated = false;
+    this._v222Default45Migrated = false;
     this.dialogueDucked = false;
     this.unlocked = false;
     this.currentTrackId = null;
@@ -236,17 +236,19 @@ export class LFGAudioManager {
     this._boundSaveStore = saveStore;
     if (saveStore && saveStore.profile && saveStore.profile.settings) {
       const st = saveStore.profile.settings;
-      /* STEP 9A: Migrate legacy untouched 0.75 (75%) default volume down to 0.50 (50%) once */
-      if (!st.v215Vol50Migrated) {
+      /* STEP 11A: Migrate legacy 0.75 (75%) or 0.50 (50%) default startup volume down to 0.45 (45%) once! */
+      if (!st.v222Vol45Migrated) {
+        st.v222Vol45Migrated = true;
         st.v215Vol50Migrated = true;
-        if (st.musicVolume === undefined || Math.abs(Number(st.musicVolume) - 0.75) < 0.015) {
-          st.musicVolume = 0.50;
+        const curV = Number(st.musicVolume);
+        if (st.musicVolume === undefined || !Number.isFinite(curV) || curV >= 0.495) {
+          st.musicVolume = 0.45;
         }
       }
       if (typeof st.musicVolume === "number") this.volume = Math.max(0, Math.min(1, st.musicVolume));
-      else { this.volume = 0.50; st.musicVolume = 0.50; }
+      else { this.volume = 0.45; st.musicVolume = 0.45; }
       if (typeof st.muted === "boolean") this.muted = st.muted;
-      this._v215Default50Migrated = true;
+      this._v222Default45Migrated = true;
       this._savePrefs();
       this._applyImmediateGain();
       this._emit();
@@ -277,35 +279,43 @@ export class LFGAudioManager {
 
   _loadPrefs() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed.volume === "number") {
-          if (!parsed.v215Default50 && Math.abs(parsed.volume - 0.75) < 0.015) {
-            this.volume = 0.50;
+          if (!parsed.v222Default45 && parsed.volume >= 0.495) {
+            this.volume = 0.45;
           } else {
             this.volume = Math.max(0, Math.min(1, parsed.volume));
           }
         }
         if (typeof parsed.muted === "boolean") this.muted = parsed.muted;
-        this._v215Default50Migrated = true;
+        this._v222Default45Migrated = true;
       }
     } catch (_) {}
   }
 
   _savePrefs() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.muted, v215Default50: true }));
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          volume: this.volume,
+          muted: this.muted,
+          v215Default50: true,
+          v222Default45: true
+        }));
+      }
       if (this._boundSaveStore && this._boundSaveStore.profile && this._boundSaveStore.profile.settings) {
         this._boundSaveStore.profile.settings.musicVolume = this.volume;
         this._boundSaveStore.profile.settings.muted = this.muted;
         this._boundSaveStore.profile.settings.v215Vol50Migrated = true;
+        this._boundSaveStore.profile.settings.v222Vol45Migrated = true;
       }
     } catch (_) {}
   }
 
   _bindAutoUnlock() {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
       window.addEventListener(evt, this._unlockHandler, { passive: true, capture: true });
     });
@@ -314,7 +324,7 @@ export class LFGAudioManager {
   _handleUserGesture() {
     if (this.unlocked) return;
     this.unlocked = true;
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
       ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
         window.removeEventListener(evt, this._unlockHandler, { capture: true });
       });

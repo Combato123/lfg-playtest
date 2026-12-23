@@ -1,0 +1,1095 @@
+/* ============================================================================
+ * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C: UNIFIED ADVENTURER'S TOME & 6-TAB
+ * SETTINGS REDESIGN, 8-WEAPON / 5-ARMOR DISTINCT ITEM ARTWORK, 6-REGION
+ * MONSTER BESTIARY, MAP FOG-OF-WAR LOCKS, LV.50 VETERAN GATE & 25% CHEST LOOT
+ * File: lfg_tome_ui_v100.js
+ * Architecture: Crash-Safe Modular Overlay (PB-GAME-POLISH-001, DEC-007, DEC-120)
+ * Pure 7-bit ASCII.
+ * ============================================================================ */
+(function (root) {
+  'use strict';
+
+  if (!root || root.__LFG_TOME_UI_V100_APPLIED__) return;
+  root.__LFG_TOME_UI_V100_APPLIED__ = true;
+
+  var s11c = {
+    world: null,
+    saveStore: null,
+    iconCache: {},
+    bestiaryRegionFilter: 'ALL',
+    lv50AnnouncedClasses: {},
+    lastGearArtSig: '',
+    lastInspArtKey: ''
+  };
+
+  var REGION_UNLOCK_LVS = {
+    REG_01_ASHENHOLD_BASIN: 1,
+    REG_02_QADIRAN_GLASS_WASTES: 10,
+    REG_03_STEPPE_SALT_HIGHLANDS: 16,
+    REG_04_REED_FEN_LOWLANDS: 20,
+    REG_05_FJORD_SUN_PASS: 30,
+    REG_06_TIDAL_HARBOR_REACH: 36
+  };
+
+  var CONTINENT_COORDS = {
+    REG_01_ASHENHOLD_BASIN:      { x: 482, y: 318, short: 'Ashenhold Basin',      city: 'Ashenhold' },
+    REG_02_QADIRAN_GLASS_WASTES: { x: 804, y: 454, short: 'Qadiran Glass Wastes', city: 'Qadira' },
+    REG_03_STEPPE_SALT_HIGHLANDS:{ x: 748, y: 214, short: 'Steppe Highlands',     city: 'Kurgan Ring' },
+    REG_04_REED_FEN_LOWLANDS:    { x: 508, y: 506, short: 'Reed-Fen Lowlands',    city: 'Reedhaven' },
+    REG_05_FJORD_SUN_PASS:       { x: 416, y: 124, short: 'Fjord & Sun-Pass',     city: 'Frostbridge' },
+    REG_06_TIDAL_HARBOR_REACH:   { x: 206, y: 412, short: 'Tidal Harbor Reach',   city: 'Thalassa' }
+  };
+
+  /* Full 6-Region Overland, Field-Boss, Dungeon & Grand Trial Monster Bestiary Catalog */
+  var FULL_BESTIARY_ROSTER = [
+    /* Region 1: Ashenhold Basin (Lv. 1-14) */
+    { id: 'bst_r1_scav',   name: 'Briar-Road Scavenger',        reg: 'REG_01_ASHENHOLD_BASIN', regName: 'Ashenhold Basin', tier: 'Overland Pack', lv: '1-14',  lore: 'Outskirts highwaymen scavenging Bell-Iron scraps south of the Stone Bridge.' },
+    { id: 'bst_r1_hound',  name: 'Ashenhold Feral Hound',       reg: 'REG_01_ASHENHOLD_BASIN', regName: 'Ashenhold Basin', tier: 'Overland Pack', lv: '1-14',  lore: 'Pack-hunting hounds stalking the Silverwood canopy trails.' },
+    { id: 'bst_r1_cult',   name: 'Pale-Choir Outrider',         reg: 'REG_01_ASHENHOLD_BASIN', regName: 'Ashenhold Basin', tier: 'Overland Pack', lv: '2-14',  lore: 'Ranged bell-zealots lobbing cinder hexes from barrow ridges.' },
+    { id: 'bst_r1_garg',   name: 'Gargant Road-Warden',         reg: 'REG_01_ASHENHOLD_BASIN', regName: 'Ashenhold Basin', tier: 'Field Boss',    lv: '8-14',  lore: 'Towering iron-chained brute guarding the western wasteland ridge.' },
+    { id: 'bst_d01_mal',   name: 'Arch-Prelate Malakor',        reg: 'REG_01_ASHENHOLD_BASIN', regName: 'Ashenhold Basin', tier: 'Dungeon Boss',  lv: '5+',    lore: 'Sunken Reliquary final boss wielding resonant First-Bell shockwaves.' },
+
+    /* Region 2: Qadiran Glass Wastes (Lv. 10-20) */
+    { id: 'bst_r2_stalk',  name: 'Glass-Waste Dune Stalker',    reg: 'REG_02_QADIRAN_GLASS_WASTES', regName: 'Qadiran Glass Wastes', tier: 'Overland Pack', lv: '10-20', lore: 'Swift desert predators ambushing Smoked-Copper caravans.' },
+    { id: 'bst_r2_raid',   name: 'Lazari Cinder Raider',        reg: 'REG_02_QADIRAN_GLASS_WASTES', regName: 'Qadiran Glass Wastes', tier: 'Overland Pack', lv: '10-20', lore: 'Solar-forged raiders wielding superheated copper blades.' },
+    { id: 'bst_r2_zeal',   name: 'Smoked-Copper Zealot',        reg: 'REG_02_QADIRAN_GLASS_WASTES', regName: 'Qadiran Glass Wastes', tier: 'Overland Pack', lv: '12-20', lore: 'Kiln-wardens channeling Qadiran solar pyres.' },
+    { id: 'bst_r2_jabir',  name: 'Jabir Cinder-Colossus',       reg: 'REG_02_QADIRAN_GLASS_WASTES', regName: 'Qadiran Glass Wastes', tier: 'Field Boss',    lv: '16-20', lore: 'Molten glass colossus roaming the western kiln craters.' },
+    { id: 'bst_gt02_shah', name: 'Shahir al-Laza, Sun-Sovereign',reg:'REG_02_QADIRAN_GLASS_WASTES', regName: 'Qadiran Glass Wastes', tier: 'Grand Trial',   lv: '50',    lore: '8-Hero Solar Astrolabe Spire pinnacle raid sovereign.' },
+
+    /* Region 3: Steppe & Salt Highlands (Lv. 16-28) */
+    { id: 'bst_r3_wolf',   name: 'Kurgan Storm-Wolf',           reg: 'REG_03_STEPPE_SALT_HIGHLANDS', regName: 'Steppe Highlands', tier: 'Overland Pack', lv: '16-28', lore: 'Static-furred highland wolves coursing across the halite flats.' },
+    { id: 'bst_r3_mar',    name: 'Salt-Crag Marauder',          reg: 'REG_03_STEPPE_SALT_HIGHLANDS', regName: 'Steppe Highlands', tier: 'Overland Pack', lv: '16-28', lore: 'Heavy-shielded ridge warriors hardened by salt gales.' },
+    { id: 'bst_r3_sky',    name: 'Fulgurite Sky-Caller',        reg: 'REG_03_STEPPE_SALT_HIGHLANDS', regName: 'Steppe Highlands', tier: 'Overland Pack', lv: '18-28', lore: 'Storm shamans calling lightning lances down onto crag passes.' },
+    { id: 'bst_r3_chief',  name: 'Thunder-Crag Chieftain',      reg: 'REG_03_STEPPE_SALT_HIGHLANDS', regName: 'Steppe Highlands', tier: 'Field Boss',    lv: '24-28', lore: 'Warlord of the fulgurite monoliths armed with earthshatter slams.' },
+    { id: 'bst_d04_orin',  name: 'Khagan Orin Storm-Bearer',    reg: 'REG_03_STEPPE_SALT_HIGHLANDS', regName: 'Steppe Highlands', tier: 'Dungeon Boss',  lv: '24+',   lore: 'Sovereign of Fulgurite Crag Keep commanding twin tempest rings.' },
+
+    /* Region 4: Reed-Fen Lowlands (Lv. 20-34) */
+    { id: 'bst_r4_lurk',   name: 'Mire-Fen Bog Lurker',         reg: 'REG_04_REED_FEN_LOWLANDS', regName: 'Reed-Fen Lowlands', tier: 'Overland Pack', lv: '20-34', lore: 'Amphibious marsh stalkers emerging from bioluminescent canals.' },
+    { id: 'bst_r4_husk',   name: 'Rusted Automaton Husk',       reg: 'REG_04_REED_FEN_LOWLANDS', regName: 'Reed-Fen Lowlands', tier: 'Overland Pack', lv: '22-34', lore: 'Living-iron Songsmith constructs patrolling sunken foundry ruins.' },
+    { id: 'bst_r4_witch',  name: 'Briar-Spore Witch',           reg: 'REG_04_REED_FEN_LOWLANDS', regName: 'Reed-Fen Lowlands', tier: 'Overland Pack', lv: '22-34', lore: 'Venom-weaving mystics of the deep spore-mire.' },
+    { id: 'bst_r4_matron', name: 'Matron of the Sunken Fen',    reg: 'REG_04_REED_FEN_LOWLANDS', regName: 'Reed-Fen Lowlands', tier: 'Field Boss',    lv: '30-34', lore: 'Ancient marsh matriarch commanding toxic spore rings.' },
+    { id: 'bst_d06_urad',  name: 'Forgemaster Urad-Silt',       reg: 'REG_04_REED_FEN_LOWLANDS', regName: 'Reed-Fen Lowlands', tier: 'Dungeon Boss',  lv: '28+',   lore: 'Master of the Songsmith Iron Ziggurat furnace core.' },
+
+    /* Region 5: Fjord & Sun-Pass (Lv. 30-42) */
+    { id: 'bst_r5_fang',   name: 'Frostbridge White-Fang',      reg: 'REG_05_FJORD_SUN_PASS', regName: 'Fjord & Sun-Pass', tier: 'Overland Pack', lv: '30-42', lore: 'Glacial apex wolves hunting along the Pale-Pass snow drifts.' },
+    { id: 'bst_r5_reav',   name: 'Glacial Rime-Reaver',         reg: 'REG_05_FJORD_SUN_PASS', regName: 'Fjord & Sun-Pass', tier: 'Overland Pack', lv: '32-42', lore: 'Rime-steel berserkers cleaving through basalt watchposts.' },
+    { id: 'bst_r5_cryo',   name: 'Pale-Pass Cryomancer',        reg: 'REG_05_FJORD_SUN_PASS', regName: 'Fjord & Sun-Pass', tier: 'Overland Pack', lv: '32-42', lore: 'Ice-callers freezing sky-anchor cliff approaches.' },
+    { id: 'bst_r5_hrim',   name: 'Jotun-Guard Hrim-Breaker',    reg: 'REG_05_FJORD_SUN_PASS', regName: 'Fjord & Sun-Pass', tier: 'Field Boss',    lv: '38-42', lore: 'Colossal glacier guardian shattering rime-ridge passes.' },
+    { id: 'bst_gt03_voss', name: 'Jotun-Voss the Rime-Titan',   reg: 'REG_05_FJORD_SUN_PASS', regName: 'Fjord & Sun-Pass', tier: 'Grand Trial',   lv: '50',    lore: '8-Hero Rime-Titan Bastion pinnacle raid colossus.' },
+
+    /* Region 6: Tidal Harbor Reach (Lv. 36-50) */
+    { id: 'bst_r6_cors',   name: 'Abyssal Reef-Corsair',        reg: 'REG_06_TIDAL_HARBOR_REACH', regName: 'Tidal Harbor Reach', tier: 'Overland Pack', lv: '36-50', lore: ' Barnacle-armored raiders boarding Thalassa cliff walks.' },
+    { id: 'bst_r6_spine',  name: 'Tide-Pool Spine-Hound',       reg: 'REG_06_TIDAL_HARBOR_REACH', regName: 'Tidal Harbor Reach', tier: 'Overland Pack', lv: '36-50', lore: 'Venom-spined coastal beasts prowling turquoise coves.' },
+    { id: 'bst_r6_siren',  name: 'Sea-Bell Siren Acolyte',      reg: 'REG_06_TIDAL_HARBOR_REACH', regName: 'Tidal Harbor Reach', tier: 'Overland Pack', lv: '38-50', lore: 'Tidal choir chanters summoning abyssal squalls.' },
+    { id: 'bst_r6_vael',   name: 'Corsair-Captain Vael-Tide',   reg: 'REG_06_TIDAL_HARBOR_REACH', regName: 'Tidal Harbor Reach', tier: 'Field Boss',    lv: '45-50', lore: 'Dread fleet commander holding the Sea-Bell promontory.' },
+    { id: 'bst_gt04_eid',  name: 'The First-Bell Eidolon',      reg: 'REG_06_TIDAL_HARBOR_REACH', regName: 'Tidal Harbor Reach', tier: 'Grand Trial',   lv: '50',    lore: 'Apex 8-Hero Sea-Bell Vault & Cathedral sovereign encounter.' }
+  ];
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .split('"').join('&quot;');
+  }
+
+  function resolveWorld() {
+    if (s11c.world) return s11c.world;
+    var c1 = root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.world;
+    var c2 = root.LFGHybridEso && root.LFGHybridEso.state && root.LFGHybridEso.state.world;
+    var c3 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state && root.LFGPhase2NextGen.state.world;
+    var c4 = root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.world;
+    s11c.world = c1 || c2 || c3 || c4 || null;
+    if (s11c.world && s11c.world.saveStore && !s11c.saveStore) {
+      s11c.saveStore = s11c.world.saveStore;
+    }
+    return s11c.world;
+  }
+
+  function resolveSaveStore() {
+    if (s11c.saveStore) return s11c.saveStore;
+    var w = resolveWorld();
+    if (w && w.saveStore) {
+      s11c.saveStore = w.saveStore;
+      return s11c.saveStore;
+    }
+    var s1 = root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.saveStore;
+    s11c.saveStore = s1 || null;
+    return s11c.saveStore;
+  }
+
+  function showToast(msg) {
+    if (typeof document === 'undefined' || !msg) return;
+    var el = document.getElementById('combat-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function getActiveHeroLevel(ss) {
+    var store = ss || resolveSaveStore();
+    if (!store || !store.profile) return 1;
+    var cid = store.profile.activeClassId || 'ironclad_vanguard';
+    var cp = store.getClassProgress ? store.getClassProgress(cid) : { level: 1 };
+    return Math.max(1, Number(cp && cp.level) || 1);
+  }
+
+  /* ==========================================================================
+   * 1. INJECT STEP 11C STYLES (HIDE STACKED MODAL RIBBON, UNIFORM TOME TILES,
+   *    CRISP GEAR ARTWORK THUMBS & LV.50 SOVEREIGN BANNER)
+   * ========================================================================== */
+  function injectStep11cStyles() {
+    if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v112-step11c-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'lfg-v112-step11c-styles';
+    st.textContent = [
+      /* 1A. Remove redundant inner 9-pill Tome Switcher Ribbon inside modals & drawers! */
+      'body .v100-tome-ribbon { display: none !important; }',
+
+      /* 1B. Uniform Dark-Obsidian & Gold Trim Across All Tome Hub Tiles (Zero Mismatched Gold Fills!) */
+      '#hud-menu-drawer { width: min(334px, 94vw) !important; padding: 11px 12px !important; gap: 7px !important; }',
+      '#hud-menu-drawer .v085-hub-tile, #hud-menu-drawer .v085-hub-tile.highlight {',
+      '  background: linear-gradient(170deg, rgba(24, 21, 44, 0.96), rgba(14, 12, 28, 0.98)) !important;',
+      '  border: 1px solid rgba(212, 175, 55, 0.45) !important;',
+      '  color: #f8fafc !important; font-size: 10.8px !important; font-weight: 800 !important;',
+      '  padding: 8px 9px !important; border-radius: 9px !important; box-shadow: none !important;',
+      '}',
+      '#hud-menu-drawer .v085-hub-tile:hover {',
+      '  border-color: #fde047 !important; background: rgba(42, 34, 64, 0.98) !important; color: #fef08a !important;',
+      '}',
+      '#v11c-tome-mount-top-btn {',
+      '  width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px;',
+      '  padding: 7px 10px; border-radius: 9px; font-size: 11px; font-weight: 900; cursor: pointer;',
+      '  background: linear-gradient(135deg, rgba(30, 58, 138, 0.85), rgba(23, 37, 84, 0.95));',
+      '  border: 1.5px solid #93c5fd; color: #f0f9ff;',
+      '}',
+      '#v11c-tome-mount-top-btn:hover { border-color: #fde047; color: #fef08a; }',
+
+      /* 1C. Distinct 8-Weapon / 5-Armor Item Artwork Thumbnails */
+      '.v11c-gear-art-thumb {',
+      '  width: 34px; height: 34px; border-radius: 7px; flex-shrink: 0; object-fit: cover;',
+      '  border: 1.5px solid rgba(212, 175, 55, 0.65); background: #0d0b1a;',
+      '  box-shadow: 0 2px 6px rgba(0,0,0,0.75); margin-right: 7px; vertical-align: middle;',
+      '}',
+      '.v11c-insp-art-thumb {',
+      '  width: 48px; height: 48px; border-radius: 9px; flex-shrink: 0; object-fit: cover;',
+      '  border: 2px solid #facc15; background: #0d0b1a;',
+      '  box-shadow: 0 4px 12px rgba(0,0,0,0.85);',
+      '}',
+      /* Hide legacy generic v100-item-thumb when v11c bespoke artwork is attached */
+      '.v11c-has-art .v100-item-thumb { display: none !important; }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  /* ==========================================================================
+   * 2. UNIFIED 2-COLUMN ADVENTURER'S TOME HUB (MATCHED 1-TO-1 MENU NAMES)
+   * ========================================================================== */
+  var TOME_ICONS = {
+    MOUNT:    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#93c5fd" stroke-width="1.9"><path d="M15.5 4.5l3.5 3-2.5 4.2-3.5 1.8v6h-2.5v-4.8L7.2 16v3.5H4.8v-5.2l3.8-3.8 3.2-1.2 3.7-4.8z" fill="#93c5fd" fill-opacity="0.2"/></svg>',
+    MAP:      '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fde047" stroke-width="1.9"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
+    QUESTS:   '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#facc15" stroke-width="1.9"><polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5"/></svg>',
+    DUNGEONS: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#f87171" stroke-width="1.9"><path d="M5 20.5V10a7 7 0 0 1 14 0v10.5H5z"/><path d="M9 20.5v-6a3 3 0 0 1 6 0v6"/></svg>',
+    SHOP:     '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#4ade80" stroke-width="1.9"><path d="M3.5 9.5L5.5 4h13l2 5.5c0 1.8-1.3 3-3 3s-2.8-1.1-3-2.6c-.2 1.5-1.4 2.6-2.5 2.6s-2.3-1.1-2.5-2.6c-.2 1.5-1.3 2.6-3 2.6s-3-1.2-3-3z"/><path d="M5.5 12.5V20h13v-7.5"/></svg>',
+    ESTATES:  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fde68a" stroke-width="1.9"><path d="M3 11.2L12 3.5l9 7.7V20h-6v-5.5H9V20H3v-8.8z"/></svg>',
+    DECOR:    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#38bdf8" stroke-width="1.9"><path d="M12 3l8.5 4.8v8.4L12 21l-8.5-4.8V7.8L12 3z"/><path d="M12 12l8.5-4.2M12 12v9M12 12L3.5 7.8"/></svg>',
+    SETS:     '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#c084fc" stroke-width="1.9"><path d="M12 2.8L5 5.6v5.8c0 4.6 3 8.1 7 9.4 4-1.3 7-4.8 7-9.4V5.6L12 2.8z"/><circle cx="12" cy="11.5" r="2.6"/></svg>',
+    BESTIARY: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fb923c" stroke-width="1.9"><path d="M4.5 4.5h6.5a2.5 2.5 0 0 1 2.5 2.5v13a2 2 0 0 0-2-2H4.5v-13.5z"/><path d="M19.5 4.5H13a2.5 2.5 0 0 0-2.5 2.5v13a2 2 0 0 1 2-2h7v-13.5z"/></svg>',
+    COOP:     '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#7dd3fc" stroke-width="1.9"><circle cx="8.5" cy="8" r="3.1"/><circle cx="16.2" cy="9" r="2.5"/><path d="M3 19c0-3 2.5-5.2 5.5-5.2S14 16 14 19"/></svg>',
+    SETTINGS: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#cbd5e1" stroke-width="1.9"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4"/></svg>'
+  };
+
+  function syncUnifiedAdventurersTomeDrawer() {
+    if (typeof document === 'undefined') return;
+    var drawer = document.getElementById('hud-menu-drawer');
+    if (!drawer) return;
+    var grid = drawer.querySelector('.v085-hub-grid');
+    if (!grid) return;
+
+    /* Hide redundant top context button (#v085-hub-zone-btn) now that Dungeons & Trials is a matched tile */
+    var oldZoneBtn = document.getElementById('v085-hub-zone-btn');
+    if (oldZoneBtn) oldZoneBtn.style.display = 'none';
+
+    /* Place clean top-level [Mount] action button right below Quick-Audio bar (no '[H]', no mismatched gold highlight!) */
+    var topMountBtn = document.getElementById('v11c-tome-mount-top-btn');
+    if (!topMountBtn) {
+      topMountBtn = document.createElement('button');
+      topMountBtn.type = 'button';
+      topMountBtn.id = 'v11c-tome-mount-top-btn';
+      topMountBtn.innerHTML = TOME_ICONS.MOUNT + '<span id="v11c-tome-mount-txt">Mount</span>';
+      topMountBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        drawer.classList.remove('open');
+        var OS = root.LFGOverlandSim;
+        if (OS && typeof OS.toggleOverlandRidingHorse === 'function') {
+          OS.toggleOverlandRidingHorse();
+        } else {
+          var mb = document.getElementById('mount-whistle-btn');
+          if (mb) mb.click();
+        }
+      });
+      drawer.insertBefore(topMountBtn, grid);
+    }
+
+    /* Hide legacy #mount-whistle-btn inside grid so Mount isn't duplicated */
+    var legacyGridMnt = document.getElementById('mount-whistle-btn');
+    if (legacyGridMnt && legacyGridMnt.parentElement === grid) {
+      legacyGridMnt.style.setProperty('display', 'none', 'important');
+    }
+
+    var w = resolveWorld();
+    var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+    var canMount = !w || (!w.inCombat && (w.zone === 'CAMP' || w.zone === 'HOME'));
+    topMountBtn.style.opacity = canMount ? '1' : '0.52';
+    var mTxt = document.getElementById('v11c-tome-mount-txt');
+    if (mTxt) {
+      var wantLbl = (lh && lh.activeMountId) ? 'Dismount' : 'Mount';
+      if (mTxt.textContent !== wantLbl) mTxt.textContent = wantLbl;
+    }
+
+    /* Ensure World Map tile exists & unify all 10 2-column Tome tiles 1-to-1 with modal titles! */
+    if (!document.getElementById('v11c-hub-map-tile')) {
+      var mapTile = document.createElement('button');
+      mapTile.type = 'button';
+      mapTile.id = 'v11c-hub-map-tile';
+      mapTile.className = 'v085-hub-tile';
+      mapTile.addEventListener('click', function () {
+        drawer.classList.remove('open');
+        var HW = root.LFGPatchV086_HudWorld;
+        var wNow = resolveWorld();
+        if (HW && typeof HW.openWorldMapModal === 'function') {
+          HW.openWorldMapModal((wNow && wNow.currentRegionId) || null);
+        }
+      });
+      grid.insertBefore(mapTile, grid.firstChild);
+    }
+
+    var tileSpecs = [
+      { id: 'v11c-hub-map-tile',     ico: TOME_ICONS.MAP,      lbl: 'World Map' },
+      { id: 'v100-hub-quests-tile',  ico: TOME_ICONS.QUESTS,   lbl: 'Quests' },
+      { id: 'v100-hub-queue-tile',   ico: TOME_ICONS.DUNGEONS, lbl: (w && w.zone === 'DUNGEON') ? 'Leave Dungeon' : 'Dungeons & Trials' },
+      { id: 'drawer-emporium-btn',   ico: TOME_ICONS.SHOP,     lbl: 'Artisan Shop' },
+      { id: 'drawer-estates-btn',    ico: TOME_ICONS.ESTATES,  lbl: 'Estates' },
+      { id: 'furn-edit-toggle-btn',  ico: TOME_ICONS.DECOR,    lbl: 'Estate Decor' },
+      { id: 'v100-hub-codex-tile',   ico: TOME_ICONS.SETS,     lbl: 'Set Collection' },
+      { id: 'bestiary-open-btn',     ico: TOME_ICONS.BESTIARY, lbl: 'Monster Bestiary' },
+      { id: 'lobby-open-btn',        ico: TOME_ICONS.COOP,     lbl: 'Co-Op & Chat' },
+      { id: 'settings-open-btn',     ico: TOME_ICONS.SETTINGS, lbl: 'Settings' }
+    ];
+
+    for (var i = 0; i < tileSpecs.length; i++) {
+      var ts = tileSpecs[i];
+      var el = document.getElementById(ts.id);
+      if (!el) continue;
+      el.classList.remove('highlight', 'primary');
+      el.classList.add('v085-hub-tile');
+      if (el.dataset.v11cLbl !== ts.lbl) {
+        el.dataset.v11cLbl = ts.lbl;
+        el.innerHTML = ts.ico + '<span>' + esc(ts.lbl) + '</span>';
+      }
+      grid.appendChild(el);
+    }
+
+    /* Match modal header titles 1-to-1 with Tome tile labels! */
+    var modalTitleMatches = [
+      ['emporium-modal',       'Artisan Shop -- 3D Estate Furnishings & Bundles (Cosmetic Only)'],
+      ['estate-modal',         'Estates -- 18 Regional City Apartments, Townhouses & Manors'],
+      ['v100-lfg-queue-modal', 'Dungeons & Weekly Grand Trials'],
+      ['v100-relic-codex-modal','Set Collection -- 52 Six Lands Sets & Shard Reconstruction'],
+      ['bestiary-modal',       'Monster Bestiary -- Six Lands Creatures, Bosses & +3% Mastery'],
+      ['lobby-modal',          'Co-Op & Party Chat'],
+      ['settings-modal',       'Settings']
+    ];
+    for (var mi = 0; mi < modalTitleMatches.length; mi++) {
+      var mEl = document.getElementById(modalTitleMatches[mi][0]);
+      var stg = mEl && mEl.querySelector('.modal-card > div:first-child strong');
+      if (stg && stg.textContent !== modalTitleMatches[mi][1]) {
+        stg.textContent = modalTitleMatches[mi][1];
+      }
+    }
+
+    /* Also match Start Menu buttons ("Artisan Shop", "Dungeons & Trials", "Settings") */
+    var pgEmpStrong = document.querySelector('#pg-open-emporium-btn strong');
+    if (pgEmpStrong && pgEmpStrong.textContent !== 'Artisan Shop') pgEmpStrong.textContent = 'Artisan Shop';
+    var gdSetBtn = document.getElementById('v100-card-open-codex');
+    if (gdSetBtn) {
+      var gdSt = gdSetBtn.querySelector('strong');
+      if (gdSt && gdSt.textContent.indexOf('Set Collection') === -1) gdSt.innerHTML = '&#128214; Set Collection';
+    }
+    var gdSetQuick = document.getElementById('v100-gear-codex-quickcard');
+    if (gdSetQuick) {
+      var gdQs = gdSetQuick.querySelector('strong');
+      if (gdQs && gdQs.textContent.indexOf('Set Collection') === -1) gdQs.innerHTML = '&#128214; Set Collection';
+    }
+  }
+
+  /* ==========================================================================
+   * 3. CLEAN 6-TAB SETTINGS, SHORT CLOUD COPY, ARCHITECT-ONLY RESET & LV.50 VETERAN GATE
+   * ========================================================================== */
+  function upgradeSettingsSixTabsAndLv50VeteranGate() {
+    if (typeof document === 'undefined') return;
+    var modal = document.getElementById('settings-modal');
+    if (!modal) return;
+    var ss = resolveSaveStore();
+    var heroLv = getActiveHeroLevel(ss);
+
+    /* 3A. Clean 6-Tab Settings Bar (No duplicate map inside Settings; split Cloud | Buffs & Debuffs | Feedback!) */
+    if (!modal.__v11cSixTabsWired) {
+      modal.__v11cSixTabsWired = true;
+
+      var tabDefs = [
+        { pane: 'set-pane-map',      label: 'Gameplay & Veteran' },
+        { pane: 'set-pane-controls', label: 'Controls' },
+        { pane: 'set-pane-av',       label: 'Audio & HUD' },
+        { pane: 'set-pane-cloud',    label: 'Cloud Cross-Save' },
+        { pane: 'set-pane-credits',  label: 'Buffs & Debuffs' },
+        { pane: 'set-pane-feedback', label: 'Feedback' }
+      ];
+
+      var activateSettingsTab = function (targetPaneId) {
+        for (var i = 0; i < tabDefs.length; i++) {
+          var pId = tabDefs[i].pane;
+          var paneEl = document.getElementById(pId);
+          var btnEl = modal.querySelector('[data-settab="' + pId + '"]');
+          var isAct = (pId === targetPaneId);
+          if (paneEl) paneEl.style.display = isAct ? 'flex' : 'none';
+          if (btnEl) btnEl.classList.toggle('primary', isAct);
+        }
+      };
+
+      for (var ti = 0; ti < tabDefs.length; ti++) {
+        (function (td) {
+          var btn = modal.querySelector('[data-settab="' + td.pane + '"]');
+          if (!btn) return;
+          btn.style.display = 'inline-flex';
+          btn.textContent = td.label;
+          btn.addEventListener('click', function (ev) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            activateSettingsTab(td.pane);
+          }, true);
+        })(tabDefs[ti]);
+      }
+
+      /* Remove duplicate squished map (#atlas-region-detail) from Gameplay & Veteran tab -- replace with clean button to World Map! */
+      var atlasDetail = document.getElementById('atlas-region-detail');
+      if (atlasDetail) {
+        atlasDetail.style.display = 'none';
+        var mapJumpCard = document.createElement('div');
+        mapJumpCard.id = 'v11c-gameplay-map-card';
+        mapJumpCard.className = 'slot-row';
+        mapJumpCard.style.cssText = 'justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-color:rgba(212,175,55,0.45);';
+        mapJumpCard.innerHTML =
+          '<div><strong style="color:#fde047;">Six Lands Cartographic World Map</strong>' +
+          '<div style="font-size:10px;color:#cbd5e1;">View full-screen topographic terrain, Fog-of-War territory locks, quests, dungeons &amp; fast-travel Wayshrines.</div></div>' +
+          '<button type="button" class="btn primary" id="v11c-open-world-map-from-set">Open World Map [M]</button>';
+        atlasDetail.parentNode.insertBefore(mapJumpCard, atlasDetail);
+        document.getElementById('v11c-open-world-map-from-set').addEventListener('click', function () {
+          modal.classList.remove('active');
+          var HW = root.LFGPatchV086_HudWorld;
+          var wNow = resolveWorld();
+          if (HW && typeof HW.openWorldMapModal === 'function') {
+            HW.openWorldMapModal((wNow && wNow.currentRegionId) || null);
+          }
+        });
+      }
+
+      /* Shorten Cloud Cross-Save instructions to crisp 1-liner */
+      var cloudPane = document.getElementById('set-pane-cloud');
+      if (cloudPane) {
+        var descDivs = cloudPane.querySelectorAll('.slot-row > div');
+        for (var di = 0; di < descDivs.length; di++) {
+          var tx = descDivs[di].textContent || '';
+          if (tx.indexOf('Link your Rescue Tag') >= 0) {
+            descDivs[di].textContent = 'Saves everything automatically on this device. To switch between Phone & PC, link your Rescue Tag + 4-digit PIN once on each device.';
+            break;
+          }
+        }
+      }
+
+      /* Move #reset-save-btn ("Reset Fresh Lv.1") out of public Settings into your 5-Tap PIN-Protected Stealth Architect Console! */
+      var resetBtn = document.getElementById('reset-save-btn');
+      var archUnlocked = document.getElementById('arch-unlocked-pane');
+      if (resetBtn && archUnlocked && !document.getElementById('v11c-arch-reset-wrap')) {
+        var archResetRow = document.createElement('div');
+        archResetRow.id = 'v11c-arch-reset-wrap';
+        archResetRow.className = 'slot-row';
+        archResetRow.style.borderColor = '#ef4444';
+        archResetRow.innerHTML = '<span style="color:#fca5a5;font-size:10.5px;"><strong>Creator QA Account Wipe:</strong> Resets local profile back to a fresh Lv. 1 character.</span>';
+        resetBtn.style.marginLeft = 'auto';
+        resetBtn.addEventListener('click', function (ev) {
+          if (typeof root.confirm === 'function' && !root.confirm('Creator QA Confirm: Reset this local save back to Fresh Lv. 1?')) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+          }
+        }, true);
+        archResetRow.appendChild(resetBtn);
+        archUnlocked.appendChild(archResetRow);
+      } else if (resetBtn) {
+        resetBtn.style.display = 'none';
+      }
+
+      activateSettingsTab('set-pane-map');
+    }
+
+    /* 3B. Enforce Hero Lv. 50 Lock on #veteran-tier-select + Celebratory Lv. 50 Unlock Notification! */
+    var vetSel = document.getElementById('veteran-tier-select');
+    if (vetSel) {
+      var vetLbl = vetSel.previousElementSibling;
+      var unlocked50 = (heroLv >= 50);
+      vetSel.disabled = !unlocked50;
+      vetSel.style.opacity = unlocked50 ? '1' : '0.55';
+      if (!unlocked50) {
+        if (vetSel.value !== '0') vetSel.value = '0';
+        if (ss && ss.profile && Number(ss.profile.veteranTier) > 0) {
+          ss.profile.veteranTier = 0;
+        }
+        if (vetLbl) {
+          vetLbl.innerHTML = '&#128274; Veteran Oath-Seal <span style="color:#fca5a5;font-weight:800;">(Unlocks at Lv. 50 -- Currently Lv.' + heroLv + ')</span>:';
+        }
+      } else if (vetLbl) {
+        vetLbl.innerHTML = '&#9813; Sovereign Lv.50 Veteran Oath-Seal <span style="color:#4ade80;font-weight:800;">(UNLOCKED)</span>:';
+      }
+    }
+
+    /* Trigger one-time Sovereign Lv. 50 Milestone Banner when active hero reaches Lv. 50! */
+    if (ss && ss.profile && heroLv >= 50) {
+      var cid = ss.profile.activeClassId || 'ironclad_vanguard';
+      if (!ss.profile.lv50MilestoneAnnounced) ss.profile.lv50MilestoneAnnounced = {};
+      if (!ss.profile.lv50MilestoneAnnounced[cid] && !s11c.lv50AnnouncedClasses[cid]) {
+        s11c.lv50AnnouncedClasses[cid] = true;
+        ss.profile.lv50MilestoneAnnounced[cid] = true;
+        if (typeof ss.save === 'function') ss.save();
+        var HC = root.LFGHudCombat10B;
+        if (HC && typeof HC.triggerHeraldicLockBanner === 'function') {
+          HC.triggerHeraldicLockBanner(
+            'SOVEREIGN LEVEL 50 MILESTONE UNLOCKED!',
+            'Veteran Oath-Seal Tiers (+1..+5), All-Region Lv.50 Scaling, Weekly Grand Trials & Astral Constellations are now active!'
+          );
+        } else {
+          showToast('SOVEREIGN LEVEL 50 UNLOCKED! Veteran Oath-Seal Tiers (+1..+5) & Weekly Grand Trials are now available!');
+        }
+      }
+    }
+  }
+
+  /* ==========================================================================
+   * 4. FULL 6-REGION MONSTER BESTIARY MODAL UPGRADE (30 MONSTERS & BOSSES)
+   * ========================================================================== */
+  function renderFullSixLandsMonsterBestiary() {
+    if (typeof document === 'undefined') return;
+    var modal = document.getElementById('bestiary-modal');
+    var listEl = document.getElementById('bestiary-codex-list');
+    if (!modal || !listEl) return;
+
+    var ss = resolveSaveStore();
+    var p = (ss && ss.profile) || {};
+    var killMap = p.bestiaryKills || p.monsterKillCounts || {};
+    var card = modal.querySelector('.modal-card');
+
+    var filterBar = document.getElementById('v11c-bestiary-reg-tabs');
+    if (!filterBar && card) {
+      filterBar = document.createElement('div');
+      filterBar.id = 'v11c-bestiary-reg-tabs';
+      filterBar.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;align-items:center;';
+      card.insertBefore(filterBar, listEl);
+    }
+
+    var regTabs = [
+      { id: 'ALL', lbl: 'All Six Lands (' + FULL_BESTIARY_ROSTER.length + ')' },
+      { id: 'REG_01_ASHENHOLD_BASIN',       lbl: 'Ashenhold' },
+      { id: 'REG_02_QADIRAN_GLASS_WASTES',  lbl: 'Qadira' },
+      { id: 'REG_03_STEPPE_SALT_HIGHLANDS', lbl: 'Steppe' },
+      { id: 'REG_04_REED_FEN_LOWLANDS',     lbl: 'Reed-Fen' },
+      { id: 'REG_05_FJORD_SUN_PASS',        lbl: 'Fjord' },
+      { id: 'REG_06_TIDAL_HARBOR_REACH',    lbl: 'Thalassa' }
+    ];
+
+    if (filterBar) {
+      filterBar.innerHTML = regTabs.map(function (t) {
+        var act = (s11c.bestiaryRegionFilter === t.id);
+        return '<button type="button" class="btn' + (act ? ' primary' : '') + '" data-v11cbstreg="' + t.id + '" style="font-size:9.6px;padding:3px 8px;">' + esc(t.lbl) + '</button>';
+      }).join('');
+      filterBar.querySelectorAll('[data-v11cbstreg]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          s11c.bestiaryRegionFilter = b.getAttribute('data-v11cbstreg') || 'ALL';
+          renderFullSixLandsMonsterBestiary();
+        });
+      });
+    }
+
+    var entries = FULL_BESTIARY_ROSTER.filter(function (m) {
+      return s11c.bestiaryRegionFilter === 'ALL' || m.reg === s11c.bestiaryRegionFilter;
+    });
+
+    listEl.innerHTML = entries.map(function (m) {
+      var kills = Number(killMap[m.id] || killMap[m.name] || 0);
+      var mastered = kills >= 5;
+      var tierCol = m.tier === 'Grand Trial' ? '#facc15' : (m.tier === 'Dungeon Boss' ? '#c084fc' : (m.tier === 'Field Boss' ? '#f87171' : '#38bdf8'));
+      return '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:4px;border-left:3.5px solid ' + tierCol + ';">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+          '<strong style="color:#fef08a;font-size:11.2px;">' + esc(m.name) + '</strong>' +
+          '<span class="pill" style="font-size:8.6px;color:' + tierCol + ';border-color:' + tierCol + '66;">' + esc(m.tier) + ' &bull; Lv.' + esc(m.lv) + '</span>' +
+        '</div>' +
+        '<div style="font-size:9.2px;color:#93c5fd;font-weight:800;">Region: ' + esc(m.regName) + '</div>' +
+        '<div style="font-size:9.6px;color:#cbd5e1;line-height:1.34;">' + esc(m.lore) + '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;font-size:9px;">' +
+          '<span style="color:' + (mastered ? '#4ade80' : '#94a3b8') + ';font-weight:800;">Defeated: ' + kills + ' / 5</span>' +
+          '<span style="color:' + (mastered ? '#fde047' : '#64748b') + ';font-weight:800;">' + (mastered ? '&#10003; +3% Mastery Active' : '5 Kills = +3% Mastery') + '</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function installBestiaryKillTracker() {
+    var OS = root.LFGOverlandSim;
+    if (OS && typeof OS.onMonsterKill === 'function' && !OS.__v11cBestiaryTracked) {
+      OS.__v11cBestiaryTracked = true;
+      OS.onMonsterKill(function (deadEnemy) {
+        var ss = resolveSaveStore();
+        if (!ss || !ss.profile || !deadEnemy) return;
+        if (!ss.profile.bestiaryKills) ss.profile.bestiaryKills = {};
+        var cleanNm = String(deadEnemy.name || '').replace(/^Lv\.\d+\s+/i, '').trim();
+        if (cleanNm) {
+          ss.profile.bestiaryKills[cleanNm] = (Number(ss.profile.bestiaryKills[cleanNm]) || 0) + 1;
+          ss.save();
+        }
+      });
+    }
+  }
+
+  /* ==========================================================================
+   * 5. DISTINCT CACHED ITEM ARTWORK FOR ALL 8 WEAPONS + 5 ARMOR SLOTS (13 SILHOUETTES)
+   * ========================================================================== */
+  var RARITY_PALETTE = {
+    RAGTAG_WORN:    { bg1: '#1f242d', bg2: '#0d0f14', rim: '#64748b', glow: '#94a3b8' },
+    COMMON_IRON:    { bg1: '#064e3b', bg2: '#071a14', rim: '#34d399', glow: '#6ee7b7' },
+    RARE_BLUE:      { bg1: '#1e3a8a', bg2: '#0b132b', rim: '#60a5fa', glow: '#93c5fd' },
+    EPIC_PURPLE:    { bg1: '#581c87', bg2: '#18092b', rim: '#c084fc', glow: '#e9d5ff' },
+    LEGENDARY_GOLD: { bg1: '#78350f', bg2: '#221004', rim: '#facc15', glow: '#fef08a' }
+  };
+
+  function resolveItemVisualKind(item) {
+    if (!item) return 'CHEST';
+    var wid = String(item.weaponId || item.weaponArchetypeId || '').toLowerCase();
+    if (wid && wid !== 'bare_fists') return wid;
+    var sl = String(item.slot || '').toUpperCase();
+    if (sl === 'HEAD' || sl === 'SHOULDERS' || sl === 'CHEST' || sl === 'BREECHES' || sl === 'SHOES') return sl;
+    var nm = String(item.itemName || item.name || '').toLowerCase();
+    if (/shield|broadsword/.test(nm)) return 'sword_shield';
+    if (/iron rod|pillar|monolith/.test(nm)) return 'defense_iron_rod';
+    if (/healing rod|chalice|fountain/.test(nm)) return 'healing_rod';
+    if (/life|healing staff|world-tree/.test(nm)) return 'healing_staff';
+    if (/lightning|fulgurite|storm/.test(nm)) return 'lightning_staff';
+    if (/fire|pyre|solar|cinder/.test(nm)) return 'fire_staff';
+    if (/spear|halberd|javelin|dragoon/.test(nm)) return 'spear';
+    if (/blade|dagger|saber|fang/.test(nm)) return 'dual_blades';
+    if (/helm|visage|crown|hood|cowl/.test(nm)) return 'HEAD';
+    if (/pauldron|mantle|epaulet|shoulder/.test(nm)) return 'SHOULDERS';
+    if (/greave|breech|legging|tasset/.test(nm)) return 'BREECHES';
+    if (/sabaton|boot|tread|shoe|strider/.test(nm)) return 'SHOES';
+    return 'CHEST';
+  }
+
+  function getDistinctGearArtworkDataUrl(item) {
+    var kind = resolveItemVisualKind(item);
+    var rar = String((item && item.rarity) || 'COMMON_IRON').toUpperCase();
+    var cacheKey = kind + ':' + rar;
+    if (s11c.iconCache[cacheKey]) return s11c.iconCache[cacheKey];
+    if (typeof document === 'undefined') return '';
+
+    var cv = document.createElement('canvas');
+    cv.width = 96; cv.height = 96;
+    var g = cv.getContext('2d');
+    if (!g) return '';
+
+    var pal = RARITY_PALETTE[rar] || RARITY_PALETTE.COMMON_IRON;
+    var rg = g.createRadialGradient(48, 42, 6, 48, 48, 56);
+    rg.addColorStop(0, pal.bg1);
+    rg.addColorStop(1, pal.bg2);
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 96, 96);
+
+    g.strokeStyle = pal.rim;
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, 90, 90);
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 1.5;
+    g.strokeRect(8, 8, 80, 80);
+
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    if (kind === 'sword_shield') {
+      /* Broadsword + Paladin Kite Shield */
+      g.strokeStyle = '#e2e8f0'; g.lineWidth = 4.5;
+      g.beginPath(); g.moveTo(22, 74); g.lineTo(72, 20); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(26, 56); g.lineTo(40, 70); g.stroke();
+      g.fillStyle = '#7f1d1d'; g.strokeStyle = '#fde047'; g.lineWidth = 3.2;
+      g.beginPath();
+      g.moveTo(52, 26); g.lineTo(78, 34); g.lineTo(78, 54);
+      g.quadraticCurveTo(78, 74, 52, 82); g.quadraticCurveTo(28, 74, 28, 54);
+      g.lineTo(28, 34); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#fffbeb'; g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(52, 37); g.lineTo(52, 70); g.moveTo(39, 51); g.lineTo(65, 51); g.stroke();
+    } else if (kind === 'defense_iron_rod') {
+      /* Heavy Flanged Bell-Iron Pillar Rod */
+      g.strokeStyle = '#94a3b8'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(24, 76); g.lineTo(68, 26); g.stroke();
+      g.fillStyle = '#38bdf8'; g.strokeStyle = '#fde047'; g.lineWidth = 3;
+      g.beginPath(); g.arc(68, 26, 13, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 3.2;
+      g.beginPath(); g.moveTo(42, 42); g.lineTo(56, 56); g.moveTo(32, 54); g.lineTo(44, 66); g.stroke();
+    } else if (kind === 'healing_staff') {
+      /* Staff of Life (World-Tree Crescent + Emerald Leaf Gem) */
+      g.strokeStyle = '#b45309'; g.lineWidth = 5.5;
+      g.beginPath(); g.moveTo(22, 78); g.lineTo(62, 34); g.stroke();
+      g.strokeStyle = '#fde047'; g.lineWidth = 4;
+      g.beginPath(); g.arc(66, 28, 13, 0.3, Math.PI * 1.55); g.stroke();
+      g.fillStyle = '#4ade80';
+      g.beginPath(); g.arc(67, 28, 6.5, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'healing_rod') {
+      /* Winged Chalice Rod of Youth */
+      g.strokeStyle = '#d97706'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(48, 80); g.lineTo(48, 42); g.stroke();
+      g.fillStyle = '#fde047'; g.strokeStyle = '#fef08a'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(34, 24); g.lineTo(62, 24); g.lineTo(56, 42); g.lineTo(40, 42); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#5eead4'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(33, 33); g.quadraticCurveTo(18, 24, 22, 42); g.moveTo(63, 33); g.quadraticCurveTo(78, 24, 74, 42); g.stroke();
+    } else if (kind === 'fire_staff') {
+      /* Qadiran Dragon-Pyre Solar Staff */
+      g.strokeStyle = '#7c2d12'; g.lineWidth = 5.5;
+      g.beginPath(); g.moveTo(22, 78); g.lineTo(60, 38); g.stroke();
+      g.fillStyle = '#f97316'; g.strokeStyle = '#fde047'; g.lineWidth = 2.8;
+      g.beginPath();
+      g.moveTo(68, 14); g.quadraticCurveTo(84, 28, 72, 44);
+      g.quadraticCurveTo(54, 46, 56, 28); g.quadraticCurveTo(60, 20, 68, 14);
+      g.fill(); g.stroke();
+    } else if (kind === 'lightning_staff') {
+      /* Fulgurite Storm Fork Staff */
+      g.strokeStyle = '#334155'; g.lineWidth = 5.5;
+      g.beginPath(); g.moveTo(22, 78); g.lineTo(56, 42); g.stroke();
+      g.fillStyle = '#38bdf8'; g.strokeStyle = '#e0f2fe'; g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(74, 14); g.lineTo(54, 34); g.lineTo(65, 35); g.lineTo(50, 52);
+      g.lineTo(74, 31); g.lineTo(63, 30); g.closePath();
+      g.fill(); g.stroke();
+    } else if (kind === 'dual_blades') {
+      /* Twin Crossed Curved Sabers */
+      g.strokeStyle = '#a7f3d0'; g.lineWidth = 4.2;
+      g.beginPath(); g.moveTo(20, 74); g.quadraticCurveTo(46, 44, 74, 20); g.stroke();
+      g.beginPath(); g.moveTo(76, 74); g.quadraticCurveTo(50, 44, 22, 20); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 3.6;
+      g.beginPath(); g.moveTo(22, 60); g.lineTo(34, 72); g.moveTo(74, 60); g.lineTo(62, 72); g.stroke();
+    } else if (kind === 'spear') {
+      /* Winged Dragoon Halberd-Spear */
+      g.strokeStyle = '#92400e'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(18, 80); g.lineTo(64, 32); g.stroke();
+      g.fillStyle = '#e2e8f0'; g.strokeStyle = '#34d399'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(78, 16); g.lineTo(68, 36); g.lineTo(58, 26); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(58, 36); g.lineTo(46, 30); g.lineTo(52, 44); g.closePath(); g.fill();
+    } else if (kind === 'HEAD') {
+      /* Greathelm / Visored Crown */
+      g.fillStyle = '#475569'; g.strokeStyle = pal.glow; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(26, 72); g.lineTo(26, 42); g.arc(48, 42, 22, Math.PI, 0, false);
+      g.lineTo(70, 72); g.lineTo(56, 76); g.lineTo(52, 56); g.lineTo(44, 56); g.lineTo(40, 76);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fde047';
+      g.fillRect(33, 45, 30, 5);
+    } else if (kind === 'SHOULDERS') {
+      /* Layered Steel Pauldrons */
+      g.fillStyle = '#475569'; g.strokeStyle = pal.glow; g.lineWidth = 3;
+      g.beginPath(); g.arc(32, 48, 17, Math.PI * 0.95, Math.PI * 2.05); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.arc(64, 48, 17, Math.PI * 0.95, Math.PI * 2.05); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(36, 48); g.lineTo(60, 48); g.stroke();
+    } else if (kind === 'BREECHES') {
+      /* Armored Greaves & Tassets */
+      g.fillStyle = '#334155'; g.strokeStyle = pal.glow; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(30, 22); g.lineTo(66, 22); g.lineTo(70, 76); g.lineTo(54, 76);
+      g.lineTo(48, 44); g.lineTo(42, 76); g.lineTo(26, 76); g.closePath();
+      g.fill(); g.stroke();
+      g.strokeStyle = '#facc15'; g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(30, 28); g.lineTo(66, 28); g.stroke();
+    } else if (kind === 'SHOES') {
+      /* Plated Sabaton War-Boots */
+      g.fillStyle = '#334155'; g.strokeStyle = pal.glow; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(30, 24); g.lineTo(48, 24); g.lineTo(48, 56); g.lineTo(72, 64);
+      g.lineTo(72, 74); g.lineTo(26, 74); g.closePath();
+      g.fill(); g.stroke();
+    } else {
+      /* CHEST: Heraldic Cuirass Breastplate */
+      g.fillStyle = '#334155'; g.strokeStyle = pal.glow; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(26, 24); g.lineTo(38, 20); g.lineTo(48, 27); g.lineTo(58, 20); g.lineTo(70, 24);
+      g.lineTo(76, 38); g.lineTo(66, 44); g.lineTo(64, 74); g.lineTo(32, 74); g.lineTo(30, 44); g.lineTo(20, 38);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fde047';
+      g.beginPath(); g.arc(48, 45, 6, 0, Math.PI * 2); g.fill();
+    }
+
+    var url = cv.toDataURL('image/png');
+    s11c.iconCache[cacheKey] = url;
+    return url;
+  }
+
+  function syncDistinctGearArtworkInArmory() {
+    if (typeof document === 'undefined') return;
+    var gd = document.getElementById('gear-drawer');
+    if (!gd || !gd.classList.contains('open')) return;
+    var ss = resolveSaveStore();
+    if (!ss || !ss.profile) return;
+
+    var p = ss.profile;
+    var cid = p.activeClassId || 'ironclad_vanguard';
+    var eqW = (p.equippedWeapons && p.equippedWeapons[cid]) || null;
+    var eqA = (p.equippedArmor && p.equippedArmor[cid]) || {};
+    var bag = p.inventory || [];
+    var vault = p.houseVault || [];
+
+    var findItemById = function (iid) {
+      if (!iid) return null;
+      if (eqW && (eqW.itemId === iid || eqW.id === iid || iid === 'WEAPON')) return eqW;
+      var slots = ['HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+      for (var s = 0; s < slots.length; s++) {
+        var a = eqA[slots[s]];
+        if (a && (a.itemId === iid || a.id === iid || iid === slots[s])) return a;
+      }
+      for (var b = 0; b < bag.length; b++) {
+        if (bag[b] && (bag[b].itemId === iid || bag[b].id === iid)) return bag[b];
+      }
+      for (var v = 0; v < vault.length; v++) {
+        if (vault[v] && (vault[v].itemId === iid || vault[v].id === iid)) return vault[v];
+      }
+      return null;
+    };
+
+    /* 5A. Decorate Equipped Rows & Carry-Bag / Vault Rows Once per Row Render */
+    var rows = gd.querySelectorAll('[data-inspectid], [data-inspectbag], #gd-equipped-slots .slot-row, #gd-bag-list .slot-row');
+    var slotOrder = ['WEAPON', 'HEAD', 'SHOULDERS', 'CHEST', 'BREECHES', 'SHOES'];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || row.style.display === 'none') continue;
+      var iid = row.getAttribute('data-inspectbag') || row.getAttribute('data-inspectid') || '';
+      var itObj = findItemById(iid);
+      if (!itObj && row.parentElement && row.parentElement.id === 'gd-equipped-slots' && i < slotOrder.length) {
+        var sk = slotOrder[i];
+        itObj = (sk === 'WEAPON') ? (eqW || { weaponId: (CLASS_DEFAULT_WPN[cid] || 'sword_shield'), rarity: 'RAGTAG_WORN' }) : (eqA[sk] || { slot: sk, rarity: 'RAGTAG_WORN' });
+      }
+      if (!itObj) continue;
+
+      var artKey = resolveItemVisualKind(itObj) + ':' + (itObj.rarity || 'COMMON_IRON');
+      row.classList.add('v11c-has-art');
+      var img = row.querySelector('.v11c-gear-art-thumb');
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'v11c-gear-art-thumb';
+        img.alt = '';
+        var firstChild = row.firstElementChild || row.firstChild;
+        if (firstChild && firstChild.tagName === 'DIV') {
+          firstChild.style.display = 'flex';
+          firstChild.style.alignItems = 'center';
+          firstChild.insertBefore(img, firstChild.firstChild);
+        } else {
+          row.insertBefore(img, firstChild);
+        }
+      }
+      if (img.dataset.artKey !== artKey) {
+        img.dataset.artKey = artKey;
+        img.src = getDistinctGearArtworkDataUrl(itObj);
+      }
+    }
+
+    /* 5B. Decorate Top #gd-inspector-card with Large 48px Weapon/Armor Artwork! */
+    var insp = document.getElementById('gd-inspector-card');
+    if (insp) {
+      var GS52 = root.LFGGearSets52;
+      var selId = (GS52 && GS52.state && GS52.state.lastInspectedItemId) || '';
+      var inspItem = findItemById(selId) || eqW || eqA.CHEST || bag[0] || null;
+      if (inspItem) {
+        var iKey = resolveItemVisualKind(inspItem) + ':' + (inspItem.rarity || 'COMMON_IRON');
+        var iImg = insp.querySelector('.v11c-insp-art-thumb');
+        var topHdr = insp.firstElementChild;
+        if (!iImg && topHdr) {
+          iImg = document.createElement('img');
+          iImg.className = 'v11c-insp-art-thumb';
+          iImg.alt = '';
+          topHdr.style.display = 'flex';
+          topHdr.style.alignItems = 'center';
+          topHdr.style.gap = '9px';
+          topHdr.insertBefore(iImg, topHdr.firstChild);
+        }
+        if (iImg && iImg.dataset.artKey !== iKey) {
+          iImg.dataset.artKey = iKey;
+          iImg.src = getDistinctGearArtworkDataUrl(inspItem);
+        }
+      }
+    }
+  }
+
+  var CLASS_DEFAULT_WPN = {
+    ironclad_vanguard: 'sword_shield',
+    sanctum_cleric: 'healing_staff',
+    arcane_magus: 'fire_staff',
+    shadow_skirmisher: 'dual_blades'
+  };
+
+  /* ==========================================================================
+   * 6. MAP FOG-OF-WAR SEPIA PARCHMENT + WROUGHT-IRON LOCK BADGES ON UNVISITED REGIONS
+   * ========================================================================== */
+  function isRegionVisitedAndUnlocked(regionId, ss, w) {
+    if (regionId === 'REG_01_ASHENHOLD_BASIN') return { unlocked: true, visited: true, reqLv: 1 };
+    var reqLv = REGION_UNLOCK_LVS[regionId] || 10;
+    var heroLv = getActiveHeroLevel(ss);
+    var unlocked = heroLv >= reqLv;
+    var curReg = (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+    var discMap = (ss && ss.profile && ss.profile.estates && ss.profile.estates.discoveredRegions) || {};
+    var visited = (curReg === regionId) || (unlocked && !!discMap[regionId]);
+    return { unlocked: unlocked, visited: visited, reqLv: reqLv, heroLv: heroLv };
+  }
+
+  function installMapFogOfWarAndLockOverlay() {
+    var VC = root.LFGVfxCompass;
+    if (!VC || typeof VC.renderCartographicMapFrame !== 'function' || VC.__v11cFogOfWarPatched) return;
+    VC.__v11cFogOfWarPatched = true;
+
+    var origRenderMap = VC.renderCartographicMapFrame;
+    VC.renderCartographicMapFrame = function () {
+      var out = origRenderMap.apply(this, arguments);
+      if (typeof document === 'undefined') return out;
+      var modal = document.getElementById('v086-world-map-modal');
+      var canvas = document.getElementById('v100-carto-canvas');
+      if (!modal || !modal.classList.contains('active') || !canvas) return out;
+
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return out;
+      var dpr = Math.min(root.devicePixelRatio || 1, 2);
+      var cw = canvas.width / dpr;
+      var ch = canvas.height / dpr;
+      var w = resolveWorld();
+      var ss = resolveSaveStore();
+      var st = VC.state || {};
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (st.mapTier === 'CONTINENT') {
+        var sx = cw / 1024.0;
+        var sy = ch / 640.0;
+        Object.keys(CONTINENT_COORDS).forEach(function (rid) {
+          var status = isRegionVisitedAndUnlocked(rid, ss, w);
+          if (status.unlocked && status.visited) return;
+          var c = CONTINENT_COORDS[rid];
+          var px = c.x * sx;
+          var py = c.y * sy;
+
+          /* Desaturated Sepia Parchment Fog-of-War Wash */
+          var fg = ctx.createRadialGradient(px, py, 10, px, py, 92 * Math.min(sx, sy) + 34);
+          fg.addColorStop(0, status.unlocked ? 'rgba(62, 48, 30, 0.42)' : 'rgba(28, 22, 16, 0.64)');
+          fg.addColorStop(0.7, status.unlocked ? 'rgba(62, 48, 30, 0.25)' : 'rgba(28, 22, 16, 0.42)');
+          fg.addColorStop(1, 'rgba(28, 22, 16, 0.0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(px, py, 92 * Math.min(sx, sy) + 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          /* Wrought-Iron Lock Crest Badge */
+          var badgeY = py - 22;
+          ctx.fillStyle = 'rgba(18, 13, 10, 0.94)';
+          ctx.strokeStyle = status.unlocked ? '#d97706' : '#ef4444';
+          ctx.lineWidth = 1.6;
+          var lbl = status.unlocked ? 'UNVISITED' : ('LOCKED LV.' + status.reqLv + '+');
+          var bw = status.unlocked ? 74 : 94;
+          ctx.fillRect(px - bw * 0.5, badgeY - 9, bw, 17);
+          ctx.strokeRect(px - bw * 0.5, badgeY - 9, bw, 17);
+
+          /* Padlock Shackle + Body Icon */
+          var lx = px - bw * 0.5 + 10;
+          ctx.strokeStyle = status.unlocked ? '#fde68a' : '#fca5a5';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(lx, badgeY - 2.5, 3.0, Math.PI, 0, false); ctx.stroke();
+          ctx.fillStyle = status.unlocked ? '#f59e0b' : '#ef4444';
+          ctx.fillRect(lx - 3.6, badgeY - 2.2, 7.2, 5.8);
+
+          ctx.fillStyle = status.unlocked ? '#fde68a' : '#fecaca';
+          ctx.font = 'bold 8.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(lbl, px + 5, badgeY + 2.5);
+        });
+      } else {
+        /* Regional Zoom View: Sepia Fog-of-War Banner &Tint if viewing a locked/unvisited territory */
+        var viewReg = st.mapRegionId || (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+        var rStat = isRegionVisitedAndUnlocked(viewReg, ss, w);
+        if (!rStat.unlocked || !rStat.visited) {
+          ctx.fillStyle = !rStat.unlocked ? 'rgba(32, 24, 16, 0.46)' : 'rgba(54, 42, 26, 0.28)';
+          ctx.fillRect(0, 0, cw, ch);
+
+          var bannerW = Math.min(370, cw - 30);
+          var bx = (cw - bannerW) * 0.5;
+          var by = 14;
+          ctx.fillStyle = 'rgba(18, 12, 12, 0.94)';
+          ctx.strokeStyle = !rStat.unlocked ? '#ef4444' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.fillRect(bx, by, bannerW, 38);
+          ctx.strokeRect(bx, by, bannerW, 38);
+
+          ctx.fillStyle = !rStat.unlocked ? '#fecaca' : '#fde68a';
+          ctx.font = 'bold 11.5px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            !rStat.unlocked
+              ? ('TERRITORY LOCKED -- REQUIRES HERO LV. ' + rStat.reqLv + '+ (CURRENTLY LV. ' + rStat.heroLv + ')')
+              : 'FOG OF WAR -- UNVISITED TERRITORY (TRAVEL VIA WAYSHRINE OR BORDER GATE)',
+            cw * 0.5,
+            by + 16
+          );
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 9.5px sans-serif';
+          ctx.fillText('Explore & level up to lift the Fog of War and unlock Fast Travel.', cw * 0.5, by + 31);
+        }
+      }
+
+      ctx.restore();
+      return out;
+    };
+  }
+
+  /* ==========================================================================
+   * 7. OVERLAND STANDARD TREASURE CHEST GEAR RATE TUNED TO 25% (ZERO BAG BLOAT!)
+   * ========================================================================== */
+  function installTuned25PctOverlandChestLoot() {
+    var P2 = root.LFGPhase2NextGen;
+    if (!P2 || typeof P2.unsealOverlandTreasureChest !== 'function' || P2.__v11cChest25Patched) return;
+    P2.__v11cChest25Patched = true;
+
+    var origUnseal = P2.unsealOverlandTreasureChest;
+    var wrapChestUnseal = function (chest, rngOverride) {
+      var w = resolveWorld();
+      var ss = (w && w.saveStore) || resolveSaveStore();
+      if (!chest || !w || !ss || !ss.profile) return origUnseal.apply(this, arguments);
+
+      var bagBefore = Array.isArray(ss.profile.inventory) ? ss.profile.inventory.length : 0;
+      var roll = (typeof rngOverride === 'number') ? rngOverride : Math.random();
+      var res = origUnseal.call(P2, chest);
+      if (!res) return res;
+
+      /* Gilded Reliquary Coffers always drop Rare/Epic gear; standard Ironbound Chests roll 25% for wearable gear
+       * (while 100% keeping Gold, XP, Bell-Iron & First-Bell Amber materials!) */
+      if (!chest.isGilded && roll >= 0.25 && Array.isArray(ss.profile.inventory) && ss.profile.inventory.length > bagBefore) {
+        var removed = ss.profile.inventory[0];
+        if (removed && String(removed.id || '').indexOf('chest_arm_') === 0) {
+          ss.profile.inventory.shift();
+          /* Grant +1 bonus Cinder-Ash tempering flux when gear roll doesn't proc so every chest feels rewarding */
+          ss.profile.temperingFlux = (Number(ss.profile.temperingFlux) || 0) + 1;
+          ss.save();
+          var cid = ss.profile.activeClassId || 'ironclad_vanguard';
+          var lv = getActiveHeroLevel(ss);
+          var goldAmt = 35 + lv * 8;
+          var xpAmt = 48 + lv * 6;
+          showToast('Unsealed ' + chest.label + ': +' + goldAmt + 'g, +2 Bell-Iron, +1 First-Bell Amber, +1 Cinder-Ash (+' + xpAmt + ' XP)!');
+        }
+      }
+      return res;
+    };
+
+    P2.unsealOverlandTreasureChest = wrapChestUnseal;
+
+    /* Also intercept #context-action-pill & [F]/[E] chest opens so our 25% wrapper runs consistently */
+    if (typeof document !== 'undefined') {
+      var ctxPill = document.getElementById('context-action-pill');
+      if (ctxPill && !ctxPill.__v11cChestIntercepted) {
+        ctxPill.__v11cChestIntercepted = true;
+        ctxPill.addEventListener('click', function (ev) {
+          var wNow = resolveWorld();
+          var nearC = P2.state && P2.state.nearChest;
+          if (wNow && wNow.zone === 'CAMP' && !wNow.inCombat && nearC && Date.now() >= (nearC.respawnAtMs || 0)) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            P2.state.nearChest = null;
+            wrapChestUnseal(nearC);
+          }
+        }, true);
+      }
+    }
+  }
+
+  /* ==========================================================================
+   * 8. BOOT & RENDER-LOOP INTEGRATION
+   * ========================================================================== */
+  function bootStep11cTomeAndUiPolish() {
+    injectStep11cStyles();
+    installBestiaryKillTracker();
+    installMapFogOfWarAndLockOverlay();
+    installTuned25PctOverlandChestLoot();
+    syncUnifiedAdventurersTomeDrawer();
+    upgradeSettingsSixTabsAndLv50VeteranGate();
+
+    if (typeof document !== 'undefined' && !document.__v11cClicksBound) {
+      document.__v11cClicksBound = true;
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#bestiary-open-btn')) {
+          setTimeout(renderFullSixLandsMonsterBestiary, 20);
+        }
+        if (t.closest('#settings-open-btn, #pg-open-settings-btn, #v100-pg-top-set-btn')) {
+          setTimeout(upgradeSettingsSixTabsAndLv50VeteranGate, 20);
+        }
+        if (t.closest('#menu-toggle-btn')) {
+          setTimeout(syncUnifiedAdventurersTomeDrawer, 10);
+        }
+        if (t.closest('#armory-open-btn, [data-inspectbag], [data-inspectid], #gd-tab-bag-btn, #gd-tab-vault-btn')) {
+          setTimeout(syncDistinctGearArtworkInArmory, 30);
+        }
+      }, true);
+    }
+
+    var WorldMod = root.LFGWorld;
+    var GWM = WorldMod && (WorldMod.GothicWorldManager || WorldMod.WorldSceneManager);
+    if (GWM && GWM.prototype && !GWM.prototype.__v11cRenderHooked) {
+      GWM.prototype.__v11cRenderHooked = true;
+      var prevRf = GWM.prototype.renderFrame;
+      var lastUiTick = 0;
+      GWM.prototype.renderFrame = function () {
+        var out = prevRf.apply(this, arguments);
+        var now = Date.now();
+        if (now - lastUiTick >= 260) {
+          lastUiTick = now;
+          installMapFogOfWarAndLockOverlay();
+          syncUnifiedAdventurersTomeDrawer();
+          upgradeSettingsSixTabsAndLv50VeteranGate();
+          syncDistinctGearArtworkInArmory();
+        }
+        return out;
+      };
+    }
+  }
+
+  root.LFGTomeUi11C = {
+    version: '1.1.2-STEP11C',
+    FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
+    REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
+    state: s11c,
+    resolveItemVisualKind: resolveItemVisualKind,
+    getDistinctGearArtworkDataUrl: getDistinctGearArtworkDataUrl,
+    isRegionVisitedAndUnlocked: isRegionVisitedAndUnlocked,
+    syncUnifiedAdventurersTomeDrawer: syncUnifiedAdventurersTomeDrawer,
+    upgradeSettingsSixTabsAndLv50VeteranGate: upgradeSettingsSixTabsAndLv50VeteranGate,
+    renderFullSixLandsMonsterBestiary: renderFullSixLandsMonsterBestiary,
+    syncDistinctGearArtworkInArmory: syncDistinctGearArtworkInArmory
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      root.addEventListener('DOMContentLoaded', function () {
+        setTimeout(bootStep11cTomeAndUiPolish, 125);
+      });
+    } else {
+      setTimeout(bootStep11cTomeAndUiPolish, 125);
+    }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -19,7 +19,7 @@
  * 2. Earned Rarity Ladder, ~8% Overland Drop Rate, 3x Shards & Sovereign Seals:
  *    - ~8% overland gear drop rate (strictly for your active hero class!) paired
  *      with 3x Relic Shard deconstruct yields (+75 Green/Blue, +105 Epic Purple)
- *      and 3x salvage materials/gold so crafting & Relic Codex stay balanced.
+ *      and 3x salvage materials/gold so crafting & Set Collection stay balanced.
  *    - Overland Gear Only can be rarity-upgraded with standard Forge materials,
  *      gated by Hero Level (Lv.15+ Blue, Lv.35+ Purple, Lv.50 Gold).
  *    - Dungeon & Trial Boss Drops lock rarity to content difficulty:
@@ -936,7 +936,7 @@
           return { ok: false, reason: 'Traveler ragtag linen yields 0 Relic Shards.' };
         }
 
-        /* Log into Relic Codex before deconstructing */
+        /* Log into Set Collection before deconstructing */
         if (it.setId) {
           if (!p.relicCodex[it.setId]) p.relicCodex[it.setId] = {};
           var sl = String(it.slot || (it.weaponId ? 'WEAPON' : 'CHEST')).toUpperCase();
@@ -1326,7 +1326,7 @@
           var res = Hyb.reconstructItemFromRelicCodex(b.getAttribute('data-s10crecon'), b.getAttribute('data-sl'));
           if (res && res.ok && res.item) {
             res.item.astralRank = getCurrentHeroAstralCapRank(ss);
-            res.item.originPlace = 'Relic Codex Reconstruction';
+            res.item.originPlace = 'Set Collection Reconstruction';
             ss.save();
             showToast('Reconstructed [' + (res.item.itemName || res.item.name) + '] (-' + res.cost + ' Relic Shards)!');
             render52SetRelicCodexModal();
@@ -1517,7 +1517,7 @@
     scrubOpenWorldEntranceNames();
     installEconomyAndSaveStoreHooks();
 
-    /* Override Hybrid's 12-set Relic Codex modal opener with our 52-Set Codex modal! */
+    /* Override Hybrid's 12-set Set Collection modal opener with our 52-Set Codex modal! */
     if (root.LFGHybridEso) {
       root.LFGHybridEso.openRelicCodexModal = render52SetRelicCodexModal;
     }
@@ -1545,11 +1545,29 @@
       var lastCheck = 0;
       GWM.prototype.renderFrame = function () {
         var out = prevRf.apply(this, arguments);
-        var now = Date.now();
-        if (now - lastCheck >= 110) {
-          lastCheck = now;
-          scrubOpenWorldEntranceNames();
-          enhanceArmoryInspectorStatsAndPlainEnglish();
+         var now = Date.now();
+ if (now - lastCheck >= 220) {
+ lastCheck = now;
+ if (!s10c.__entrancesScrubbedOnce) {
+   s10c.__entrancesScrubbedOnce = true;
+   scrubOpenWorldEntranceNames();
+ }
+ var gdEl = typeof document !== 'undefined' ? document.getElementById('gear-drawer') : null;
+ if (gdEl && gdEl.classList.contains('open')) {
+   var eqBox = document.getElementById('gd-equipped-slots');
+   var bgBox = document.getElementById('gd-bag-list');
+   var inBox = document.getElementById('gd-inspector-card');
+   var armSig = [
+     s10c.lastInspectedItemId || '',
+     eqBox ? eqBox.children.length : 0,
+     bgBox ? bgBox.children.length : 0,
+     inBox ? (inBox.textContent || '').slice(0, 64) : ''
+   ].join('|');
+   if (armSig !== s10c.__lastArmoryDomSig) {
+     s10c.__lastArmoryDomSig = armSig;
+     enhanceArmoryInspectorStatsAndPlainEnglish();
+   }
+ }
           /* Scrub any raw D-12 / C-01 / GT-01 text on #context-action-pill or #compass-track-inner */
           if (typeof document !== 'undefined') {
             ['context-action-pill', 'compass-track-inner', 'focused-quest-pill'].forEach(function (id) {
@@ -1566,7 +1584,7 @@
   }
 
   root.LFGGearSets52 = {
-    version: '1.0.8-STEP10C',
+    version: '1.1.2-STEP11C',
     ALL_52_ROLE_SETS: ALL_52_ROLE_SETS,
     SETS_52_MAP: SETS_52_MAP,
     CLEAN_PLACE_NAMES: CLEAN_PLACE_NAMES,

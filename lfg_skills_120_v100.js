@@ -1156,23 +1156,50 @@
  }
 
  function assignLineProgressionLevels(Eng, skillIds) {
- var stdIdx = 0;
- var ultIdx = 0;
- for (var i = 0; i < skillIds.length; i++) {
- var sk = Eng.SKILL_MAP.get(skillIds[i]);
- if (!sk) continue;
- if (sk.isUltimate) {
- if (!sk.recUnlockLv) {
- sk.recUnlockLv = ULTIMATE_LADDER_LVS[Math.min(ultIdx, ULTIMATE_LADDER_LVS.length - 1)];
- }
- ultIdx++;
- } else {
- if (!sk.recUnlockLv) {
- sk.recUnlockLv = STANDARD_LADDER_LVS[Math.min(stdIdx, STANDARD_LADDER_LVS.length - 1)];
- }
- stdIdx++;
- }
- }
+  var stdIdx = 0;
+  var ultIdx = 0;
+  for (var i = 0; i < skillIds.length; i++) {
+    var sk = Eng.SKILL_MAP.get(skillIds[i]);
+    if (!sk) continue;
+    var isTankPool = (sk.classId === 'ironclad_vanguard' || sk.weaponId === 'sword_shield' || sk.weaponId === 'defense_iron_rod');
+    if (sk.isUltimate) {
+      if (!sk.recUnlockLv) {
+        sk.recUnlockLv = ULTIMATE_LADDER_LVS[Math.min(ultIdx, ULTIMATE_LADDER_LVS.length - 1)];
+      }
+      if (isTankPool) {
+        sk.__v11bHardTaunt = true;
+        sk.threatMult = Math.max(5.0, Number(sk.threatMult) || 5.0);
+      }
+      ultIdx++;
+    } else {
+      if (!sk.recUnlockLv) {
+        sk.recUnlockLv = STANDARD_LADDER_LVS[Math.min(stdIdx, STANDARD_LADDER_LVS.length - 1)];
+      }
+      /* STEP 11B: Guarantee Lv. 1 Opening Tank Taunt on Class Slot 1, Sword & Shield Slot 1, and Defense Iron Rod Slot 1! */
+      if (isTankPool) {
+        if (stdIdx === 0) {
+          sk.recUnlockLv = 1;
+          sk.unlockLevel = 1;
+          sk.minLevel = 1;
+          sk.__v11bHardTaunt = true;
+          sk.threatMult = Math.max(4.2, Number(sk.threatMult) || 4.2);
+          sk.postureBreak = Math.max(20, Number(sk.postureBreak) || 20);
+          if (String(sk.desc || '').toLowerCase().indexOf('taunt') === -1) {
+            sk.desc = '[Lv.1 Opening Taunt] Taunts target & nearby foes for 15s (4.2x Aggro). ' + (sk.desc || '');
+          }
+        } else if (stdIdx === 1 || stdIdx === 3 || stdIdx === 5) {
+          sk.__v11bHardTaunt = true;
+          sk.threatMult = Math.max(3.6, Number(sk.threatMult) || 3.6);
+          if (String(sk.desc || '').toLowerCase().indexOf('taunt') === -1) {
+            sk.desc = (sk.desc || '') + ' Forces 15s Taunt & 3.6x Tank Aggro.';
+          }
+        } else {
+          sk.threatMult = Math.max(2.2, Number(sk.threatMult) || 2.2);
+        }
+      }
+      stdIdx++;
+    }
+  }
  }
 
  function registerExpanded120SkillCatalog() {
@@ -1954,19 +1981,82 @@
  };
  }
 
- var origCast = CWP.castSkill;
- CWP.castSkill = function (hero, skillId, opts) {
- var h = hero || (this.getLocalHero ? this.getLocalHero() : null);
- if (h && skillId) {
- var baseSk = Eng.SKILL_MAP && Eng.SKILL_MAP.get(skillId);
- if (baseSk && baseSk.isV9cCustomSkill) {
- var effSk = (this.getEffectiveSkillForHero ? this.getEffectiveSkillForHero(h, skillId) : null) || baseSk;
- return executeV9cWeaponSkillInWorld(this, h, Object.assign({}, baseSk, effSk), opts || {});
- }
- }
- return origCast.apply(this, arguments);
- };
- }
+ var applyAuthoritativeTankTauntToEnemy = function (enemy, tankHero, threatBoost, durSec) {
+      if (!enemy || enemy.hp <= 0 || !tankHero) return;
+      var hid = tankHero.id || 'local_hero';
+      var baseAdd = Math.max(320, Math.round((Number(tankHero.atk) || 55) * (threatBoost || 4.0) * 6.5));
+      if (!enemy.threat || typeof enemy.threat !== 'object') enemy.threat = {};
+      if (!enemy.threatTable || typeof enemy.threatTable !== 'object') enemy.threatTable = {};
+      enemy.threat[hid] = (Number(enemy.threat[hid]) || 0) + baseAdd;
+      enemy.threatTable[hid] = enemy.threat[hid];
+      enemy.aggroTargetId = hid;
+      enemy.targetHeroId = hid;
+      enemy.__v11bTauntedById = hid;
+      enemy.__v11bTauntedUntilMs = Date.now() + Math.round((durSec || 15) * 1000);
+      if (enemy.abnormalStatuses && typeof enemy.abnormalStatuses === 'object') {
+        enemy.abnormalStatuses.TAUNTED = { code: 'TAUNTED', stacks: 1, remaining: durSec || 15, sourceId: hid };
+      }
+      if (Array.isArray(enemy.statuses)) {
+        var ex = enemy.statuses.find(function (s) { return s && (s.code === 'TAUNTED' || s.id === 'TAUNTED'); });
+        if (ex) { ex.remaining = durSec || 15; ex.sourceId = hid; }
+        else { enemy.statuses.push({ code: 'TAUNTED', id: 'TAUNTED', remaining: durSec || 15, sourceId: hid }); }
+      } else if (enemy.statuses && typeof enemy.statuses === 'object') {
+        enemy.statuses.TAUNTED = { code: 'TAUNTED', remaining: durSec || 15, sourceId: hid };
+      }
+    };
+
+    if (typeof CWP.performPrimaryAction === 'function' && !CWP.__v11bTankSwingThreatHooked) {
+      CWP.__v11bTankSwingThreatHooked = true;
+      var prevTankPrim = CWP.performPrimaryAction;
+      CWP.performPrimaryAction = function (heroArg, isAuto) {
+        var outP = prevTankPrim.apply(this, arguments);
+        var h = heroArg || (this.getLocalHero ? this.getLocalHero() : null);
+        if (h && h.classId === 'ironclad_vanguard' && Array.isArray(this.enemies)) {
+          var hid = h.id || 'local_hero';
+          var swingThreat = Math.max(95, Math.round((Number(h.atk) || 50) * 2.5));
+          for (var i = 0; i < this.enemies.length; i++) {
+            var en = this.enemies[i];
+            if (!en || en.hp <= 0) continue;
+            if (Math.hypot((en.x || 0) - (h.x || 0), (en.z || 0) - (h.z || 0)) <= 4.6) {
+              if (!en.threat) en.threat = {};
+              if (!en.threatTable) en.threatTable = {};
+              en.threat[hid] = (Number(en.threat[hid]) || 0) + swingThreat;
+              en.threatTable[hid] = en.threat[hid];
+            }
+          }
+        }
+        return outP;
+      };
+    }
+
+    var origCast = CWP.castSkill;
+    CWP.castSkill = function (hero, skillId, opts) {
+      var h = hero || (this.getLocalHero ? this.getLocalHero() : null);
+      var baseSk = (h && skillId && Eng.SKILL_MAP) ? Eng.SKILL_MAP.get(skillId) : null;
+      var castRes;
+      if (baseSk && baseSk.isV9cCustomSkill) {
+        var effSk = (this.getEffectiveSkillForHero ? this.getEffectiveSkillForHero(h, skillId) : null) || baseSk;
+        castRes = executeV9cWeaponSkillInWorld(this, h, Object.assign({}, baseSk, effSk), opts || {});
+      } else {
+        castRes = origCast.apply(this, arguments);
+      }
+      if (baseSk && h && h.classId === 'ironclad_vanguard' && (baseSk.__v11bHardTaunt || /taunt|warcry|roar/i.test(String(baseSk.desc || '') + ' ' + String(baseSk.displayName || '')) || Number(baseSk.threatMult) >= 2.8)) {
+        var tauntRad = (/nearby|pull|vacuum|cone|aoe/i.test(String(baseSk.desc || '')) || baseSk.isUltimate) ? 10.5 : 6.5;
+        var lockedId = this.hardLockedEnemyId || this.selectedUnitId;
+        if (Array.isArray(this.enemies)) {
+          for (var ti = 0; ti < this.enemies.length; ti++) {
+            var te = this.enemies[ti];
+            if (!te || te.hp <= 0) continue;
+            var dTe = Math.hypot((te.x || 0) - (h.x || 0), (te.z || 0) - (h.z || 0));
+            if (te.id === lockedId || dTe <= tauntRad) {
+              applyAuthoritativeTankTauntToEnemy(te, h, Number(baseSk.threatMult) || 4.0, 15);
+            }
+          }
+        }
+      }
+      return castRes;
+    };
+  }
  }
 
  /* ==========================================================================
@@ -2072,22 +2162,72 @@
  }
 
  function inferSkillArchetypeBadge(sk, isClassSkill) {
- if (sk.archetypeTag) return sk.archetypeTag;
- var txt = (String(sk.displayName || '') + ' ' + String(sk.desc || '')).toLowerCase();
- if (sk.isUltimate) return 'ULTIMATE';
- if (sk.classId === 'sanctum_cleric') {
- if (/cleanse|purif/.test(txt)) return 'CLEANSE / MEND';
- if (/dome|barrier|ward|shield/.test(txt)) return 'SANCTUARY WARD';
- if (/tether|beam|single|lowest/.test(txt)) return 'CLUTCH TRIAGE';
- return 'PARTY HEAL';
+  if (!sk) return 'SKILL';
+  var txt = (String(sk.displayName || '') + ' ' + String(sk.desc || '')).toLowerCase();
+  var isCleric = (sk.classId === 'sanctum_cleric' || sk.weaponId === 'healing_staff' || sk.weaponId === 'healing_rod');
+  var hasTaunt = (!!sk.__v11bHardTaunt || /taunt|roar|warcry/.test(txt) || Number(sk.threatMult) >= 2.8);
+  var hasPull = (/pull|grapple|chain|vacuum|reel/.test(txt));
+  if (hasTaunt && hasPull) return 'AOE PULL + TAUNT 15S';
+  if (hasTaunt) return 'TAUNT 15S & HIGH AGGRO';
+  if (sk.isUltimate) {
+    if (isCleric) return 'ULTIMATE: PARTY SANCTUARY';
+    if (sk.classId === 'ironclad_vanguard' || sk.weaponId === 'sword_shield' || sk.weaponId === 'defense_iron_rod') return 'ULTIMATE: AEGIS + TAUNT';
+    return 'ULTIMATE BURST';
+  }
+  if (isCleric) {
+    if (/cleanse|purif/.test(txt)) return 'CLEANSE / MEND';
+    if (/dome|barrier|ward|shield/.test(txt)) return 'SANCTUARY WARD';
+    if (/tether|beam|single|lowest/.test(txt)) return 'CLUTCH TRIAGE';
+    return 'PARTY HEAL';
+  }
+  if (hasPull) return 'AOE PULL';
+  if (/ward|shield|bulwark|bastion|guard/.test(txt) || Number(sk.shieldRatio) > 0) return 'SHIELD WARD';
+  if (Number(sk.postureBreak) >= 18 || /posture|stagger|interrupt/.test(txt)) {
+    return '+' + Math.max(18, Number(sk.postureBreak) || 22) + ' POSTURE BREAK';
+  }
+  if (/leap|vault|charge|dash|blink|step/.test(txt)) return 'GAP-CLOSER';
+  if (/bleed|venom|burn|poison|dot/.test(txt)) return 'AFFLICTION DOT';
+  if (/cone|cyclone|aoe|storm|meteor|wall/.test(txt)) return 'AOE CLEAVE';
+  if (sk.archetypeTag) return String(sk.archetypeTag).replace(/_/g, ' ');
+  return isClassSkill ? 'CLASS STRIKE' : 'WEAPON ART';
  }
- if (/pull|grapple|chain|vacuum/.test(txt)) return 'AOE PULL';
- if (/taunt|threat|roar|horn/.test(txt)) return 'TAUNT / AGGRO';
- if (/leap|vault|charge|dash|blink|step/.test(txt)) return 'GAP-CLOSER';
- if (/ward|shield|bulwark|bastion|guard/.test(txt)) return 'DEFENSIVE WARD';
- if (/bleed|venom|burn|poison|dot/.test(txt)) return 'AFFLICTION DOT';
- if (/cone|cyclone|aoe|storm|meteor|wall/.test(txt)) return 'AOE CLEAVE';
- return isClassSkill ? 'CLASS STRIKE' : 'WEAPON ART';
+
+ function buildMechanicTagsHtml(sk) {
+  if (!sk) return '';
+  var tags = [];
+  var d = (String(sk.displayName || '') + ' ' + String(sk.desc || '')).toLowerCase();
+  var isCleric = (sk.classId === 'sanctum_cleric' || sk.weaponId === 'healing_staff' || sk.weaponId === 'healing_rod');
+  var isTankLine = (sk.classId === 'ironclad_vanguard' || sk.weaponId === 'sword_shield' || sk.weaponId === 'defense_iron_rod');
+  var hasTaunt = (!!sk.__v11bHardTaunt || /taunt|warcry|roar/.test(d) || Number(sk.threatMult) >= 2.8);
+  var hasPull = (/pull|vacuum|grapple|chain|reel/.test(d));
+
+  if (hasTaunt) {
+    tags.push({ txt: 'TAUNT 15s', bg: 'rgba(153,27,27,0.88)', bd: '#f87171', col: '#fef2f2' });
+  } else if (isTankLine && (Number(sk.threatMult) >= 1.8 || sk.isUltimate)) {
+    tags.push({ txt: 'HIGH AGGRO (' + (Number(sk.threatMult) || 2.5).toFixed(1) + 'x)', bg: 'rgba(124,45,18,0.85)', bd: '#fb923c', col: '#ffedd5' });
+  }
+  if (hasPull) {
+    tags.push({ txt: 'AOE PULL', bg: 'rgba(113,63,18,0.85)', bd: '#facc15', col: '#fef9c3' });
+  }
+  var pbVal = Number(sk.postureBreak) || (/posture|stagger/.test(d) ? 22 : 0);
+  if (pbVal >= 16 && !isCleric) {
+    tags.push({ txt: '+' + pbVal + ' POSTURE', bg: 'rgba(120,53,15,0.82)', bd: '#fbbf24', col: '#fde68a' });
+  }
+  if (Number(sk.shieldRatio) > 0 || /barrier|ward|shield|bulwark/.test(d)) {
+    tags.push({ txt: 'SHIELD WARD', bg: 'rgba(30,58,138,0.85)', bd: '#60a5fa', col: '#dbeafe' });
+  }
+  if (isCleric || Number(sk.healRatio) > 0 || /heal|mend/.test(d)) {
+    tags.push({ txt: isCleric ? 'HEAL (0.0 DMG)' : 'SELF MEND', bg: 'rgba(6,95,70,0.88)', bd: '#34d399', col: '#ecfdf5' });
+  }
+  if (/cleanse|purif/.test(d)) {
+    tags.push({ txt: 'CLEANSE', bg: 'rgba(13,148,136,0.82)', bd: '#5eead4', col: '#f0fdfa' });
+  }
+  if (/interrupt|stagger|stun/.test(d)) {
+    tags.push({ txt: 'INTERRUPT', bg: 'rgba(88,28,135,0.85)', bd: '#c084fc', col: '#f3e8ff' });
+  }
+  return tags.slice(0, 3).map(function (t) {
+    return '<span style="display:inline-block;padding:1px 6px;border-radius:5px;font-size:8.3px;font-weight:900;letter-spacing:0.3px;background:' + t.bg + ';border:1px solid ' + t.bd + ';color:' + t.col + ';">[' + esc(t.txt) + ']</span>';
+  }).join(' ');
  }
 
  function ensureDedicatedTomeContainers() {
@@ -2142,12 +2282,20 @@
  var eqWpnId = getActiveEquippedWeaponId(ss, hero, cid);
  var wpnDef = Eng.WEAPON_MAP.get(eqWpnId);
  var hasRealWpn = !!(eqWpnId && eqWpnId !== 'bare_fists' && wpnDef);
- var allowedWpns = cls.allowedWeaponTypes || cls.allowedWeapons || ['sword_shield'];
- var previewWpnId = hasRealWpn ? eqWpnId : allowedWpns[0];
- var previewWpnDef = Eng.WEAPON_MAP.get(previewWpnId);
+ var allowedWpns = (cls.allowedWeaponTypes || cls.allowedWeapons || ['sword_shield']).slice(0, 2);
+ var wpn1Id = allowedWpns[0] || 'sword_shield';
+ var wpn2Id = allowedWpns[1] || '';
+ var wpn1Def = Eng.WEAPON_MAP.get(wpn1Id);
+ var wpn2Def = wpn2Id ? Eng.WEAPON_MAP.get(wpn2Id) : null;
 
  var classIds = (cls.classSkillPool || cls.classBarSkills || []).slice();
- var weaponIds = (previewWpnDef && (previewWpnDef.weaponSkillPool || previewWpnDef.weaponBarSkills || [])).slice() || [];
+ var wpn1Ids = (wpn1Def && (wpn1Def.weaponSkillPool || wpn1Def.weaponBarSkills || [])).slice() || [];
+ var wpn2Ids = (wpn2Def && (wpn2Def.weaponSkillPool || wpn2Def.weaponBarSkills || [])).slice() || [];
+ var weaponIds = wpn1Ids.concat(wpn2Ids);
+ var wpnOwnerBySkill = {};
+ wpn1Ids.forEach(function (id) { wpnOwnerBySkill[id] = wpn1Id; });
+ wpn2Ids.forEach(function (id) { wpnOwnerBySkill[id] = wpn2Id; });
+
  var bar1Arr = cp.bar1Skills || [null, null, null, null, null];
  var bar2Arr = cp.bar2Skills || [null, null, null, null, null];
  var curBarArr = (actBar === 2) ? bar2Arr : bar1Arr;
@@ -2158,12 +2306,18 @@
  spEl.textContent = (cp.unspentSkillPoints || 0) + ' Morph SP | ' + (cp.unspentAttributePoints || 0) + ' Attr Pts';
  }
 
+ var all30Ids = classIds.concat(wpn1Ids).concat(wpn2Ids);
  var catCounts = {
- ALL: classIds.length + weaponIds.length,
+ ALL: all30Ids.length,
  CLASS: classIds.length,
- WEAPON: weaponIds.length,
- ULT: classIds.concat(weaponIds).filter(function (id) { var s = Eng.SKILL_MAP.get(id); return !!(s && s.isUltimate); }).length
+ WPN1: wpn1Ids.length,
+ WPN2: wpn2Ids.length,
+ ULT: all30Ids.filter(function (id) { var s = Eng.SKILL_MAP.get(id); return !!(s && s.isUltimate); }).length
  };
+ if (s9cState.tomeCategoryFilter === 'WEAPON') s9cState.tomeCategoryFilter = hasRealWpn && eqWpnId === wpn2Id ? 'WPN2' : 'WPN1';
+
+ var wpn1Name = wpn1Def ? wpn1Def.displayName : 'Primary Weapon';
+ var wpn2Name = wpn2Def ? wpn2Def.displayName : 'Alternate Weapon';
 
  slotsBox.innerHTML =
  '<div class="v100-sk-bar-tabs">' +
@@ -2177,7 +2331,7 @@
  '</button>' +
  '</div>' +
  '<div style="font-size:9.6px;color:#fde68a;background:rgba(120,53,15,0.30);border:1px solid rgba(250,204,21,0.42);border-radius:7px;padding:4px 8px;">' +
- '<strong>Free-Mix Dual Bars + Skill Weaving:</strong> Mix any of your <strong>' + classIds.length + ' ' + esc(cls.displayName) + ' Class Skills</strong> &amp; <strong>' + weaponIds.length + ' ' + esc(previewWpnDef ? previewWpnDef.displayName : 'Weapon') + ' Skills</strong> across <strong>Bar 1</strong> and <strong>Bar 2</strong>! Press a gold-lit skill right after a basic swing for <strong>' + (isCleric ? '+15% Mend &amp; +4 Magicka (0.0 Enemy Dmg)' : '+15% Power &amp; +4 Resource') + '</strong>.' +
+ '<strong>30-Skill Arsenal + Free-Mix Dual Bars:</strong> Browse all <strong>' + classIds.length + ' ' + esc(cls.displayName) + ' Class Skills</strong>, <strong>' + wpn1Ids.length + ' ' + esc(wpn1Name) + ' Skills</strong>' + (wpn2Def ? (', and <strong>' + wpn2Ids.length + ' ' + esc(wpn2Name) + ' Skills</strong>') : '') + '! Press a gold-lit skill right after a basic swing for <strong>' + (isCleric ? '+15% Mend &amp; +4 Magicka (0.0 Enemy Dmg)' : '+15% Power &amp; +4 Resource') + '</strong>.' +
  '</div>' +
  '<div class="v100-sk-5slot-grid">' +
  [0, 1, 2, 3, 4].map(function (idx) {
@@ -2199,14 +2353,17 @@
  '<span style="font-size:9.8px;color:#93c5fd;font-weight:800;">Show:</span>' +
  [
  { id: 'ALL', lbl: 'All (' + catCounts.ALL + ')' },
- { id: 'CLASS', lbl: cls.displayName + ' Class (' + catCounts.CLASS + ')' },
- { id: 'WEAPON', lbl: (previewWpnDef ? previewWpnDef.displayName : 'Weapon') + ' (' + catCounts.WEAPON + ')' },
+ { id: 'CLASS', lbl: cls.displayName + ' (' + catCounts.CLASS + ')' },
+ { id: 'WPN1', lbl: wpn1Name + (eqWpnId === wpn1Id ? ' [Equipped]' : '') + ' (' + catCounts.WPN1 + ')' }
+ ].concat(wpn2Def ? [
+ { id: 'WPN2', lbl: wpn2Name + (eqWpnId === wpn2Id ? ' [Equipped]' : '') + ' (' + catCounts.WPN2 + ')' }
+ ] : []).concat([
  { id: 'ULT', lbl: 'Ultimates (' + catCounts.ULT + ')' }
- ].map(function (f) {
+ ]).map(function (f) {
  var act = (s9cState.tomeCategoryFilter === f.id);
  return '<button type="button" class="btn' + (act ? ' primary' : '') + '" data-v9ccat="' + f.id + '" style="padding:3px 8px;font-size:9.5px;">' + esc(f.lbl) + '</button>';
  }).join('') +
- (!hasRealWpn ? '<span style="font-size:8.9px;color:#fca5a5;margin-left:auto;">Complete MSQ-01 to equip your first weapon!</span>' : '') +
+ (!hasRealWpn ? '<span style="font-size:8.9px;color:#fca5a5;margin-left:auto;">Complete &quot;Road to Ashenhold&quot; to equip your first weapon!</span>' : '') +
  '</div>';
 
  slotsBox.querySelectorAll('[data-v9cpickbar]').forEach(function (b) {
@@ -2248,7 +2405,8 @@
  var sk = Eng.SKILL_MAP.get(sid);
  if (!sk) return false;
  if (s9cState.tomeCategoryFilter === 'CLASS') return !!classLookup[sid];
- if (s9cState.tomeCategoryFilter === 'WEAPON') return !classLookup[sid];
+ if (s9cState.tomeCategoryFilter === 'WPN1') return wpnOwnerBySkill[sid] === wpn1Id;
+ if (s9cState.tomeCategoryFilter === 'WPN2') return wpnOwnerBySkill[sid] === wpn2Id;
  if (s9cState.tomeCategoryFilter === 'ULT') return !!sk.isUltimate;
  return true;
  });
@@ -2295,14 +2453,18 @@
  actHtml += '<div style="width:100%;font-size:8.6px;color:#64748b;margin-top:2px;">Rank IV Morphs: ' + esc(preMorphs) + '</div>';
  }
  } else {
+ var cardWpnId = wpnOwnerBySkill[sid] || baseSk.weaponId || '';
+ var cardWpnDef = cardWpnId ? Eng.WEAPON_MAP.get(cardWpnId) : null;
+ var cardWpnName = cardWpnDef ? cardWpnDef.displayName : 'Weapon';
  var canUnlock = (isClsSk || hasRealWpn) && !w.inCombat;
  var lockLbl = (!isClsSk && !hasRealWpn)
- ? ('Equip ' + (previewWpnDef ? previewWpnDef.displayName : 'Weapon') + ' First')
+ ? ('Equip ' + cardWpnName + ' First')
  : ('Claim Lv.' + reqLv + ' Skill (Free)');
  actHtml = '<button type="button" class="btn primary" data-v9cunlock="' + esc(sid) + '"' + (!canUnlock ? ' disabled' : '') + '>' + esc(lockLbl) + '</button>';
  }
- } else if (!isClsSk && !hasRealWpn) {
- actHtml = '<span style="font-size:9.4px;color:#fca5a5;">Unlocked -- Equip ' + esc(previewWpnDef ? previewWpnDef.displayName : 'Weapon') + ' to slot</span>';
+ } else if (!isClsSk && eqWpnId !== (wpnOwnerBySkill[sid] || baseSk.weaponId || '')) {
+ var reqWDef = Eng.WEAPON_MAP.get(wpnOwnerBySkill[sid] || baseSk.weaponId || '');
+ actHtml = '<span style="font-size:9.4px;color:#93c5fd;">Unlocked -- Equip <strong>' + esc(reqWDef ? reqWDef.displayName : 'Weapon') + '</strong> in Gear to slot on Bar ' + actBar + '</span>';
  } else {
  var slotBtns = baseSk.isUltimate
  ? '<button type="button" class="btn' + (curBarArr[4] === sid ? ' primary' : '') + '" data-v9cslot="' + esc(sid) + '" data-idx="4">' +
@@ -2349,9 +2511,10 @@
  '</div>' +
  '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">' +
  '<span class="v100-sk-origin-pill ' + (baseSk.isUltimate ? 'ult' : (isClsSk ? 'cls' : 'wpn')) + '">' +
- (isClsSk ? 'CLASS SKILL' : esc((previewWpnDef ? previewWpnDef.displayName : 'WEAPON').toUpperCase())) +
+ (isClsSk ? 'CLASS SKILL' : esc(((Eng.WEAPON_MAP.get(wpnOwnerBySkill[sid] || baseSk.weaponId || '') || {}).displayName || 'WEAPON').toUpperCase())) +
  '</span>' +
- '<span class="pill" style="padding:1px 6px;font-size:8.4px;color:#e2e8f0;">' + esc(archBadge) + '</span>' +
+ '<span class="pill" style="padding:1px 6px;font-size:8.4px;color:#fde68a;border-color:rgba(250,204,21,0.45);">' + esc(archBadge) + '</span>' +
+ buildMechanicTagsHtml(baseSk) +
  '<span style="font-size:8.7px;color:#93c5fd;margin-left:auto;">' + esc(metaLine) + '</span>' +
  '</div>' +
  '<div style="font-size:9.7px;color:#cbd5e1;line-height:1.34;">' + esc(eff.desc || baseSk.desc || 'Signature Six Lands combat ability.') + '</div>' +
@@ -2461,7 +2624,7 @@
  }
 
  root.LFGSkills120 = {
- version: '1.0.6-STEP10A',
+ version: '1.1.1-STEP11B',
  NEW_WEAPON_SKILLS_V9C: NEW_WEAPON_SKILLS_V9C,
  STANDARD_LADDER_LVS: STANDARD_LADDER_LVS,
  ULTIMATE_LADDER_LVS: ULTIMATE_LADDER_LVS,

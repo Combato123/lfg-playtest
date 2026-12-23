@@ -306,7 +306,27 @@
       '}',
       '#v100-heraldic-lock-banner.active { display: block; }',
 
-      /* 1I. Bright Crimson-Red [X Close] Buttons Everywhere Across All Modals & Drawers! */
+      
+ /* 1J. Live Sub-Zone / Territory Location Plate (Between [Gear|Skills|Tome] & Right Vertical Skill Rail!) */
+ '#v11b-subzone-location-plate {',
+ '  position: fixed; top: calc(40px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));',
+ '  z-index: 7; pointer-events: none; display: none; flex-direction: column; align-items: flex-end; gap: 1px;',
+ '  background: linear-gradient(175deg, rgba(20, 16, 34, 0.90), rgba(10, 8, 18, 0.93));',
+ '  border: 1px solid rgba(212, 175, 55, 0.58); border-right: 3px solid #f59e0b;',
+ '  border-radius: 8px; padding: 3px 9px; max-width: min(225px, 42vw);',
+ '  box-shadow: 0 3px 10px rgba(0,0,0,0.78);',
+ '}',
+ '#v11b-subzone-location-plate.active { display: flex; }',
+ '#v11b-sz-region { font-size: 8.1px; font-weight: 800; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.45px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }',
+ '#v11b-sz-landmark { font-family: "Cinzel", Georgia, serif; font-size: 10.1px; font-weight: 800; color: #fef08a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }',
+
+ /* 1K. Foldable & Notch Safe-Area Insets (iPhone Duo, Galaxy Z Fold 8, Z TriFold, iOS Dynamic Island) */
+ '#top-right-utils { top: calc(7px + env(safe-area-inset-top, 0px)) !important; right: calc(12px + env(safe-area-inset-right, 0px)) !important; }',
+ '#joystick-zone { left: calc(14px + env(safe-area-inset-left, 0px)) !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; }',
+ 'body:not(.desktop-mmo-hud) #right-vertical-skill-rail { right: calc(10px + env(safe-area-inset-right, 0px)) !important; top: 57% !important; }',
+ '#player-vitals-card.v100-eso-vitals-ready { bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; }',
+
+ /* 1I. Bright Crimson-Red [X Close] Buttons Everywhere Across All Modals & Drawers! */
       '[data-closemodal], #gd-close-btn, #v090-qm-close-btn, .v100-red-close-btn,',
       '.modal-card button[id*="close"], #gear-drawer #gd-close-btn {',
       '  background: linear-gradient(135deg, #b91c1c, #dc2626) !important;',
@@ -443,12 +463,27 @@
     return strip;
   }
 
-  function formatStatusBadgesCompact(entity) {
-    if (!entity) return '';
-    var badges = [];
-    if ((entity.__v100ExposedTimer || 0) > 0 || (entity.toppledTimer || 0) > 0) {
-      badges.push('<span style="color:#fde047;">[EXPOSED]</span>');
-    }
+  function isEnemyActivelyTaunted(entity) {
+ if (!entity) return false;
+ if ((entity.__v11bTauntedUntilMs || 0) > Date.now()) return true;
+ var st = entity.statuses || entity.abnormalStatuses;
+ if (!st) return false;
+ if (Array.isArray(st)) {
+   return st.some(function (x) { return x && String(x.code || x.id || x).toUpperCase() === 'TAUNTED' && (x.remaining === undefined || x.remaining > 0); });
+ }
+ var tObj = st.TAUNTED || st.taunted;
+ return !!(tObj && (tObj.remaining === undefined || tObj.remaining > 0));
+ }
+
+ function formatStatusBadgesCompact(entity) {
+ if (!entity) return '';
+ var badges = [];
+ if (isEnemyActivelyTaunted(entity)) {
+   badges.push('<span style="color:#fca5a5;background:rgba(153,27,27,0.92);border:1px solid #f87171;border-radius:4px;padding:0 4px;">[TAUNTED]</span>');
+ }
+ if ((entity.__v100ExposedTimer || 0) > 0 || (entity.toppledTimer || 0) > 0) {
+   badges.push('<span style="color:#fde047;">[EXPOSED]</span>');
+ }
     var st = entity.statuses || entity.abnormalStatuses;
     if (st && typeof st === 'object') {
       var keys = Array.isArray(st)
@@ -461,7 +496,7 @@
       };
       for (var i = 0; i < keys.length && badges.length < 3; i++) {
         var k = String(keys[i] || '').toUpperCase();
-        if (!k || k === 'BOSS_TOPPLED') continue;
+        if (!k || k === 'BOSS_TOPPLED' || k === 'TAUNTED') continue;
         var val = st[keys[i]];
         if (val && typeof val === 'object' && val.remaining !== undefined && val.remaining <= 0) continue;
         badges.push('<span>' + (shortLabels[k] || k.slice(0, 4)) + '</span>');
@@ -471,6 +506,7 @@
   }
 
   function syncInlineVitalsAndBottomTargetStrip() {
+ syncSubZoneLocationPlateAndFoldableGuard();
     if (typeof document === 'undefined') return;
     var w = resolveWorld();
     var ss = resolveSaveStore();
@@ -490,7 +526,7 @@
     var resTxt = document.getElementById('player-res-text');
     var cid = ss.profile.activeClassId || hero.classId || 'ironclad_vanguard';
     var isMag = (cid === 'sanctum_cleric' || cid === 'arcane_magus' || String(hero.resourceType || '').toUpperCase() === 'MAGICKA');
-    var resShort = isMag ? 'MAG' : 'STAM';
+    var resShort = isMag ? 'MAGICKA' : 'STAMINA';
 
     if (hpTxt) {
       var curH = Math.max(0, Math.round(Number(hero.hp) || 0));
@@ -852,9 +888,27 @@
             continue;
           }
           var pcSpan = pl.querySelector('.en-pct');
-          if (pcSpan && st.vf6HpReadoutMode === 'BAR' && pcSpan.textContent !== '') {
-            pcSpan.textContent = '';
-          }
+ if (pcSpan && st.vf6HpReadoutMode === 'BAR' && pcSpan.textContent !== '') {
+   pcSpan.textContent = '';
+ }
+ var wPlate = resolveWorld();
+ var enObj = (wPlate && Array.isArray(wPlate.enemies))
+   ? wPlate.enemies.find(function (x) { return x && x.id === pl.dataset.eid; })
+   : null;
+ var tBadge = pl.querySelector('.v11b-plate-taunt');
+ var tauntedNow = isEnemyActivelyTaunted(enObj);
+ if (tauntedNow) {
+   if (!tBadge) {
+     tBadge = document.createElement('span');
+     tBadge.className = 'v11b-plate-taunt';
+     tBadge.style.cssText = 'margin-left:4px;padding:0 4px;border-radius:4px;font-size:8px;font-weight:900;background:rgba(153,27,27,0.95);border:1px solid #f87171;color:#fef2f2;';
+     tBadge.textContent = 'TAUNTED';
+     pl.appendChild(tBadge);
+   }
+   tBadge.style.display = 'inline-block';
+ } else if (tBadge) {
+   tBadge.style.display = 'none';
+ }
         }
       }
     }
@@ -1233,7 +1287,208 @@
   /* ==========================================================================
    * 10. BOOT & HOOK RENDER / WORLD LOOPS
    * ========================================================================== */
-  function bootStep10bCombatHud() {
+  
+ /* ==========================================================================
+  * 9B. LIVE SUB-ZONE LOCATION PLATE & FOLDABLE PHONE / TABLET HARDENING
+  * ========================================================================== */
+ var REGION_SUBZONE_CATALOG = {
+   REG_01_ASHENHOLD_BASIN: {
+     regionTitle: 'Ashenhold Basin',
+     capitalTitle: 'Ashenhold Sanctuary Courtyard',
+     bridgeTitle: 'South Stone River Bridge',
+     zones: [
+       { name: 'Briar-Road Outskirts Trail', x: 3, z: 48, r: 22 },
+       { name: 'Silverwood Bough Canopy', x: -38, z: 44, r: 34 },
+       { name: 'Sluice-Watch Floodgate', x: 46, z: 32, r: 32 },
+       { name: 'Bell-Crypt Barrows', x: 52, z: -38, r: 34 },
+       { name: 'Gargant Wasteland Ridge', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Ashenhold Heartland Roads'
+   },
+   REG_02_QADIRAN_GLASS_WASTES: {
+     regionTitle: 'Qadiran Glass Wastes',
+     capitalTitle: 'Qadira Sun-Spire Bazaar',
+     bridgeTitle: 'Qanat Oasis Causeway',
+     zones: [
+       { name: 'Smoked-Copper Caravan Trail', x: 4, z: 48, r: 24 },
+       { name: 'Saffron Oasis Palms', x: -42, z: 42, r: 34 },
+       { name: 'Liquid-Glass Kiln Dunes', x: 48, z: -34, r: 36 },
+       { name: 'Cinder-Colossus Crater', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Lazari Glass-Sand Wastes'
+   },
+   REG_03_STEPPE_SALT_HIGHLANDS: {
+     regionTitle: 'Steppe & Salt Highlands',
+     capitalTitle: 'Kurgan Ring Great-Lodge',
+     bridgeTitle: 'Halite Wind-Span Bridge',
+     zones: [
+       { name: 'Outrider Salt-Track', x: 4, z: 48, r: 24 },
+       { name: 'Ward-Salt Standing Stones', x: -44, z: 40, r: 34 },
+       { name: 'Fulgurite Lightning Crags', x: 50, z: -36, r: 36 },
+       { name: 'Thunder-Crag Overlook', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Kurgan Wind-Swept Steppe'
+   },
+   REG_04_REED_FEN_LOWLANDS: {
+     regionTitle: 'Reed-Fen Lowlands',
+     capitalTitle: 'Reedhaven Canal Ziggurat',
+     bridgeTitle: 'Lantern-Canal Stone Span',
+     zones: [
+       { name: 'Bog-Lantern Causeway', x: 4, z: 48, r: 24 },
+       { name: 'Bioluminescent Spore-Mire', x: -44, z: 42, r: 34 },
+       { name: 'Songsmith Iron Foundry Ruins', x: 50, z: -36, r: 36 },
+       { name: 'Sunken Fen Matron Hollow', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Reed-Fen Living Marshlands'
+   },
+   REG_05_FJORD_SUN_PASS: {
+     regionTitle: 'Fjord & Sun-Pass',
+     capitalTitle: 'Frostbridge Basalt Keep',
+     bridgeTitle: 'Frostbridge Glacier Span',
+     zones: [
+       { name: 'Pale-Pass Snow Trail', x: 4, z: 48, r: 24 },
+       { name: 'Rime-Crystal Pine Bluff', x: -44, z: 42, r: 34 },
+       { name: 'Shattered Sky-Anchor Cliffs', x: 50, z: -36, r: 36 },
+       { name: 'Jotun-Guard Ice Ridge', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Sun-Pass Glacial Highlands'
+   },
+   REG_06_TIDAL_HARBOR_REACH: {
+     regionTitle: 'Tidal Harbor Reach',
+     capitalTitle: 'Thalassa Sea-Wall Harbor',
+     bridgeTitle: 'Admiralty Harbor Pier-Bridge',
+     zones: [
+       { name: 'Whitewashed Cliff Walk', x: 4, z: 48, r: 24 },
+       { name: 'Turquoise Reef Cove', x: -44, z: 42, r: 34 },
+       { name: 'Sea-Bell Wreckage Shoals', x: 50, z: -36, r: 36 },
+       { name: 'Corsair-Captain Promontory', x: -62, z: -24, r: 34 }
+     ],
+     wildTitle: 'Thalassa Coastal Reach'
+   }
+ };
+
+ function resolveHeroSubZoneLabel(w, ss) {
+   if (!w) return { region: 'Six Lands', landmark: 'Ashenhold Sanctuary' };
+   var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+   var cat = REGION_SUBZONE_CATALOG[regId] || REGION_SUBZONE_CATALOG.REG_01_ASHENHOLD_BASIN;
+
+   if (w.zone === 'HOME') {
+     var E18 = root.LFGEstates18;
+     var spec = (E18 && E18.getActiveEstateSpec) ? E18.getActiveEstateSpec(w, ss) : null;
+     return {
+       region: (spec ? (spec.cityName + ' ' + spec.tierLabel) : (cat.regionTitle + ' Estate')),
+       landmark: spec ? spec.name : 'Private 3D City Estate'
+     };
+   }
+   if (w.zone === 'DUNGEON') {
+     var instRaw = String(w.currentInstanceId || 'D-01');
+     var GS52 = root.LFGGearSets52;
+     var cleanInst = (GS52 && GS52.CLEAN_PLACE_NAMES && GS52.CLEAN_PLACE_NAMES[instRaw.toUpperCase()]) ||
+                     (GS52 && GS52.scrubRawInstanceCodes ? GS52.scrubRawInstanceCodes(instRaw) : instRaw);
+     var isTrial = /^GT/i.test(instRaw);
+     var isCave = /^C[-_]/i.test(instRaw);
+     return {
+       region: isTrial ? '8-Hero Weekly Grand Trial' : (isCave ? (cat.regionTitle + ' Cave Delve') : (cat.regionTitle + ' Dungeon')),
+       landmark: cleanInst || 'The Sunken Reliquary'
+     };
+   }
+
+   var lh = w.getLocalHero ? w.getLocalHero() : null;
+   var hx = lh ? (Number(lh.x) || 0) : 0;
+   var hz = lh ? (Number(lh.z) || 0) : 0;
+   var distCenter = Math.hypot(hx, hz);
+
+   if (distCenter <= 24.8) {
+     return { region: cat.regionTitle + ' (Safe Hub)', landmark: cat.capitalTitle };
+   }
+   if (Math.abs(hx) <= 5.8 && hz >= 24.2 && hz <= 34.8) {
+     return { region: cat.regionTitle, landmark: cat.bridgeTitle };
+   }
+   var OW = root.LFGOpenWorld;
+   var rSpec = OW && OW.REGION_SPECS && OW.REGION_SPECS[regId];
+   if (rSpec && Array.isArray(rSpec.worldEntrances)) {
+     for (var i = 0; i < rSpec.worldEntrances.length; i++) {
+       var ent = rSpec.worldEntrances[i];
+       if (ent && Math.hypot(hx - (ent.x || 0), hz - (ent.z || 0)) <= 13.5) {
+         var GS = root.LFGGearSets52;
+         var cName = (GS && GS.scrubRawInstanceCodes) ? GS.scrubRawInstanceCodes(ent.name || 'Entrance') : (ent.name || 'Entrance');
+         return { region: cat.regionTitle + ' Threshold', landmark: cName };
+       }
+     }
+   }
+   for (var zi = 0; zi < cat.zones.length; zi++) {
+     var zn = cat.zones[zi];
+     if (Math.hypot(hx - zn.x, hz - zn.z) <= zn.r) {
+       return { region: cat.regionTitle, landmark: zn.name };
+     }
+   }
+   return { region: cat.regionTitle, landmark: cat.wildTitle };
+ }
+
+ function syncSubZoneLocationPlateAndFoldableGuard() {
+   if (typeof document === 'undefined') return;
+
+   /* Foldable 4:3 / 3:4 Guard: Auto-dismiss #orientation-guard whenever height/width <= 1.18! */
+   var og = document.getElementById('orientation-guard');
+   if (og) {
+     var vw = Math.max(1, Number(root.innerWidth) || 1);
+     var vh = Math.max(1, Number(root.innerHeight) || 1);
+     if ((vh / vw) <= 1.18 && og.style.display !== 'none') {
+       og.style.display = 'none';
+     }
+   }
+
+   var plate = document.getElementById('v11b-subzone-location-plate');
+   if (!plate && document.body) {
+     plate = document.createElement('div');
+     plate.id = 'v11b-subzone-location-plate';
+     plate.innerHTML =
+       '<span id="v11b-sz-region">Ashenhold Basin</span>' +
+       '<span id="v11b-sz-landmark">Ashenhold Sanctuary Courtyard</span>';
+     document.body.appendChild(plate);
+   }
+   if (!plate) return;
+
+   var w = resolveWorld();
+   var ss = resolveSaveStore();
+   if (!w || isStartMenuOpen()) {
+     plate.classList.remove('active');
+     return;
+   }
+   plate.classList.add('active');
+   var loc = resolveHeroSubZoneLabel(w, ss);
+   var rEl = document.getElementById('v11b-sz-region');
+   var lEl = document.getElementById('v11b-sz-landmark');
+   if (rEl && rEl.textContent !== loc.region) rEl.textContent = loc.region;
+   if (lEl && lEl.textContent !== loc.landmark) lEl.textContent = loc.landmark;
+ }
+
+ function installFoldableVisualViewportResizeSync() {
+   if (!root || root.__v11bFoldableResizeBound) return;
+   root.__v11bFoldableResizeBound = true;
+   var onFoldChange = function () {
+     syncSubZoneLocationPlateAndFoldableGuard();
+     try {
+       if (typeof Event === 'function' && typeof root.dispatchEvent === 'function') {
+         root.dispatchEvent(new Event('resize'));
+       }
+     } catch (_) {}
+   };
+   if (root.visualViewport && typeof root.visualViewport.addEventListener === 'function') {
+     root.visualViewport.addEventListener('resize', function () {
+       setTimeout(onFoldChange, 40);
+     });
+   }
+   if (typeof root.addEventListener === 'function') {
+     root.addEventListener('orientationchange', function () {
+       setTimeout(onFoldChange, 80);
+     });
+   }
+ }
+
+ function bootStep10bCombatHud() {
+ installFoldableVisualViewportResizeSync();
+ syncSubZoneLocationPlateAndFoldableGuard();
     injectStep10bStyles();
     installPersonalTorsoFctFilter();
     install3dEnemyTapAndDoubleTapSwitch();
@@ -1255,25 +1510,34 @@
 
         var out = prevRender.apply(this, arguments);
 
-        var T = this.THREE || root.THREE;
-        enforceStrictRedIsEnemyOnlyInScene(T, scene, camera);
+         var T = this.THREE || root.THREE;
+ var now = Date.now();
+ var scChildCnt = (scene && scene.children) ? scene.children.length : 0;
+ if (now - (s10b.lastSceneColorTick || 0) >= 320 || scChildCnt !== (s10b.lastSceneChildCnt || -1)) {
+ s10b.lastSceneColorTick = now;
+ s10b.lastSceneChildCnt = scChildCnt;
+ enforceStrictRedIsEnemyOnlyInScene(T, scene, camera);
+ }
 
-        var now = Date.now();
-        if (now - lastDomTick >= 55) {
-          lastDomTick = now;
-          syncInlineVitalsAndBottomTargetStrip();
-          syncSmartMinimapCombatMemory();
-          syncUnified4ModeHealthTogglesAndPlates();
-          upgradeCloseButtonsAndModalTouchIsolation();
-          sync3dBorderGateLockSeals(T, scene);
-        }
+ if (now - lastDomTick >= 65) {
+ lastDomTick = now;
+ syncInlineVitalsAndBottomTargetStrip();
+ syncSubZoneLocationPlateAndFoldableGuard();
+ syncSmartMinimapCombatMemory();
+ syncUnified4ModeHealthTogglesAndPlates();
+ }
+ if (now - (s10b.lastSlowModalSealTick || 0) >= 450) {
+ s10b.lastSlowModalSealTick = now;
+ upgradeCloseButtonsAndModalTouchIsolation();
+ sync3dBorderGateLockSeals(T, scene);
+ }
         return out;
       };
     }
   }
 
   root.LFGHudCombat10B = {
-    version: '1.0.7-STEP10B',
+    version: '1.1.1-STEP11B',
     UNIFIED_HP_MODES: UNIFIED_HP_MODES,
     UNIFIED_HP_LABELS: UNIFIED_HP_LABELS,
     state: s10b,
@@ -1282,7 +1546,10 @@
     resolveUntilDeathLockedEnemy: resolveUntilDeathLockedEnemy,
     syncInlineVitalsAndBottomTargetStrip: syncInlineVitalsAndBottomTargetStrip,
     syncSmartMinimapCombatMemory: syncSmartMinimapCombatMemory,
-    triggerHeraldicLockBanner: triggerHeraldicLockBanner
+    triggerHeraldicLockBanner: triggerHeraldicLockBanner,
+ isEnemyActivelyTaunted: isEnemyActivelyTaunted,
+ resolveHeroSubZoneLabel: resolveHeroSubZoneLabel,
+ syncSubZoneLocationPlateAndFoldableGuard: syncSubZoneLocationPlateAndFoldableGuard
   };
 
   installPersonalTorsoFctFilter();

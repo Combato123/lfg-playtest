@@ -696,6 +696,7 @@
  }
 
  if (en.__v090Aggroed) {
+ en.prevYaw = Number.isFinite(en.yaw) ? en.yaw : (en.prevYaw || 0);
  activeAggroCount++;
  } else {
  /* STEP 10A FIX: Lock prevX/prevZ/prevYaw strictly ONCE at start of peaceful patrol tick,
@@ -790,7 +791,9 @@
  }
  }
 
- world.inCombat = (activeAggroCount > 0);
+ var sparPartnerAlive = !!(world.isSparring && Array.isArray(world.enemies) && world.enemies.some(function (se) { return se && (se.isFriendlySparPartner || se.__v100SparPartner) && se.hp > 0; }));
+ if (world.isSparring && !sparPartnerAlive) { world.isSparring = false; }
+ world.inCombat = (activeAggroCount > 0) || sparPartnerAlive;
 
  if (world.inCombat && lh.activeMountId) {
  dismountOverlandSteed(world, 'Combat engaged -- dismounted!');
@@ -1250,7 +1253,7 @@
  }
 
  root.LFGOverlandSim = {
- version: '1.0.8-STEP10C',
+ version: '1.1.0-STEP11A',
  STARTER_HORSE_ID: STARTER_HORSE_ID,
  state: simState,
  ensureRegionFieldNodes: ensureRegionFieldNodes,
