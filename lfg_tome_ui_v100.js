@@ -250,7 +250,36 @@
  SETTINGS: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#cbd5e1" stroke-width="1.9"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4"/></svg>'
  };
 
+ 
+ function neutralizeLegacyTomeMutatorsOnce() {
+ var Hyb = root.LFGHybridEso;
+ if (Hyb && !Hyb.__v13TomeMutatorNeutralized) {
+ Hyb.__v13TomeMutatorNeutralized = true;
+ if (typeof Hyb.upgradeMenuHubIntoAdventurersTome === 'function') {
+ Hyb.upgradeMenuHubIntoAdventurersTome = function () {};
+ }
+ if (typeof Hyb.scanProfileItemsIntoRelicCodex === 'function') {
+ var origScan = Hyb.scanProfileItemsIntoRelicCodex;
+ var lastScanMs = 0;
+ Hyb.scanProfileItemsIntoRelicCodex = function () {
+ var now = Date.now();
+ if (now - lastScanMs < 2500) return;
+ lastScanMs = now;
+ return origScan.apply(this, arguments);
+ };
+ }
+ }
+ var HW = root.LFGPatchV086_HudWorld;
+ if (HW && !HW.__v13TomeMutatorNeutralized) {
+ HW.__v13TomeMutatorNeutralized = true;
+ if (typeof HW.injectWorldMapMenuTile === 'function') {
+ HW.injectWorldMapMenuTile = function () {};
+ }
+ }
+ }
+
  function syncUnifiedAdventurersTomeDrawer() {
+ neutralizeLegacyTomeMutatorsOnce();
  if (typeof document === 'undefined') return;
  var drawer = document.getElementById('hud-menu-drawer');
  if (!drawer) return;
@@ -1208,47 +1237,75 @@
  handle.innerHTML = '<span>&#9776; Drag Down / Up to Resize Log</span>';
  ticker.appendChild(handle);
 
+ handle.style.cssText += ';height:20px !important;pointer-events:auto !important;z-index:14 !important;';
+ ticker.style.setProperty('pointer-events', 'auto', 'important');
  var dragActive = false;
  var startY = 0;
  var startH = 112;
 
- handle.addEventListener('pointerdown', function (ev) {
- ev.stopPropagation();
- ev.preventDefault();
- dragActive = true;
- startY = ev.clientY;
- startH = s11c.lootLogHeightPx || ticker.getBoundingClientRect().height || 112;
- if (handle.setPointerCapture && ev.pointerId !== undefined) {
- try { handle.setPointerCapture(ev.pointerId); } catch (_) {}
- }
- });
-
- handle.addEventListener('pointermove', function (ev) {
- if (!dragActive) return;
- ev.stopPropagation();
- var dy = ev.clientY - startY;
+ var applyLootDragClientY = function (clientY) {
+ if (!dragActive || !Number.isFinite(clientY)) return;
+ var dy = clientY - startY;
  var rect = ticker.getBoundingClientRect();
- if (!ticker.dataset.v12cTopLocked) {
- ticker.dataset.v12cTopLocked = '1';
- ticker.style.setProperty('top', Math.max(44, Math.round(rect.top)) + 'px', 'important');
- ticker.style.setProperty('bottom', 'auto', 'important');
- }
- var maxAllowed = Math.min(285, Math.max(120, (Number(root.innerHeight) || 480) - rect.top - 24));
- var nextH = Math.max(64, Math.min(maxAllowed, Math.round(startH + dy)));
+ var topAnchor = Math.max(8, Math.round(rect.top || 8));
+ var maxAllowed = Math.min(275, Math.max(135, (Number(root.innerHeight) || 460) - topAnchor - 20));
+ var nextH = Math.max(58, Math.min(maxAllowed, Math.round(startH + dy)));
  s11c.lootLogHeightPx = nextH;
  ticker.classList.add('v12c-user-resized');
  ticker.style.setProperty('--v12c-loot-h', nextH + 'px');
- });
+ var innerList = document.getElementById('v100-ticker-list');
+ if (innerList) {
+ innerList.style.setProperty('max-height', Math.max(26, nextH - 36) + 'px', 'important');
+ }
+ };
 
- var endDrag = function () {
+ var beginDrag = function (clientY, ev) {
+ if (ev) {
+ ev.stopImmediatePropagation();
+ ev.stopPropagation();
+ if (ev.cancelable) ev.preventDefault();
+ }
+ dragActive = true;
+ startY = clientY;
+ startH = s11c.lootLogHeightPx || ticker.getBoundingClientRect().height || 104;
+ };
+
+ var endDrag = function (ev) {
  if (!dragActive) return;
+ if (ev) ev.stopPropagation();
  dragActive = false;
  try {
  if (root.localStorage) root.localStorage.setItem('lfg_v12c_loot_h', String(s11c.lootLogHeightPx));
  } catch (_) {}
  };
- handle.addEventListener('pointerup', endDrag);
- handle.addEventListener('pointercancel', endDrag);
+
+ handle.addEventListener('pointerdown', function (ev) {
+ beginDrag(ev.clientY, ev);
+ if (handle.setPointerCapture && ev.pointerId !== undefined) {
+ try { handle.setPointerCapture(ev.pointerId); } catch (_) {}
+ }
+ }, true);
+ handle.addEventListener('touchstart', function (ev) {
+ var tch = ev.touches && ev.touches[0];
+ if (tch) beginDrag(tch.clientY, ev);
+ }, { capture: true, passive: false });
+
+ root.addEventListener('pointermove', function (ev) {
+ if (!dragActive) return;
+ ev.stopImmediatePropagation();
+ if (ev.cancelable) ev.preventDefault();
+ applyLootDragClientY(ev.clientY);
+ }, { capture: true, passive: false });
+ root.addEventListener('touchmove', function (ev) {
+ if (!dragActive) return;
+ var tch = ev.touches && ev.touches[0];
+ ev.stopImmediatePropagation();
+ if (ev.cancelable) ev.preventDefault();
+ if (tch) applyLootDragClientY(tch.clientY);
+ }, { capture: true, passive: false });
+ root.addEventListener('pointerup', endDrag, true);
+ root.addEventListener('pointercancel', endDrag, true);
+ root.addEventListener('touchend', endDrag, true);
  } else if (ticker.lastElementChild !== handle) {
  ticker.appendChild(handle);
  }
@@ -1343,7 +1400,7 @@
  var host = String(root.location.hostname || '');
  if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
  try {
- root.navigator.serviceWorker.register('./lfg_sw.js?v=227').catch(function () {});
+ root.navigator.serviceWorker.register('./lfg_sw.js?v=228').catch(function () {});
  } catch (_) {}
  }
  }
@@ -1577,7 +1634,7 @@
  }
 
  root.LFGTomeUi11C = {
- version: '1.2.3-STEP12C-VERIFIED',
+ version: '1.3.0-STEP13',
  FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
  REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
  state: s11c,

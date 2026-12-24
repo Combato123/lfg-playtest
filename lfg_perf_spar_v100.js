@@ -306,7 +306,45 @@
  var st = document.createElement('style');
  st.id = 'lfg-v120-step12a-styles';
  st.textContent = [
- 'body #combat-toast { z-index: 35 !important; pointer-events: none !important; }',
+ /* STEP 13: Front-Most Toast & Lock Banners (Above ALL Drawers z:18 & Modals z:24!) */
+'html body #combat-toast, html body #hud-root #combat-toast {',
+'  position: fixed !important; top: max(12px, env(safe-area-inset-top, 12px)) !important;',
+'  left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+'  z-index: 10050 !important; pointer-events: none !important;',
+'  background: linear-gradient(180deg, rgba(36, 14, 22, 0.98), rgba(16, 12, 28, 0.99)) !important;',
+'  border: 1.5px solid #facc15 !important; color: #fef9c3 !important; font-weight: 800 !important;',
+'  box-shadow: 0 8px 26px rgba(0,0,0,0.92), 0 0 14px rgba(250,204,21,0.32) !important;',
+'  max-width: min(460px, 88vw) !important; text-align: center !important;',
+'}',
+'html body #v100-heraldic-lock-banner { z-index: 10045 !important; }',
+/* STEP 13: Fullscreen-Safe Sticky Modal Headers (Title & [X Close] NEVER Cut Off!) */
+'html body .modal-backdrop {',
+'  align-items: flex-start !important; justify-content: center !important;',
+'  padding: max(8px, env(safe-area-inset-top, 8px)) 10px max(8px, env(safe-area-inset-bottom, 8px)) 10px !important;',
+'  overflow-y: auto !important;',
+'}',
+'html body .modal-backdrop .modal-card {',
+'  margin: auto !important; max-height: calc(100dvh - 18px) !important;',
+'  overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch !important;',
+'}',
+'html body .modal-backdrop .modal-card > div:first-child, html body #gear-drawer > div:first-child {',
+'  position: sticky !important; top: -2px !important; z-index: 12 !important;',
+'  background: rgba(15, 13, 29, 0.98) !important; padding: 6px 4px 8px 4px !important;',
+'  border-bottom: 1px solid rgba(212, 175, 55, 0.35) !important;',
+'}',
+/* STEP 13: Start Menu AI Squad Name Grid Responsive Fit (Never cuts off Magus!) */
+'#v100-squad-names-card #v100-squad-inputs-grid {',
+'  display: grid !important; grid-template-columns: 1fr !important; gap: 4px !important; width: 100% !important;',
+'}',
+'#v100-squad-names-card #v100-squad-inputs-grid label {',
+'  display: flex !important; align-items: center !important; gap: 6px !important; width: 100% !important; min-width: 0 !important;',
+'}',
+'#v100-squad-names-card #v100-squad-inputs-grid label span {',
+'  width: 62px !important; flex-shrink: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;',
+'}',
+'#v100-squad-names-card #v100-squad-inputs-grid input {',
+'  flex: 1 1 auto !important; min-width: 0 !important; width: 100% !important;',
+'}',
  '#v100-end-spar-banner {',
  ' position: fixed; top: 118px; left: 50%; transform: translateX(-50%);',
  ' z-index: 16; display: none; align-items: center; gap: 8px;',
@@ -400,6 +438,8 @@
  }
 
  formatStartMenuHeroCardsAndButtons();
+ formatStartMenuAiSquadLabelsCleanly();
+ installStep13OverlandChestContextAnd3dTapFix();
  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
  var heroBox = document.getElementById('pg-hero-list');
  if (heroBox && !heroBox.__v12aHeroCardObserver) {
@@ -813,7 +853,287 @@
  }
  }
 
+
+  /* ==========================================================================
+   * 4. STEP 13 HARDENING: WEBGL BLACKOUT GUARD (SINGLE CONTEXT + CONTEXT-LOST
+   *    RECOVERY + NAN CAMERA SANITIZER + FULLSCREEN RESIZE + OVERLAND CHEST
+   *    UNSEAL PRIORITY & 3D TAP + <1.45M CAMERA NEAR-SPHERE COMPANION HIDE)
+   * ========================================================================== */
+  function installStep13WebglBlackoutAndFullscreenGuards() {
+    if (root.__v13WebglBlackoutGuarded) return;
+    root.__v13WebglBlackoutGuarded = true;
+
+    /* 4A. Prevent Secondary WebGLRenderer Contexts on Mobile (Stops Chrome GPU Context Eviction Blackout!) */
+    var T = root.THREE;
+    if (T && typeof T.WebGLRenderer === 'function' && !T.WebGLRenderer.__v13SingleCtxGuarded) {
+      var OrigWebGLRenderer = T.WebGLRenderer;
+      var mainCanvas = typeof document !== 'undefined' ? document.getElementById('webgl-canvas') : null;
+      var GuardedRenderer = function (params) {
+        var c = params && params.canvas;
+        var isMain = !!(c && (c.id === 'webgl-canvas' || c === mainCanvas));
+        if (!isMain && isMobileOrTouchViewport()) {
+          var auxCv = c || (typeof document !== 'undefined' ? document.createElement('canvas') : {});
+          return {
+            domElement: auxCv,
+            shadowMap: { enabled: false },
+            setPixelRatio: function () {},
+            setSize: function (w, h) { if (auxCv) { auxCv.width = w || 200; auxCv.height = h || 140; } },
+            setClearColor: function () {},
+            clear: function () {},
+            dispose: function () {},
+            render: function () {
+              try {
+                var g2 = auxCv && auxCv.getContext && auxCv.getContext('2d');
+                if (g2) {
+                  var grd = g2.createLinearGradient(0, 0, 0, auxCv.height || 140);
+                  grd.addColorStop(0, '#1e1b4b');
+                  grd.addColorStop(1, '#0f172a');
+                  g2.fillStyle = grd;
+                  g2.fillRect(0, 0, auxCv.width || 200, auxCv.height || 140);
+                  g2.strokeStyle = '#d4af37';
+                  g2.lineWidth = 2;
+                  g2.strokeRect(4, 4, (auxCv.width || 200) - 8, (auxCv.height || 140) - 8);
+                  g2.fillStyle = '#fde047';
+                  g2.font = 'bold 12px Georgia, serif';
+                  g2.textAlign = 'center';
+                  g2.fillText('3D Preview Ready -- Tap [Try on 3D Floor]', (auxCv.width || 200) * 0.5, (auxCv.height || 140) * 0.52);
+                }
+              } catch (_) {}
+            }
+          };
+        }
+        return new OrigWebGLRenderer(params);
+      };
+      GuardedRenderer.prototype = OrigWebGLRenderer.prototype;
+      GuardedRenderer.__v13SingleCtxGuarded = true;
+      T.WebGLRenderer = GuardedRenderer;
+    }
+
+    /* 4B. Main #webgl-canvas Context-Lost & Context-Restored Recovery + Fullscreen Viewport Sync */
+    if (typeof document !== 'undefined') {
+      var glCanvas = document.getElementById('webgl-canvas');
+      if (glCanvas && !glCanvas.__v13CtxRecoveryBound) {
+        glCanvas.__v13CtxRecoveryBound = true;
+        glCanvas.addEventListener('webglcontextlost', function (ev) {
+          ev.preventDefault();
+          s11a.stats.contextLostCount = (s11a.stats.contextLostCount || 0) + 1;
+          showToast('Recovering 3D Graphics Context...');
+        }, false);
+        glCanvas.addEventListener('webglcontextrestored', function () {
+          var OW = root.LFGOpenWorld;
+          var wm = OW && OW.state && OW.state.worldMgr;
+          var w = resolveWorld();
+          if (wm && wm.lastWorldGroup && wm.lastScene) {
+            try { wm.buildZone(wm.lastWorldGroup, wm.lastScene, (w && w.zone) || 'CAMP'); } catch (_) {}
+          }
+          showToast('3D Graphics Restored!');
+        }, false);
+      }
+
+      var syncViewportOnFullscreen = function () {
+        var vw = Math.max(320, Number(root.innerWidth) || 800);
+        var vh = Math.max(240, Number(root.innerHeight) || 450);
+        var OW = root.LFGOpenWorld;
+        var wm = OW && OW.state && OW.state.worldMgr;
+        var cam = (OW && OW.state && OW.state.camera) || (root.LFGHudCombat10B && root.LFGHudCombat10B.state && root.LFGHudCombat10B.state.camera);
+        if (cam && cam.isPerspectiveCamera) {
+          cam.aspect = vw / vh;
+          if (typeof cam.updateProjectionMatrix === 'function') cam.updateProjectionMatrix();
+        }
+        if (wm && wm.renderer && typeof wm.renderer.setSize === 'function') {
+          var dpr = isMobileOrTouchViewport() ? Math.min(Number(root.devicePixelRatio) || 1, 1.35) : Math.min(Number(root.devicePixelRatio) || 1, 2);
+          if (typeof wm.renderer.setPixelRatio === 'function') wm.renderer.setPixelRatio(dpr);
+          wm.renderer.setSize(vw, vh);
+        }
+        var openCards = document.querySelectorAll('.modal-backdrop.active .modal-card');
+        for (var i = 0; i < openCards.length; i++) {
+          openCards[i].scrollTop = 0;
+        }
+      };
+
+      ['fullscreenchange', 'webkitfullscreenchange', 'resize', 'orientationchange'].forEach(function (evNm) {
+        (evNm.indexOf('fullscreen') === 0 ? document : root).addEventListener(evNm, function () {
+          syncViewportOnFullscreen();
+          setTimeout(syncViewportOnFullscreen, 90);
+          setTimeout(syncViewportOnFullscreen, 260);
+        });
+      });
+    }
+  }
+
+  function sanitizeCameraAndCompanionNearFade(scene, camera) {
+    var w = resolveWorld();
+    var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+    if (lh) {
+      if (!Number.isFinite(lh.x)) lh.x = 0;
+      if (!Number.isFinite(lh.z)) lh.z = 18;
+      if (!Number.isFinite(lh.prevX)) lh.prevX = lh.x;
+      if (!Number.isFinite(lh.prevZ)) lh.prevZ = lh.z;
+      if (!Number.isFinite(lh.yaw)) lh.yaw = 0;
+    }
+    var OW = root.LFGOpenWorld;
+    if (OW && OW.state && !Number.isFinite(OW.state.smoothedCamLiftY)) {
+      OW.state.smoothedCamLiftY = 0;
+    }
+    if (camera && camera.position) {
+      if (!Number.isFinite(camera.position.x) || !Number.isFinite(camera.position.y) || !Number.isFinite(camera.position.z)) {
+        var hx = lh ? (lh.x || 0) : 0;
+        var hz = lh ? (lh.z || 18) : 18;
+        camera.position.set(hx, 3.2, hz + 5.2);
+        if (typeof camera.lookAt === 'function') camera.lookAt(hx, 1.2, hz);
+      }
+      if (scene && scene.children && !isStartMenuOpenSafe()) {
+        var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+        for (var i = 0; i < scene.children.length; i++) {
+          var top = scene.children[i];
+          var list = (top && top.userData && (top.userData.classId || top.userData.unitType === 'NPC')) ? [top] : ((top && top.children) || []);
+          for (var k = 0; k < list.length; k++) {
+            var m = list[k];
+            if (!m || !m.userData || m.userData.isLocalHero) continue;
+            if (!m.userData.classId && m.userData.unitType !== 'NPC') continue;
+            var dCam = Math.hypot((m.position.x || 0) - cx, (m.position.y || 0) + 1.1 - cy, (m.position.z || 0) - cz);
+            if (dCam < 1.45) {
+              m.visible = false;
+              m.userData.__v13NearHidden = true;
+            } else if (m.userData.__v13NearHidden) {
+              m.visible = true;
+              m.userData.__v13NearHidden = false;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function isStartMenuOpenSafe() {
+    if (typeof document === 'undefined') return false;
+    var pg = document.getElementById('pregame-start-screen');
+    return !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+  }
+
+  function findReadyOverlandChestNearHero(w) {
+    var P2 = root.LFGPhase2NextGen;
+    if (!w || w.zone !== 'CAMP' || w.inCombat || !P2 || !P2.state) return null;
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    if (!lh) return null;
+    var now = Date.now();
+    if (P2.state.nearChest && now >= (P2.state.nearChest.respawnAtMs || 0)) {
+      var d0 = Math.hypot((lh.x || 0) - (P2.state.nearChest.x || 0), (lh.z || 0) - (P2.state.nearChest.z || 0));
+      if (d0 <= 4.1) return P2.state.nearChest;
+    }
+    var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+    var chests = (typeof P2.ensureRegionTreasureChests === 'function')
+      ? P2.ensureRegionTreasureChests(regId)
+      : ((P2.state.chestsByRegion && P2.state.chestsByRegion[regId]) || []);
+    var best = null, bestD = 3.95;
+    for (var i = 0; i < chests.length; i++) {
+      var c = chests[i];
+      if (!c || now < (c.respawnAtMs || 0)) continue;
+      var d = Math.hypot((lh.x || 0) - c.x, (lh.z || 0) - c.z);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    if (best) P2.state.nearChest = best;
+    return best;
+  }
+
+  function installStep13OverlandChestContextAnd3dTapFix() {
+    var Eng = root.LFGEngine;
+    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+    if (CWP && !CWP.__v13ChestContextFixed) {
+      CWP.__v13ChestContextFixed = true;
+      var prevCtx = CWP.getNearestContextInteractable;
+      CWP.getNearestContextInteractable = function () {
+        var nearC = findReadyOverlandChestNearHero(this);
+        if (nearC) {
+          var lbl = 'Open ' + (nearC.label || 'Treasure Chest') + ' [F]';
+          return { kind: 'TREASURE_CHEST', id: nearC.id, label: lbl, prompt: lbl, chest: nearC };
+        }
+        return typeof prevCtx === 'function' ? prevCtx.apply(this, arguments) : null;
+      };
+      var prevExecCtx = CWP.executeContextInteraction;
+      CWP.executeContextInteraction = function () {
+        var nearC = findReadyOverlandChestNearHero(this);
+        var P2 = root.LFGPhase2NextGen;
+        if (nearC && P2 && typeof P2.unsealOverlandTreasureChest === 'function') {
+          if (P2.state) P2.state.nearChest = null;
+          P2.unsealOverlandTreasureChest(nearC);
+          return { ok: true, kind: 'TREASURE_CHEST' };
+        }
+        return typeof prevExecCtx === 'function' ? prevExecCtx.apply(this, arguments) : false;
+      };
+    }
+
+    if (typeof document !== 'undefined' && !document.__v13Chest3dTapBound) {
+      document.__v13Chest3dTapBound = true;
+      var panZone = document.getElementById('camera-pan-zone') || document.getElementById('webgl-canvas');
+      if (panZone) {
+        var tapStart = null;
+        panZone.addEventListener('pointerdown', function (e) {
+          tapStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+        }, false);
+        panZone.addEventListener('pointerup', function (e) {
+          if (!tapStart || isStartMenuOpenSafe()) return;
+          var moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+          var dtMs = Date.now() - tapStart.t;
+          tapStart = null;
+          if (moved > 16 || dtMs > 450) return;
+          var w = resolveWorld();
+          var P2 = root.LFGPhase2NextGen;
+          var T = root.THREE;
+          var cam = (root.LFGHudCombat10B && root.LFGHudCombat10B.state && root.LFGHudCombat10B.state.camera) || (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.camera);
+          if (!w || w.zone !== 'CAMP' || w.inCombat || !P2 || !T || !cam) return;
+          var lh = w.getLocalHero ? w.getLocalHero() : null;
+          if (!lh) return;
+          var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+          var chests = (typeof P2.ensureRegionTreasureChests === 'function') ? P2.ensureRegionTreasureChests(regId) : [];
+          var OW = root.LFGOpenWorld;
+          var now = Date.now();
+          var v = new T.Vector3();
+          var hitChest = null, bestPx = 58.0;
+          for (var i = 0; i < chests.length; i++) {
+            var c = chests[i];
+            if (!c || now < (c.respawnAtMs || 0)) continue;
+            var dHero = Math.hypot((lh.x || 0) - c.x, (lh.z || 0) - c.z);
+            if (dHero > 5.6) continue;
+            var gy = (OW && OW.getTerrainHeight) ? OW.getTerrainHeight(regId, c.x, c.z) : 0;
+            v.set(c.x, gy + 0.55, c.z).project(cam);
+            if (v.z < -1 || v.z > 1) continue;
+            var sx = (v.x * 0.5 + 0.5) * (root.innerWidth || 800);
+            var sy = (-v.y * 0.5 + 0.5) * (root.innerHeight || 450);
+            var dPx = Math.hypot(e.clientX - sx, e.clientY - sy);
+            if (dPx < bestPx) { bestPx = dPx; hitChest = c; }
+          }
+          if (hitChest && typeof P2.unsealOverlandTreasureChest === 'function') {
+            if (P2.state) P2.state.nearChest = null;
+            P2.unsealOverlandTreasureChest(hitChest);
+          }
+        }, false);
+      }
+    }
+  }
+
+  function formatStartMenuAiSquadLabelsCleanly() {
+    if (typeof document === 'undefined') return;
+    var grid = document.getElementById('v100-squad-inputs-grid');
+    if (!grid) return;
+    var shortRoleMap = {
+      'Vanguard:': 'Tank:',
+      'Cleric:': 'Healer:',
+      'Magus:': 'Magus:',
+      'Skirmisher:': 'Skirm:'
+    };
+    var spans = grid.querySelectorAll('label span');
+    for (var i = 0; i < spans.length; i++) {
+      var tx = String(spans[i].textContent || '').trim();
+      if (shortRoleMap[tx] && spans[i].textContent !== shortRoleMap[tx]) {
+        spans[i].textContent = shortRoleMap[tx];
+      }
+    }
+  }
+
  function bootStep12aPerfAndSpar() {
+ installStep13WebglBlackoutAndFullscreenGuards();
+ installStep13OverlandChestContextAnd3dTapFix();
  installMonsterAndNpcAnimationLod();
  installSinglePassMobileGpuAndWorldHooks();
  installStep12aStylesAndDomDeThrash();
@@ -832,7 +1152,8 @@
  GWM.prototype.__v110Step11aRenderHooked = true;
  var prevRf = GWM.prototype.renderFrame;
  var lastSlowSync = 0;
- GWM.prototype.renderFrame = function () {
+ GWM.prototype.renderFrame = function (scene, camera) {
+ sanitizeCameraAndCompanionNearFade(scene, camera);
  s11a.stats.monstersFull60 = 0;
  s11a.stats.monstersMid15 = 0;
  s11a.stats.monstersCulled = 0;
@@ -849,7 +1170,7 @@
  }
 
  root.LFGPerfSpar11A = {
- version: '1.2.0-STEP12A',
+ version: '1.3.0-STEP13',
  state: s11a,
  isMobileOrTouchViewport: isMobileOrTouchViewport,
  shortestAngleDelta: shortestAngleDelta,
@@ -857,7 +1178,9 @@
  endFriendlySparCleanly: endFriendlySparCleanly,
  sanitizeSavedSparStateOnWorld: sanitizeSavedSparStateOnWorld,
  formatStartMenuHeroCardsAndButtons: formatStartMenuHeroCardsAndButtons,
- syncMobileGpuAndEstateDoorColliders: syncMobileGpuAndEstateDoorColliders
+ syncMobileGpuAndEstateDoorColliders: syncMobileGpuAndEstateDoorColliders,
+ findReadyOverlandChestNearHero: findReadyOverlandChestNearHero,
+ sanitizeCameraAndCompanionNearFade: sanitizeCameraAndCompanionNearFade
  };
 
  installMonsterAndNpcAnimationLod();

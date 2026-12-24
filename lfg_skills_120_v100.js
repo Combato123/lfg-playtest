@@ -2737,40 +2737,90 @@ function syncFreeMixBarSwapHudButton() {
  if (!hero) return;
 
  var swapBtn = document.getElementById('bar-swap-btn');
- if (swapBtn) {
- if (!swapBtn.__v12cBarLabelGuarded) {
- swapBtn.__v12cBarLabelGuarded = true;
+ if (swapBtn && swapBtn.parentNode) {
+ /* STEP 13 FIX: Clone #bar-swap-btn ONCE to wipe Phase 1's conflicting defineProperty('BAR'->'CLASS') trap! */
+ if (!swapBtn.__v13CleanCloned) {
+ var cleanBtn = document.createElement('button');
+ cleanBtn.type = 'button';
+ cleanBtn.id = 'bar-swap-btn';
+ cleanBtn.className = 'btn primary interactive';
+ cleanBtn.__v13CleanCloned = true;
+ swapBtn.parentNode.replaceChild(cleanBtn, swapBtn);
+ swapBtn = cleanBtn;
+
+ var htmlDesc = null, txtDesc = null;
  try {
- var htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
- var txtDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
- if (htmlDesc && htmlDesc.set && htmlDesc.get) {
+ htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+ txtDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+ } catch (_) {}
+
+ swapBtn.__v13SetAuthoritativeBarLabel = function (bNum) {
+ var lbl = '\u21C4 BAR ' + (Number(bNum) === 2 ? '2' : '1');
+ if (txtDesc && txtDesc.set) txtDesc.set.call(swapBtn, lbl);
+ };
+
+ if (htmlDesc && htmlDesc.set && htmlDesc.get && txtDesc && txtDesc.set && txtDesc.get) {
+ try {
  Object.defineProperty(swapBtn, 'innerHTML', {
  configurable: true,
  get: function () { return htmlDesc.get.call(this); },
- set: function (val) {
- var s = String(val === undefined || val === null ? '' : val);
- if (/CLASS|WEAPON/i.test(s) && !/^BAR\s+[12]$/i.test(s.trim())) return;
- htmlDesc.set.call(this, s);
- }
+ set: function () { /* Ignore legacy v086 75ms innerHTML overwrites */ }
  });
- }
- if (txtDesc && txtDesc.set && txtDesc.get) {
  Object.defineProperty(swapBtn, 'textContent', {
  configurable: true,
  get: function () { return txtDesc.get.call(this); },
- set: function (val) {
- var s = String(val === undefined || val === null ? '' : val);
- if (/CLASS|WEAPON/i.test(s) && !/^BAR\s+[12]$/i.test(s.trim())) return;
- txtDesc.set.call(this, s);
- }
+ set: function () { /* Ignore legacy 50ms/95ms textContent overwrites */ }
  });
- }
  } catch (_) {}
  }
+
+ swapBtn.addEventListener('click', function (ev) {
+ ev.stopImmediatePropagation();
+ ev.preventDefault();
+ var wNow = resolveWorld();
+ var hNow = wNow && wNow.getLocalHero ? wNow.getLocalHero() : null;
+ if (!wNow || !hNow) return;
+ if (typeof wNow.swapActiveBar === 'function') {
+ var prevB = Number(hNow.activeBar) === 2 ? 2 : 1;
+ wNow.swapActiveBar(hNow);
+ if ((Number(hNow.activeBar) || 1) === prevB) {
+ hNow.activeBar = (prevB === 2) ? 1 : 2;
+ }
+ } else {
+ hNow.activeBar = (Number(hNow.activeBar) === 2) ? 1 : 2;
+ }
+ if (swapBtn.__v13SetAuthoritativeBarLabel) {
+ swapBtn.__v13SetAuthoritativeBarLabel(hNow.activeBar);
+ }
+ }, true);
+ }
  var curBar = (Number(hero.activeBar) === 2) ? 2 : 1;
- var wantTxt = 'BAR ' + curBar;
- if (swapBtn.textContent !== wantTxt) swapBtn.textContent = wantTxt;
+ if (swapBtn.__v13LastBar !== curBar && swapBtn.__v13SetAuthoritativeBarLabel) {
+ swapBtn.__v13LastBar = curBar;
+ swapBtn.__v13SetAuthoritativeBarLabel(curBar);
+ }
+ swapBtn.style.setProperty('display', 'inline-flex', 'important');
  swapBtn.title = 'Swap Active Skill Bar (Bar 1 <-> Bar 2) [Tab / `]';
+ }
+
+ var skCont = document.getElementById('skill-buttons-container');
+ if (skCont && w.getBarSkillIds) {
+ var barIds = w.getBarSkillIds(hero, hero.activeBar) || [];
+ var btns = skCont.querySelectorAll('.skill-btn');
+ var inWeave = (Number(hero.__v086WeaveWindow) || 0) > 0.02;
+ for (var bi = 0; bi < btns.length; bi++) {
+ var bEl = btns[bi];
+ var sidSlot = barIds[bi];
+ var skSlot = (sidSlot && root.LFGEngine && root.LFGEngine.SKILL_MAP) ? root.LFGEngine.SKILL_MAP.get(sidSlot) : null;
+ var cdRem = (sidSlot && hero.cooldowns) ? (Number(hero.cooldowns[sidSlot]) || 0) : 0;
+ var costNeed = skSlot ? (skSlot.isUltimate ? 100 : (Number(skSlot.cost || skSlot.resourceCost) || 20)) : 999;
+ var curRes = skSlot && skSlot.isUltimate ? (Number(hero.ultimateCharge) || 0) : (Number(hero.resource) || 0);
+ var readyToWeave = !!(inWeave && skSlot && !skSlot.isUltimate && cdRem <= 0.05 && curRes >= costNeed);
+ if (!readyToWeave && bEl.classList.contains('v100-weave-ready')) {
+ bEl.classList.remove('v100-weave-ready');
+ }
+ bEl.style.opacity = sidSlot ? '1' : '0.52';
+ }
  }
 
  var Eng = root.LFGEngine;
@@ -3291,7 +3341,7 @@ function bootStep9cSkills120() {
 }
 
 root.LFGSkills120 = {
- version: '1.2.2-STEP12C',
+ version: '1.3.0-STEP13',
  NEW_WEAPON_SKILLS_V9C: NEW_WEAPON_SKILLS_V9C,
  STANDARD_LADDER_LVS: STANDARD_LADDER_LVS,
  ULTIMATE_LADDER_LVS: ULTIMATE_LADDER_LVS,
