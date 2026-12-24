@@ -1,5 +1,5 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.4.1 STEP 14 LAUNCH PATCH (?v=231):
+ * LOOKING FOR GROUP (LFG) - v1.4.1 STEP 14 LAUNCH PATCH (?v=233):
  * PIXEL 9 PRO 60 FPS GPU & DOM DE-LAG, START MENU UNLOCK & 4-ROLE EMBLEM CARDS,
  * COMPACT 2x2 SQUAD INPUT FIT, FRIENDS ROSTER ANCHOR, SYNCHRONOUS SINGLE-CTX
  * WEBGL GUARD & BOOT 1V1 SPAR SANITIZER
@@ -1557,8 +1557,8 @@
 
     var palByClass = {
       ironclad_vanguard: { hair: 0x3b2416, trim: 0xd4af37, cloth: 0x991b1b },
-      sanctum_cleric: { hair: 0xfef08a, trim: 0xfacc15, cloth: 0x15803d },
-      arcane_magus: { hair: 0x1e1b4b, trim: 0x38bdf8, cloth: 0x1d4ed8 },
+      sanctum_cleric:    { hair: 0xfef08a, trim: 0xfacc15, cloth: 0x15803d },
+      arcane_magus:      { hair: 0x1e1b4b, trim: 0x38bdf8, cloth: 0x1d4ed8 },
       shadow_skirmisher: { hair: 0x1c1917, trim: 0x34d399, cloth: 0x065f46 }
     };
     var pal = palByClass[cid] || palByClass.ironclad_vanguard;
@@ -1654,41 +1654,7 @@
       };
     }
 
-    /* Formation Settle/Wake Hysteresis on AI Companions Out of Combat */
-    var Eng = root.LFGEngine;
-    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
-    if (CWP && !CWP.__v14CompanionHysteresisHooked) {
-      CWP.__v14CompanionHysteresisHooked = true;
-      var prevStepH = CWP.step || CWP.stepTick;
-      var hystStep = function (dt) {
-        var out = prevStepH.apply(this, arguments);
-        if (!this.inCombat && !this.pausedByStartMenu && Array.isArray(this.party)) {
-          var lh = this.getLocalHero ? this.getLocalHero() : null;
-          var lhMoving = lh && (Math.hypot(lh.vx || 0, lh.vz || 0) > 0.25 || Math.hypot(lh.moveX || 0, lh.moveZ || 0) > 0.08);
-          for (var i = 0; i < this.party.length; i++) {
-            var m = this.party[i];
-            if (!m || m.isLocal || m.hp <= 0) continue;
-            var mSpd = Math.hypot(m.vx || 0, m.vz || 0);
-            if (!lhMoving && mSpd < 0.85) {
-              if (!Number.isFinite(m.__v14AnchorX)) {
-                m.__v14AnchorX = m.x; m.__v14AnchorZ = m.z;
-              } else if (Math.hypot((m.x || 0) - m.__v14AnchorX, (m.z || 0) - m.__v14AnchorZ) < 0.52) {
-                m.x = m.__v14AnchorX; m.z = m.__v14AnchorZ;
-                m.prevX = m.x; m.prevZ = m.z;
-                m.vx = 0; m.vz = 0;
-              } else {
-                m.__v14AnchorX = m.x; m.__v14AnchorZ = m.z;
-              }
-            } else {
-              m.__v14AnchorX = NaN; m.__v14AnchorZ = NaN;
-            }
-          }
-        }
-        return out;
-      };
-      if (CWP.step) CWP.step = hystStep;
-      else CWP.stepTick = hystStep;
-    }
+    /* Outermost Companion Stabilizer is installed at 190ms (outside Phase1 masterOuter) via installV232OutermostCompanionAndLaunchGuards() */
 
     /* Debounce Male / Female buttons (120ms) so rapid taps never stall the main thread */
     if (typeof document !== 'undefined' && !document.__v14GenderClickDebounced) {
@@ -1812,76 +1778,366 @@
     }
     anchorFriendsRosterCardBelowPrimaryControls(rightCol, card);
 
-    var roleList = [
-      { id: 'ironclad_vanguard', short: 'Vanguard', col: '#f87171' },
-      { id: 'sanctum_cleric', short: 'Cleric', col: '#fde047' },
-      { id: 'arcane_magus', short: 'Magus', col: '#60a5fa' },
-      { id: 'shadow_skirmisher', short: 'Skirmisher', col: '#4ade80' }
-    ];
-    var actCid = p.activeClassId || 'ironclad_vanguard';
-    var myGrid = roleList.map(function (r) {
-      var cp = ss.getClassProgress ? ss.getClassProgress(r.id) : { level: 1 };
-      var lv = Math.max(1, Number(cp && cp.level) || 1);
-      return '<div class="v14-roster-chip' + (actCid === r.id ? ' active' : '') + '">' +
-        '<span style="color:' + r.col + ';font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + r.short + '</span>' +
-        '<strong style="color:#fde047;flex-shrink:0;">Lv.' + lv + '</strong>' +
-      '</div>';
-    }).join('');
-
-    /* Collect cached Co-Op Soul-Echo friends & live room peers */
+    /* V232 FIX: Strictly Real-Life Human Co-Op Friends ONLY (Empty until human peers join a 4-Letter Room!) */
     var friends = [];
     var seenNames = {};
+    var myName = String(p.displayName || p.heroName || '').trim().toLowerCase();
+    var aiDefaultSet = { garrick: 1, bram: 1, torin: 1, astrid: 1, haldor: 1, elara: 1, lyra: 1, solon: 1, miriam: 1, sera: 1, vaelen: 1, caelum: 1, nadia: 1, orion: 1, soren: 1, kael: 1, riven: 1, nyx: 1, zev: 1, aylin: 1 };
     var w = resolveWorld();
+    var savedReal = (p.realCoopFriends && typeof p.realCoopFriends === 'object') ? p.realCoopFriends : null;
+    var dirtyFriends = false;
+
     if (w && w.roomClient && w.roomClient.peers && typeof w.roomClient.peers === 'object') {
       var pKeys = Object.keys(w.roomClient.peers);
       for (var pi = 0; pi < pKeys.length; pi++) {
         var pr = w.roomClient.peers[pKeys[pi]];
-        if (pr && pr.name && !seenNames[pr.name]) {
-          seenNames[pr.name] = true;
-          friends.push({ name: pr.name, cls: pr.classId || 'ironclad_vanguard', lv: pr.level || 1, live: true });
-        }
+        if (!pr || pr.isAi || pr.isCompanion || !pr.name) continue;
+        var pnm = String(pr.name).trim();
+        if (!pnm || pnm.toLowerCase() === myName || seenNames[pnm.toLowerCase()]) continue;
+        seenNames[pnm.toLowerCase()] = true;
+        var fEntry = { name: pnm, cls: pr.classId || 'ironclad_vanguard', lv: Math.max(1, Number(pr.level) || 1), live: true };
+        friends.push(fEntry);
+        if (!p.realCoopFriends || typeof p.realCoopFriends !== 'object') p.realCoopFriends = {};
+        p.realCoopFriends[pnm.toLowerCase()] = { name: pnm, classId: fEntry.cls, level: fEntry.lv };
+        savedReal = p.realCoopFriends;
+        dirtyFriends = true;
       }
     }
-    var rawEchoes = p.soulEchoFriends || p.cachedFriendEchoes || p.friendRoster || {};
-    var eList = Array.isArray(rawEchoes) ? rawEchoes : Object.keys(rawEchoes).map(function (k) { return rawEchoes[k]; });
-    for (var ei = 0; ei < eList.length; ei++) {
-      var ef = eList[ei];
-      var fnm = ef && (ef.heroName || ef.name);
-      if (fnm && !seenNames[fnm]) {
-        seenNames[fnm] = true;
-        friends.push({ name: fnm, cls: ef.classId || 'ironclad_vanguard', lv: Math.max(1, Number(ef.level) || 1), live: false });
+    if (dirtyFriends && typeof ss.save === 'function') {
+      try { ss.save(); } catch (_) {}
+    }
+
+    if (savedReal) {
+      var rKeys = Object.keys(savedReal);
+      for (var ri = 0; ri < rKeys.length; ri++) {
+        var rf = savedReal[rKeys[ri]];
+        var fnm = rf && String(rf.heroName || rf.name || '').trim();
+        if (!fnm || fnm.toLowerCase() === myName || seenNames[fnm.toLowerCase()] || aiDefaultSet[fnm.toLowerCase()]) continue;
+        seenNames[fnm.toLowerCase()] = true;
+        friends.push({ name: fnm, cls: rf.classId || 'ironclad_vanguard', lv: Math.max(1, Number(rf.level) || 1), live: false });
       }
     }
 
     var clsShort = { ironclad_vanguard: 'Tank', sanctum_cleric: 'Cleric', arcane_magus: 'Magus', shadow_skirmisher: 'Skirm' };
     var friendsHtml = friends.length > 0
-      ? ('<div class="v14-roster-grid">' + friends.slice(0, 6).map(function (f) {
+      ? ('<div class="v14-roster-grid">' + friends.slice(0, 8).map(function (f) {
           var escNm = escHtml(f.name);
-          return '<div class="v14-roster-chip">' +
+          return '<div class="v14-roster-chip' + (f.live ? ' active' : '') + '">' +
             '<span style="color:' + (f.live ? '#4ade80' : '#e2e8f0') + ';font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (f.live ? '&#9679; ' : '') + escNm + '</span>' +
             '<span style="color:#93c5fd;font-weight:800;flex-shrink:0;">' + (clsShort[f.cls] || 'Hero') + ' Lv.' + f.lv + '</span>' +
           '</div>';
         }).join('') + '</div>')
-      : '<div style="font-size:8.6px;color:#94a3b8;line-height:1.3;">Join a 4-Letter Co-Op Room to sync friends for Soul-Echo runs.</div>';
+      : '<div style="font-size:8.6px;color:#94a3b8;line-height:1.34;">Empty until friends join -- Host or Join a 4-Letter Co-Op Room with real-life friends to add them here.</div>';
 
-    var sig = actCid + ':' + roleList.map(function (r) {
-      var cp2 = ss.getClassProgress ? ss.getClassProgress(r.id) : { level: 1 };
-      return Number(cp2 && cp2.level) || 1;
-    }).join('.') + ':' + friends.map(function (x) { return x.name + x.lv + x.live; }).join(',');
+    var sig = 'v232:' + friends.map(function (x) { return x.name + ':' + x.cls + ':' + x.lv + ':' + (x.live ? 1 : 0); }).join(',');
     if (card.dataset.v14Sig !== sig) {
       card.dataset.v14Sig = sig;
       card.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-          '<strong style="font-size:9.9px;color:#7dd3fc;">&#9876; Heroes &amp; Friends Roster</strong>' +
-          '<span style="font-size:8.3px;color:#fde68a;font-weight:800;">' + (friends.length > 0 ? (friends.length + ' Friends') : '4 Classes') + '</span>' +
+          '<strong style="font-size:9.9px;color:#7dd3fc;">&#9876; Co-Op Friends Roster</strong>' +
+          '<span style="font-size:8.3px;color:' + (friends.length > 0 ? '#4ade80' : '#94a3b8') + ';font-weight:800;">' + (friends.length > 0 ? (friends.length + (friends.length === 1 ? ' Friend' : ' Friends')) : '0 Joined') + '</span>' +
         '</div>' +
-        '<div class="v14-roster-grid">' + myGrid + '</div>' +
-        '<div style="font-size:8.5px;font-weight:800;color:#fde047;margin-top:1px;">Co-Op &amp; Soul-Echo Friends:</div>' +
         friendsHtml;
     }
   }
 
+
+  /* ==========================================================================
+   * 6. STEP 14 V232 HOTFIXES:
+   *    - OUTERMOST COMPANION FORMATION STABILIZER (SYNCED WITH p1State.compSmooth
+   *      + COLLIDER-SAFE GOALS + OVERHEAD BAR DEADBAND -> ZERO COMPANION TWITCH!)
+   *    - LAUNCH UNSTUCK WATCHDOG + MOBILE THUMBSTICK LOCK + AUTHORITATIVE
+   *      [UNSTICK] & [HERO SELECT] HANDLERS
+   * ========================================================================== */
+  function performAuthoritativeHeroUnstick() {
+    var w = resolveWorld();
+    if (!w) return false;
+    w.pausedByStartMenu = false;
+    w.armedSkillId = null;
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    if (!lh) return false;
+    lh.actionState = null;
+    lh.pendingCast = null;
+    lh.dodgeTimer = 0;
+    lh.vx = 0;
+    lh.vz = 0;
+
+    var OW = root.LFGOpenWorld;
+    var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+    var nx = Number(lh.x) || 0;
+    var nz = Number(lh.z) || 8.0;
+
+    if (w.zone === 'HOME') {
+      nx = 0.0;
+      nz = 6.5;
+    } else if (w.zone === 'CAMP') {
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) {
+        nx = 0.0; nz = 8.0;
+      } else if (nz > 31.0 && nz < 72.0 && Math.abs(nx) < 18.0) {
+        /* Clear Outskirts South Highway */
+        nx = 0.0; nz = 56.5;
+      } else if (Math.hypot(nx, nz) <= 32.0) {
+        /* Clear Capital Sanctuary Courtyard Center */
+        nx = 0.0; nz = 8.0;
+      } else {
+        /* Step 3.2m toward center road & resolve open-world colliders */
+        var distC = Math.hypot(nx, nz) || 1;
+        nx -= (nx / distC) * 3.2;
+        nz -= (nz / distC) * 3.2;
+        if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+          var col = OW.resolveOpenWorldColliders(regId, nx, nz, 0.58);
+          nx = col.x; nz = col.z;
+        }
+      }
+    }
+
+    lh.x = nx; lh.z = nz;
+    lh.prevX = nx; lh.prevZ = nz;
+    lh._renderX = nx; lh._renderZ = nz;
+
+    /* Snap AI companions neatly behind hero and sync p1State.compSmooth */
+    var P1 = root.LFGPhase1Master && root.LFGPhase1Master.state;
+    var hYaw = Number.isFinite(lh.yaw) ? lh.yaw : 0;
+    var backX = -Math.sin(hYaw), backZ = -Math.cos(hYaw);
+    var rightX = Math.cos(hYaw), rightZ = -Math.sin(hYaw);
+    var lats = [-2.6, 2.4, 0.0], backs = [3.0, 2.6, 3.8];
+    var sIdx = 0;
+    if (Array.isArray(w.party)) {
+      for (var i = 0; i < w.party.length; i++) {
+        var m = w.party[i];
+        if (!m || m.isLocal || m.hp <= 0) continue;
+        var gx = nx + backX * backs[sIdx % 3] + rightX * lats[sIdx % 3];
+        var gz = nz + backZ * backs[sIdx % 3] + rightZ * lats[sIdx % 3];
+        sIdx++;
+        if (w.zone === 'CAMP' && OW && typeof OW.resolveOpenWorldColliders === 'function') {
+          var mc = OW.resolveOpenWorldColliders(regId, gx, gz, 0.48);
+          gx = mc.x; gz = mc.z;
+        }
+        m.x = gx; m.z = gz;
+        m.prevX = gx; m.prevZ = gz;
+        m._renderX = gx; m._renderZ = gz;
+        m.vx = 0; m.vz = 0;
+        m.__v232SettleX = gx; m.__v232SettleZ = gz;
+        if (P1 && P1.compSmooth) {
+          P1.compSmooth[m.id] = { x: gx, z: gz, vx: 0, vz: 0, yaw: hYaw };
+        }
+      }
+    }
+
+    var dr = typeof document !== 'undefined' ? document.getElementById('hud-menu-drawer') : null;
+    if (dr) dr.classList.remove('open');
+    showToast('Hero unstuck to clear ground!');
+    return true;
+  }
+
+  function reopenHeroSelectCleanly() {
+    if (typeof document === 'undefined') return false;
+    var w = resolveWorld();
+    if (w) {
+      if (w.isSparring) endFriendlySparCleanly(w, null);
+      if (w.zone === 'DUNGEON' && w.inCombat) {
+        showToast('Finish active Dungeon battle or Leave Dungeon before switching heroes!');
+        return false;
+      }
+      /* Clear overland aggro cleanly so open-world combat never traps Hero Select! */
+      if (w.inCombat) {
+        w.inCombat = false;
+        w.selectedUnitId = null;
+        if (typeof w.clearHardLock === 'function') w.clearHardLock();
+        if (Array.isArray(w.enemies)) {
+          for (var i = 0; i < w.enemies.length; i++) {
+            if (w.enemies[i] && w.enemies[i].__v090Overland) {
+              w.enemies[i].__v090Aggroed = false;
+            }
+          }
+        }
+      }
+      w.pausedByStartMenu = true;
+    }
+
+    var dr = document.getElementById('hud-menu-drawer');
+    if (dr) dr.classList.remove('open');
+    var gd = document.getElementById('gear-drawer');
+    if (gd) gd.classList.remove('open');
+    var modals = document.querySelectorAll('.modal-backdrop.active');
+    for (var mi = 0; mi < modals.length; mi++) modals[mi].classList.remove('active');
+
+    s11a.userDismissedStartMenu = false;
+    cancelPendingBootGateTimers();
+    var pg = document.getElementById('pregame-start-screen');
+    if (pg) {
+      pg.style.display = '';
+      pg.classList.remove('hidden');
+    }
+    setTimeout(function () {
+      formatStartMenuHeroCardsAndButtons();
+      formatStartMenuAiSquadLabelsCleanly();
+    }, 20);
+    return true;
+  }
+
+  function syncV232GameplayUnpauseAndAllyBarDeadband() {
+    if (typeof document === 'undefined') return;
+    var pgOpen = isStartMenuOpenSafe();
+    var w = resolveWorld();
+
+    if (!pgOpen && w) {
+      /* Never leave gameplay frozen with pausedByStartMenu = true once Start Menu is hidden! */
+      if (w.pausedByStartMenu) {
+        w.pausedByStartMenu = false;
+      }
+      /* On touch devices in AUTO HUD mode, prevent synthetic PointerEvents from hiding #joystick-zone */
+      if (isMobileOrTouchViewport() && document.body && document.body.classList.contains('desktop-mmo-hud')) {
+        var ss = resolveSaveStore();
+        var hm = String((ss && ss.profile && ss.profile.settings && ss.profile.settings.hudMode) || 'AUTO').toUpperCase();
+        if (hm === 'AUTO' || hm === 'TOUCH') {
+          document.body.classList.remove('desktop-mmo-hud');
+        }
+      }
+      /* On the exact transition frame out of Start Menu, ensure hero is not wedged in a collider or stale action */
+      if (s11a.wasStartOpenV232) {
+        var lh = w.getLocalHero ? w.getLocalHero() : null;
+        if (lh) {
+          lh.actionState = null;
+          lh.pendingCast = null;
+          var OW = root.LFGOpenWorld;
+          if (w.zone === 'CAMP' && OW && typeof OW.resolveOpenWorldColliders === 'function') {
+            var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+            var cPos = OW.resolveOpenWorldColliders(regId, Number(lh.x) || 0, Number(lh.z) || 8, 0.48);
+            lh.x = cPos.x; lh.z = cPos.z;
+            lh.prevX = cPos.x; lh.prevZ = cPos.z;
+          }
+        }
+      }
+    }
+    s11a.wasStartOpenV232 = pgOpen;
+
+  }
+
+  function applyV233PostRenderAllyBarDeadband() {
+    if (typeof document === 'undefined') return;
+    /* Stabilize 3D Ally Overhead Health Bars (#v100-ally-emblem-oh-layer) AFTER prevRf projection against sub-pixel jitter */
+    var allyLayer = document.getElementById('v100-ally-emblem-oh-layer');
+    if (allyLayer && allyLayer.children) {
+      for (var i = 0; i < allyLayer.children.length; i++) {
+        var b = allyLayer.children[i];
+        if (!b || b.style.display === 'none') continue;
+        var tf = b.style.transform || '';
+        var m = tf.match(/translate3d\(\s*([-\d.]+)px,\s*([-\d.]+)px/);
+        if (m) {
+          var nx = parseFloat(m[1]), ny = parseFloat(m[2]);
+          var px = Number(b.dataset.v232Qx), py = Number(b.dataset.v232Qy);
+          if (Number.isFinite(px) && Number.isFinite(py) && Math.hypot(nx - px, ny - py) < 2.1) {
+            var lockedTf = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0) translate(-50%,-100%)';
+            if (b.style.transform !== lockedTf) b.style.transform = lockedTf;
+          } else {
+            var rx = Math.round(nx), ry = Math.round(ny);
+            b.dataset.v232Qx = String(rx);
+            b.dataset.v232Qy = String(ry);
+            b.style.transform = 'translate3d(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px,0) translate(-50%,-100%)';
+          }
+        }
+      }
+    }
+  }
+
+  function installV232OutermostCompanionAndLaunchGuards() {
+    if (typeof document !== 'undefined' && !document.__v232UnstickAndTitleBound) {
+      document.__v232UnstickAndTitleBound = true;
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#unstick-hero-btn')) {
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          performAuthoritativeHeroUnstick();
+          return;
+        }
+        if (t.closest('#return-title-btn')) {
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          reopenHeroSelectCleanly();
+          return;
+        }
+      }, true);
+    }
+
+    /* Install Outermost Companion Formation Stabilizer AFTER Phase 1's 130ms masterOuter wrapper */
+    setTimeout(function () {
+      var Eng = root.LFGEngine;
+      var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+      if (!CWP || CWP.__v232OutermostCompanionStabilized) return;
+      CWP.__v232OutermostCompanionStabilized = true;
+
+      var prevOuterStep = CWP.step || CWP.stepTick;
+      if (typeof prevOuterStep !== 'function') return;
+
+      var v232MasterCompanionStep = function (dt) {
+        var out = prevOuterStep.apply(this, arguments);
+        if (!this.inCombat && !this.pausedByStartMenu && this.zone === 'CAMP' && Array.isArray(this.party)) {
+          var lh = this.getLocalHero ? this.getLocalHero() : null;
+          if (!lh) return out;
+          var lhSpd = Math.hypot(Number(lh.vx) || 0, Number(lh.vz) || 0);
+          var lhIn = Math.hypot(Number(lh.moveX) || 0, Number(lh.moveZ) || 0);
+          var lhMoving = (lhSpd > 0.24 || lhIn > 0.08);
+          var P1 = root.LFGPhase1Master && root.LFGPhase1Master.state;
+          var OW = root.LFGOpenWorld;
+          var regId = this.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+          var formYaw = (P1 && Number.isFinite(P1.squadHeadingYaw)) ? P1.squadHeadingYaw : (Number(lh.yaw) || 0);
+          var backX = -Math.sin(formYaw), backZ = -Math.cos(formYaw);
+          var rightX = Math.cos(formYaw), rightZ = -Math.sin(formYaw);
+          var flankLat = [-2.85, 2.35, 0.0];
+          var flankBack = [3.25, 2.55, 3.85];
+          var sIdx = 0;
+
+          for (var i = 0; i < this.party.length; i++) {
+            var m = this.party[i];
+            if (!m || m.isLocal || m.hp <= 0) continue;
+            var rawGx = (lh.x || 0) + backX * flankBack[sIdx % 3] + rightX * flankLat[sIdx % 3];
+            var rawGz = (lh.z || 0) + backZ * flankBack[sIdx % 3] + rightZ * flankLat[sIdx % 3];
+            sIdx++;
+            if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+              var safeGoal = OW.resolveOpenWorldColliders(regId, rawGx, rawGz, 0.50);
+              rawGx = safeGoal.x; rawGz = safeGoal.z;
+            }
+
+            var cs = (P1 && P1.compSmooth && P1.compSmooth[m.id]) || null;
+            var dSafeGoal = Math.hypot((m.x || 0) - rawGx, (m.z || 0) - rawGz);
+            var mSpd = Math.hypot(Number(m.vx) || 0, Number(m.vz) || 0);
+
+            if (!lhMoving && (dSafeGoal < 0.92 || mSpd < 0.65)) {
+              if (!Number.isFinite(m.__v232SettleX) || Math.hypot(rawGx - m.__v232SettleX, rawGz - m.__v232SettleZ) > 1.35) {
+                m.__v232SettleX = (dSafeGoal < 0.55) ? (m.x || rawGx) : rawGx;
+                m.__v232SettleZ = (dSafeGoal < 0.55) ? (m.z || rawGz) : rawGz;
+                m.__v232SettleYaw = Number.isFinite(lh.yaw) ? lh.yaw : formYaw;
+              }
+              var sx = m.__v232SettleX, sz = m.__v232SettleZ, syaw = m.__v232SettleYaw;
+              m.x = sx; m.z = sz;
+              m.prevX = sx; m.prevZ = sz;
+              m._renderX = sx; m._renderZ = sz;
+              m.vx = 0; m.vz = 0;
+              m.yaw = syaw; m.prevYaw = syaw;
+              if (cs) {
+                cs.x = sx; cs.z = sz;
+                cs.vx = 0; cs.vz = 0;
+                cs.yaw = syaw;
+              }
+            } else {
+              m.__v232SettleX = NaN;
+              m.__v232SettleZ = NaN;
+            }
+          }
+        }
+        return out;
+      };
+
+      if (CWP.step) CWP.step = v232MasterCompanionStep;
+      else CWP.stepTick = v232MasterCompanionStep;
+    }, 195);
+  }
+
   function bootStep12aPerfAndSpar() {
+    installV232OutermostCompanionAndLaunchGuards();
     installStep14BootMenuGateAndBackGesture();
     installStep13WebglBlackoutAndFullscreenGuards();
     installStep14GenderDebounceAndAntiVibration();
@@ -1906,6 +2162,7 @@
       var lastSlowSync = 0;
       GWM.prototype.renderFrame = function (scene, camera) {
         sanitizeCameraAndCompanionNearFade(scene, camera);
+        syncV232GameplayUnpauseAndAllyBarDeadband();
         s11a.stats.monstersFull60 = 0;
         s11a.stats.monstersMid15 = 0;
         s11a.stats.monstersCulled = 0;
@@ -1919,13 +2176,15 @@
             formatStartMenuAiSquadLabelsCleanly();
           }
         }
-        return prevRf.apply(this, arguments);
+        var rfOut = prevRf.apply(this, arguments);
+        applyV233PostRenderAllyBarDeadband();
+        return rfOut;
       };
     }
   }
 
   root.LFGPerfSpar11A = {
-    version: '1.4.1-STEP14-V231',
+    version: '1.4.3-STEP14-V233',
     state: s11a,
     isMobileOrTouchViewport: isMobileOrTouchViewport,
     shortestAngleDelta: shortestAngleDelta,
@@ -1937,7 +2196,9 @@
     syncStartMenuFriendsAndHeroesRosterCard: syncStartMenuFriendsAndHeroesRosterCard,
     syncMobileGpuAndEstateDoorColliders: syncMobileGpuAndEstateDoorColliders,
     findReadyOverlandChestNearHero: findReadyOverlandChestNearHero,
-    sanitizeCameraAndCompanionNearFade: sanitizeCameraAndCompanionNearFade
+    sanitizeCameraAndCompanionNearFade: sanitizeCameraAndCompanionNearFade,
+    performAuthoritativeHeroUnstick: performAuthoritativeHeroUnstick,
+    reopenHeroSelectCleanly: reopenHeroSelectCleanly
   };
 
   /* Install Single-Context WebGL Guard & Core Hooks SYNCHRONOUSLY before 0ms DOMContentLoaded callbacks run! */

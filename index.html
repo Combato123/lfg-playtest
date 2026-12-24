@@ -1,1253 +1,1209 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0b0918" />
-  <link rel="manifest" href="./manifest.json?v=231" />
-  <title>LOOKING FOR GROUP (LFG) v1.0 Hybrid Architecture -- Six Lands Dark-Medieval 3D MMORPG</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
-  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg-deep: #090814;
-      --panel-bg: rgba(16, 14, 30, 0.93);
-      --panel-border: rgba(212, 175, 55, 0.42);
-      --gold: #facc15;
-      --gold-soft: #fde047;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --hp-red: #ef4444;
-      --stam-green: #22c55e;
-      --mag-blue: #3b82f6;
-    }
-    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-      background: var(--bg-deep); color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    input, textarea, select { user-select: text; font-family: inherit; }
-    #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
-    #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
-    #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
-    }
-    .ally-oh-pill {
-      position: absolute; transform: translate(-50%, -100%);
-      pointer-events: auto; cursor: pointer;
-      background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
-      border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
-    }
-    .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
-    .enemy-oh-plate {
-      position: absolute; transform: translate(-50%, -100%);
-      background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
-      border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
-    }
-    .fct-item {
-      position: absolute; transform: translate(-50%, -50%);
-      font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
-      white-space: nowrap; pointer-events: none;
-    }
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+ <meta name="apple-mobile-web-app-capable" content="yes" />
+ <meta name="theme-color" content="#0b0918" />
+ <link rel="manifest" href="./manifest.json?v=233" />
+ <title>LOOKING FOR GROUP (LFG) v1.0 Hybrid Architecture -- Six Lands Dark-Medieval 3D MMORPG</title>
+ <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+ <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
+ <link rel="preconnect" href="https://fonts.googleapis.com" />
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+ <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&display=swap" rel="stylesheet" />
+ <style>
+ :root {
+ --bg-deep: #090814;
+ --panel-bg: rgba(16, 14, 30, 0.93);
+ --panel-border: rgba(212, 175, 55, 0.42);
+ --gold: #facc15;
+ --gold-soft: #fde047;
+ --text-main: #f8fafc;
+ --text-muted: #94a3b8;
+ --hp-red: #ef4444;
+ --stam-green: #22c55e;
+ --mag-blue: #3b82f6;
+ }
+ * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+ html, body {
+ margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+ background: var(--bg-deep); color: var(--text-main);
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+ }
+ input, textarea, select { user-select: text; font-family: inherit; }
+ #webgl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+ #camera-pan-zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
+ #fct-layer, #enemy-plates-layer, #ally-overhead-layer {
+ position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
+ }
+ .ally-oh-pill {
+ position: absolute; transform: translate(-50%, -100%);
+ pointer-events: auto; cursor: pointer;
+ background: rgba(12, 14, 26, 0.85); border: 1px solid rgba(74, 222, 128, 0.6);
+ border-radius: 6px; padding: 2px 6px; font-size: 10px; white-space: nowrap;
+ }
+ .ally-oh-pill.crit { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.75); }
+ .enemy-oh-plate {
+ position: absolute; transform: translate(-50%, -100%);
+ background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(248, 113, 113, 0.55);
+ border-radius: 5px; padding: 2px 6px; font-size: 9.5px; white-space: nowrap;
+ }
+ .fct-item {
+ position: absolute; transform: translate(-50%, -50%);
+ font-weight: 900; font-size: 13px; text-shadow: 0 2px 5px rgba(0,0,0,0.95);
+ white-space: nowrap; pointer-events: none;
+ }
 
-    /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
-    #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
-    #hud-root .interactive { pointer-events: auto; }
-    body.ooc-combat-faded #right-vertical-skill-rail,
-    body.ooc-combat-faded #primary-action-btn,
-    body.ooc-combat-faded #defensive-btn,
-    body.ooc-combat-faded #joystick-zone {
-      opacity: 0.30; transition: opacity 0.45s ease;
-    }
-    #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
-      transition: opacity 0.18s ease;
-    }
+ /* HUD ROOT & OOC ~30% AUTO-FADE (DEC-086b) */
+ #hud-root { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+ #hud-root .interactive { pointer-events: auto; }
+ body.ooc-combat-faded #right-vertical-skill-rail,
+ body.ooc-combat-faded #primary-action-btn,
+ body.ooc-combat-faded #defensive-btn,
+ body.ooc-combat-faded #joystick-zone {
+ opacity: 0.30; transition: opacity 0.45s ease;
+ }
+ #right-vertical-skill-rail, #primary-action-btn, #defensive-btn, #joystick-zone {
+ transition: opacity 0.18s ease;
+ }
 
-    /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
-    #compass-ribbon {
-      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-      width: min(44vw, 430px); height: 26px;
-      background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
-      border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-      font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
-    }
-    #focused-quest-pill {
-      position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
-      border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
-    }
+ /* TOP-CENTER HORIZONTAL COMPASS RIBBON (DEC-048) */
+ #compass-ribbon {
+ position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+ width: min(44vw, 430px); height: 26px;
+ background: rgba(12, 11, 24, 0.84); border: 1px solid var(--panel-border);
+ border-radius: 13px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+ font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; z-index: 7;
+ }
+ #focused-quest-pill {
+ position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
+ background: rgba(15, 13, 28, 0.78); border: 1px solid rgba(245, 158, 11, 0.45);
+ border-radius: 10px; padding: 2px 10px; font-size: 10px; color: #fde68a; z-index: 7;
+ }
 
-    /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
-    #boss-hud {
-      position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
-      background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
-      border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
-    }
-    #boss-hud.active { display: block; }
-    .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
-    .bar-fill { height: 100%; transition: width 0.08s linear; }
+ /* TOP-LEFT BOSS / TARGET FRAME (DEC-046) */
+ #boss-hud {
+ position: fixed; top: 10px; left: 12px; width: min(280px, 32vw);
+ background: var(--panel-bg); border: 1px solid rgba(239, 68, 68, 0.65);
+ border-radius: 10px; padding: 6px 9px; display: none; z-index: 7;
+ }
+ #boss-hud.active { display: block; }
+ .bar-track { width: 100%; height: 9px; background: rgba(255,255,255,0.1); border-radius: 5px; overflow: hidden; margin-top: 3px; }
+ .bar-fill { height: 100%; transition: width 0.08s linear; }
 
-    /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
-    #party-frames-wrap {
-      position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
-    }
-    .party-row {
-      background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
-      border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
-    }
-    .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
+ /* MIDDLE-LEFT PARTY LIST & SQUAD COMMAND WHEEL (DEC-046, DEC-072) */
+ #party-frames-wrap {
+ position: fixed; top: 96px; left: 12px; width: 174px; display: flex; flex-direction: column; gap: 4px; z-index: 7;
+ }
+ .party-row {
+ background: rgba(14, 12, 26, 0.84); border: 1px solid rgba(148, 163, 184, 0.32);
+ border-radius: 7px; padding: 4px 6px; font-size: 10.5px; cursor: pointer; pointer-events: auto;
+ }
+ .party-row.selected { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
 
-    /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
-    #player-vitals-card {
-      position: fixed; bottom: 12px; left: 174px; width: 205px;
-      background: var(--panel-bg); border: 1px solid var(--panel-border);
-      border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
-    }
-    body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
-    #context-action-pill {
-      position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
-      background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
-      border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
-      font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.65);
-    }
-    #upgrade-equip-toast-btn {
-      position: fixed; top: 82px; right: 14px;
-      background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
-      border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
-      font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
-    }
+ /* BOTTOM-LEFT VITALS & CONTEXT PILL (DEC-046, DEC-079) */
+ #player-vitals-card {
+ position: fixed; bottom: 12px; left: 174px; width: 205px;
+ background: var(--panel-bg); border: 1px solid var(--panel-border);
+ border-radius: 10px; padding: 6px 9px; z-index: 7; pointer-events: auto;
+ }
+ body.desktop-mmo-hud #player-vitals-card { left: 14px; bottom: 14px; }
+ #context-action-pill {
+ position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+ background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fef08a;
+ border: 1.5px solid var(--gold); border-radius: 18px; padding: 7px 16px;
+ font-weight: 800; font-size: 12px; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+ box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+ }
+ #upgrade-equip-toast-btn {
+ position: fixed; top: 82px; right: 14px;
+ background: linear-gradient(135deg, #065f46, #047857); color: #ecfdf5;
+ border: 1px solid #6ee7b7; border-radius: 10px; padding: 6px 11px;
+ font-size: 11px; font-weight: 800; cursor: pointer; display: none; z-index: 9; pointer-events: auto;
+ }
 
-    /* TOP-RIGHT 4-MEDALLION ADVENTURER RAIL & TOAST (STEP 8C OPTION A) */
-    #top-right-utils {
-      position: fixed; top: 7px; right: 12px; display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; z-index: 9; pointer-events: auto;
-    }
-    #top-right-utils .v100-tr-medallion {
-      display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
-      background: linear-gradient(170deg, rgba(24, 20, 38, 0.95), rgba(11, 9, 20, 0.97));
-      border: 1.5px solid rgba(212, 175, 55, 0.68); border-radius: 9px;
-      color: #fef08a; font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 800;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,248,220,0.18);
-      cursor: pointer; white-space: nowrap;
-    }
-    #top-right-utils .v100-tr-medallion:hover { border-color: #fde047; color: #fffbeb; }
-    #combat-toast {
-      position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
-      background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
-      border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
-      display: none; z-index: 8; pointer-events: none;
-    }
+ /* TOP-RIGHT 4-MEDALLION ADVENTURER RAIL & TOAST (STEP 8C OPTION A) */
+ #top-right-utils {
+ position: fixed; top: 7px; right: 12px; display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; z-index: 9; pointer-events: auto;
+ }
+ #top-right-utils .v100-tr-medallion {
+ display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+ background: linear-gradient(170deg, rgba(24, 20, 38, 0.95), rgba(11, 9, 20, 0.97));
+ border: 1.5px solid rgba(212, 175, 55, 0.68); border-radius: 9px;
+ color: #fef08a; font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 800;
+ box-shadow: 0 3px 10px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,248,220,0.18);
+ cursor: pointer; white-space: nowrap;
+ }
+ #top-right-utils .v100-tr-medallion:hover { border-color: #fde047; color: #fffbeb; }
+ #combat-toast {
+ position: fixed; top: 48px; right: 14px; max-width: min(390px, 52vw);
+ background: rgba(15, 12, 28, 0.90); border: 1px solid var(--panel-border);
+ border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #fef9c3;
+ display: none; z-index: 8; pointer-events: none;
+ }
 
-    /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
-    #joystick-zone {
-      position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
-      border-radius: 50%; background: rgba(255,255,255,0.06);
-      border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
-    }
-    #joystick-knob {
-      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
-      margin-left: -27px; margin-top: -27px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
-      border: 2px solid #fef08a; pointer-events: none;
-    }
-    body.desktop-mmo-hud #joystick-zone { display: none !important; }
+ /* MOBILE 144PX LEFT THUMBSTICK (AUTO-HIDDEN ON PC/CONTROLLER! DEC-025, DEC-090) */
+ #joystick-zone {
+ position: fixed; bottom: 16px; left: 14px; width: 144px; height: 144px;
+ border-radius: 50%; background: rgba(255,255,255,0.06);
+ border: 1.5px solid rgba(212, 175, 55, 0.35); z-index: 7; pointer-events: auto; touch-action: none;
+ }
+ #joystick-knob {
+ position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+ margin-left: -27px; margin-top: -27px; border-radius: 50%;
+ background: radial-gradient(circle, rgba(250,204,21,0.85), rgba(161,98,7,0.7));
+ border: 2px solid #fef08a; pointer-events: none;
+ }
+ body.desktop-mmo-hud #joystick-zone { display: none !important; }
 
-    /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
-    #right-vertical-skill-rail {
-      position: fixed; right: 10px; top: 54%; transform: translateY(-50%);
-      display: flex; flex-direction: column; gap: 5px; align-items: center; z-index: 7; pointer-events: auto;
-    }
-    @media (max-height: 480px) {
-      body:not(.desktop-mmo-hud) #right-vertical-skill-rail {
-        top: 44px !important; bottom: 8px !important; transform: none !important; justify-content: center; gap: 4px !important;
-      }
-      body:not(.desktop-mmo-hud) #right-vertical-skill-rail #skill-buttons-container { gap: 4px !important; }
-      body:not(.desktop-mmo-hud) #right-vertical-skill-rail .skill-btn { width: 46px !important; height: 46px !important; }
-      body:not(.desktop-mmo-hud) #right-vertical-skill-rail .skill-btn.ult { width: 49px !important; height: 49px !important; }
-      body:not(.desktop-mmo-hud) #bar-swap-btn { padding: 3px 2px !important; font-size: 8.8px !important; }
-    }
-    #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
-    .skill-btn {
-      position: relative; width: 52px; height: 52px; border-radius: 11px;
-      background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
-      color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
-    }
-    .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
-    .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
-    .skill-btn .sk-cd {
-      position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
-      display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
-    }
-    .skill-btn .sk-keycap {
-      position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
-      border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
-    }
-    #primary-action-btn {
-      position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
-      background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
-      color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
-    }
-    #defensive-btn {
-      position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
-      background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
-      color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
-    }
-    #tera-chain-btn {
-      position: fixed; right: 194px; bottom: 86px; padding: 7px 12px; border-radius: 12px;
-      background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
-      color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
-    }
+ /* MOBILE RIGHT-VERTICAL SKILL RAIL vs DESKTOP BOTTOM-CENTER HORIZONTAL ACTION BAR (DEC-025, DEC-090) */
+ #right-vertical-skill-rail {
+ position: fixed; right: 10px; top: 54%; transform: translateY(-50%);
+ display: flex; flex-direction: column; gap: 5px; align-items: center; z-index: 7; pointer-events: auto;
+ }
+ @media (max-height: 480px) {
+ body:not(.desktop-mmo-hud) #right-vertical-skill-rail {
+ top: 44px !important; bottom: 8px !important; transform: none !important; justify-content: center; gap: 4px !important;
+ }
+ body:not(.desktop-mmo-hud) #right-vertical-skill-rail #skill-buttons-container { gap: 4px !important; }
+ body:not(.desktop-mmo-hud) #right-vertical-skill-rail .skill-btn { width: 46px !important; height: 46px !important; }
+ body:not(.desktop-mmo-hud) #right-vertical-skill-rail .skill-btn.ult { width: 49px !important; height: 49px !important; }
+ body:not(.desktop-mmo-hud) #bar-swap-btn { padding: 3px 2px !important; font-size: 8.8px !important; }
+ }
+ #skill-buttons-container { display: flex; flex-direction: column; gap: 6px; }
+ .skill-btn {
+ position: relative; width: 52px; height: 52px; border-radius: 11px;
+ background: rgba(20, 18, 38, 0.92); border: 1.5px solid rgba(212, 175, 55, 0.55);
+ color: #f8fafc; font-weight: 800; font-size: 10px; cursor: pointer;
+ display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
+ }
+ .skill-btn.ult { border-color: #c084fc; background: rgba(46, 16, 101, 0.92); }
+ .skill-btn.armed { border-color: #4ade80; box-shadow: 0 0 12px #4ade80; }
+ .skill-btn .sk-cd {
+ position: absolute; inset: 0; background: rgba(0,0,0,0.72); border-radius: 10px;
+ display: none; align-items: center; justify-content: center; font-size: 13px; color: #fde047;
+ }
+ .skill-btn .sk-keycap {
+ position: absolute; top: -5px; right: -5px; background: #0f172a; color: #fde047;
+ border: 1px solid #facc15; border-radius: 5px; padding: 0 4px; font-size: 9px; font-weight: 900; display: none;
+ }
+ #primary-action-btn {
+ position: fixed; right: 76px; bottom: 26px; width: 64px; height: 64px; border-radius: 50%;
+ background: radial-gradient(circle, #b45309, #7c2d12); border: 2px solid var(--gold);
+ color: #fffbeb; font-weight: 900; font-size: 11px; cursor: pointer; z-index: 7; pointer-events: auto;
+ }
+ #defensive-btn {
+ position: fixed; right: 150px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%;
+ background: rgba(30, 41, 59, 0.92); border: 2px solid #93c5fd;
+ color: #e0f2fe; font-weight: 800; font-size: 10px; cursor: pointer; z-index: 7; pointer-events: auto;
+ }
+ #tera-chain-btn {
+ position: fixed; right: 194px; bottom: 86px; padding: 7px 12px; border-radius: 12px;
+ background: linear-gradient(135deg, #7c2d12, #c2410c); border: 2px solid #fde047;
+ color: #fef9c3; font-weight: 900; font-size: 11px; cursor: pointer; display: none; z-index: 8; pointer-events: auto;
+ }
 
-    /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
-    body.desktop-mmo-hud #right-vertical-skill-rail {
-      right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
-      flex-direction: row; background: rgba(12, 10, 24, 0.88);
-      border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
-    }
-    body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
-    body.desktop-mmo-hud #primary-action-btn {
-      right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
-    }
-    body.desktop-mmo-hud #defensive-btn {
-      right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
-    }
-    body.desktop-mmo-hud #tera-chain-btn {
-      right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
-    }
+ /* DESKTOP & CONTROLLER HORIZONTAL BOTTOM-CENTER BAR OVERRIDE */
+ body.desktop-mmo-hud #right-vertical-skill-rail {
+ right: auto; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
+ flex-direction: row; background: rgba(12, 10, 24, 0.88);
+ border: 1px solid var(--panel-border); border-radius: 14px; padding: 6px 10px; gap: 8px;
+ }
+ body.desktop-mmo-hud #skill-buttons-container { flex-direction: row; gap: 8px; }
+ body.desktop-mmo-hud #primary-action-btn {
+ right: auto; left: calc(50% + 206px); bottom: 16px; width: 52px; height: 52px; font-size: 10px;
+ }
+ body.desktop-mmo-hud #defensive-btn {
+ right: auto; left: calc(50% - 258px); bottom: 16px; width: 52px; height: 52px; font-size: 9.5px;
+ }
+ body.desktop-mmo-hud #tera-chain-btn {
+ right: auto; left: 50%; transform: translateX(-50%); bottom: 82px;
+ }
 
-    /* BUTTONS, MODALS & DRAWERS */
-    .btn {
-      background: rgba(30, 27, 54, 0.92); color: var(--text-main);
-      border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
-      padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
-    .btn:hover { border-color: var(--gold); }
-    .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .pill {
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
-    }
-    .slot-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 8px; padding: 6px 9px; font-size: 11px;
-    }
+ /* BUTTONS, MODALS & DRAWERS */
+ .btn {
+ background: rgba(30, 27, 54, 0.92); color: var(--text-main);
+ border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 7px;
+ padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+ }
+ .btn:hover { border-color: var(--gold); }
+ .btn.primary { background: linear-gradient(135deg, #854d0e, #a16207); border-color: #fde047; color: #fffbeb; }
+ .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+ .pill {
+ background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
+ border-radius: 12px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
+ }
+ .slot-row {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px;
+ background: rgba(24, 22, 44, 0.82); border: 1px solid rgba(148, 163, 184, 0.25);
+ border-radius: 8px; padding: 6px 9px; font-size: 11px;
+ }
 
-    /* HAMBURGER START MENU DRAWER */
-    #hud-menu-drawer {
-      position: fixed; top: 44px; right: 12px; width: 250px;
-      background: var(--panel-bg); border: 1px solid var(--panel-border);
-      border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
-    }
-    #hud-menu-drawer.open { display: flex; }
+ /* HAMBURGER START MENU DRAWER */
+ #hud-menu-drawer {
+ position: fixed; top: 44px; right: 12px; width: 250px;
+ background: var(--panel-bg); border: 1px solid var(--panel-border);
+ border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 6px; z-index: 15; pointer-events: auto;
+ }
+ #hud-menu-drawer.open { display: flex; }
 
-    /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
-    #gear-drawer {
-      position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
-      background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
-      padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
-    }
-    #gear-drawer.open { display: flex; }
-    .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
-    .res-tile {
-      position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
-      border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
-    }
-    .res-qty-badge {
-      position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
-      border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
-    }
-    .relic-inspector-card {
-      background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
-      border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
-    }
-    .set-pip {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
-      border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
-    }
-    .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
-    .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
+ /* 3D GEAR, STACKED TILES, RELIC INSPECTOR & HOUSE VAULT DRAWER (DEC-097..100) */
+ #gear-drawer {
+ position: fixed; top: 0; right: 0; width: min(470px, 94vw); height: 100%;
+ background: rgba(12, 10, 24, 0.96); border-left: 1.5px solid var(--panel-border);
+ padding: 10px 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 18; pointer-events: auto;
+ }
+ #gear-drawer.open { display: flex; }
+ .res-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+ .res-tile {
+ position: relative; background: rgba(24, 21, 44, 0.92); border: 1px solid rgba(148,163,184,0.32);
+ border-radius: 8px; padding: 6px 7px; display: flex; flex-direction: column; gap: 2px;
+ }
+ .res-qty-badge {
+ position: absolute; top: 4px; right: 5px; background: rgba(15, 23, 42, 0.95);
+ border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; font-size: 10px; font-weight: 900;
+ }
+ .relic-inspector-card {
+ background: linear-gradient(160deg, rgba(28, 24, 52, 0.96), rgba(15, 13, 28, 0.98));
+ border: 1.5px solid var(--gold); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+ }
+ .set-pip {
+ display: inline-flex; align-items: center; justify-content: center;
+ width: 22px; height: 22px; border-radius: 50%; font-size: 10px; font-weight: 900;
+ border: 1px solid #64748b; background: rgba(15,23,42,0.8); color: #94a3b8;
+ }
+ .set-pip.lit { border-color: #facc15; background: rgba(161,98,7,0.55); color: #fef08a; }
+ .set-pip.raid3 { border-color: #c084fc; background: rgba(107,33,168,0.7); color: #fde047; }
 
-    /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
-    #furniture-studio-bar {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-      max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
-      border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
-    }
-    #furniture-studio-bar.active { display: flex; }
+ /* 38-DEG ADVANCED 3D FURNITURE STUDIO BAR (DEC-091..095) */
+ #furniture-studio-bar {
+ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+ max-width: 96vw; background: rgba(14, 12, 28, 0.95); border: 1.5px solid var(--gold);
+ border-radius: 12px; padding: 7px 10px; display: none; flex-direction: column; gap: 5px; z-index: 14; pointer-events: auto;
+ }
+ #furniture-studio-bar.active { display: flex; }
 
-    /* GENERIC MODAL OVERLAY */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
-      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
-    }
-    .modal-backdrop.active { display: flex; }
-    .modal-card {
-      width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
-      background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
-      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
-    }
+ /* GENERIC MODAL OVERLAY */
+ .modal-backdrop {
+ position: fixed; inset: 0; background: rgba(4, 3, 10, 0.78);
+ display: none; align-items: center; justify-content: center; padding: 12px; z-index: 24; pointer-events: auto;
+ }
+ .modal-backdrop.active { display: flex; }
+ .modal-card {
+ width: min(820px, 96vw); max-height: 90vh; overflow-y: auto;
+ background: rgba(15, 13, 29, 0.98); border: 1.5px solid var(--panel-border);
+ border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+ }
 
-    /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
-    #pregame-start-screen {
-      position: fixed; inset: 0; z-index: 20; pointer-events: auto;
-      background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
-      display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
-    }
-    html body #pregame-start-screen.hidden,
-    #pregame-start-screen.hidden {
-      display: none !important;
-      pointer-events: none !important;
-    }
-    .pg-col {
-      width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
-      border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
-      display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
-    }
+ /* PREGAME 3D TURNTABLE START MENU (DEC-028, DEC-064) */
+ #pregame-start-screen {
+ position: fixed; inset: 0; z-index: 20; pointer-events: auto;
+ background: linear-gradient(90deg, rgba(8,7,18,0.92) 0%, rgba(8,7,18,0.35) 50%, rgba(8,7,18,0.88) 100%);
+ display: flex; justify-content: space-between; align-items: stretch; padding: 16px; gap: 14px;
+ }
+ html body #pregame-start-screen.hidden,
+ #pregame-start-screen.hidden {
+ display: none !important;
+ pointer-events: none !important;
+ }
+ .pg-col {
+ width: min(360px, 42vw); background: rgba(14, 12, 28, 0.88);
+ border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
+ display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+ }
 
-    /* TUTORIAL & ORIENTATION OVERLAYS */
-    #tutorial-popup-card {
-      position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
-      width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
-      border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
-    }
-    #tutorial-popup-card.active { display: flex; }
-    #host-pause-overlay {
-      position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-    }
-    #orientation-guard {
-      position: fixed; inset: 0; background: #080714; z-index: 40;
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
-    }
-  </style>
+ /* TUTORIAL & ORIENTATION OVERLAYS */
+ #tutorial-popup-card {
+ position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
+ width: min(420px, 90vw); background: rgba(16, 14, 34, 0.97); border: 2px solid var(--gold);
+ border-radius: 12px; padding: 10px 12px; display: none; flex-direction: column; gap: 6px; z-index: 22; pointer-events: auto;
+ }
+ #tutorial-popup-card.active { display: flex; }
+ #host-pause-overlay {
+ position: fixed; inset: 0; background: rgba(8,6,18,0.84); z-index: 28;
+ display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+ }
+ #orientation-guard {
+ position: fixed; inset: 0; background: #080714; z-index: 40;
+ display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+ }
+ </style>
 </head>
 <body>
-  <canvas id="webgl-canvas"></canvas>
-  <div id="camera-pan-zone"></div>
-  <div id="enemy-plates-layer"></div>
-  <div id="ally-overhead-layer"></div>
-  <div id="fct-layer"></div>
+ <canvas id="webgl-canvas"></canvas>
+ <div id="camera-pan-zone"></div>
+ <div id="enemy-plates-layer"></div>
+ <div id="ally-overhead-layer"></div>
+ <div id="fct-layer"></div>
 
-  <!-- PREGAME 3D TURNTABLE START MENU -->
-  <div id="pregame-start-screen">
-    <div class="pg-col">
-      <div id="v086-pg-logo-header" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:-2px 0 4px 0;padding-bottom:6px;border-bottom:1px solid rgba(185,170,146,0.38);">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 156" style="width:100%;max-width:344px;height:auto;display:block;" role="img" aria-label="Looking for Group - Six Lands Medieval Co-Op MMORPG">
-  <defs>
-    <linearGradient id="poteStoneFace" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#3E362E"/>
-      <stop offset="28%" stop-color="#28221C"/>
-      <stop offset="72%" stop-color="#1B1713"/>
-      <stop offset="100%" stop-color="#2B241D"/>
-    </linearGradient>
-    <linearGradient id="poteAshlarBevel" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#B9AA92"/>
-      <stop offset="45%" stop-color="#7D6F5B"/>
-      <stop offset="100%" stop-color="#453C31"/>
-    </linearGradient>
-    <linearGradient id="poteGoldLeaf" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FBF0C9"/>
-      <stop offset="30%" stop-color="#DFB860"/>
-      <stop offset="68%" stop-color="#A67622"/>
-      <stop offset="100%" stop-color="#D4A64A"/>
-    </linearGradient>
-    <linearGradient id="poteRubricCrimson" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#9F1239"/>
-      <stop offset="55%" stop-color="#690B22"/>
-      <stop offset="100%" stop-color="#3B0613"/>
-    </linearGradient>
-    <linearGradient id="poteWroughtIron" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#64748B"/>
-      <stop offset="45%" stop-color="#334155"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <radialGradient id="poteRoseGlass" cx="50%" cy="46%" r="52%">
-      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.45"/>
-      <stop offset="48%" stop-color="#9F1239" stop-opacity="0.65"/>
-      <stop offset="82%" stop-color="#1E3A8A" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#090814" stop-opacity="0.95"/>
-    </radialGradient>
-    <filter id="poteCarvedShadow" x="-8%" y="-12%" width="116%" height="128%">
-      <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#050403" flood-opacity="0.92"/>
-    </filter>
-  </defs>
+ <!-- PREGAME 3D TURNTABLE START MENU -->
+ <div id="pregame-start-screen">
+ <div class="pg-col">
+ <div id="v086-pg-logo-header" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:-2px 0 4px 0;padding-bottom:6px;border-bottom:1px solid rgba(185,170,146,0.38);">
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 156" style="width:100%;max-width:344px;height:auto;display:block;" role="img" aria-label="Looking for Group - Six Lands Medieval Co-Op MMORPG">
+ <defs>
+ <linearGradient id="poteStoneFace" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#3E362E"/>
+ <stop offset="28%" stop-color="#28221C"/>
+ <stop offset="72%" stop-color="#1B1713"/>
+ <stop offset="100%" stop-color="#2B241D"/>
+ </linearGradient>
+ <linearGradient id="poteAshlarBevel" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#B9AA92"/>
+ <stop offset="45%" stop-color="#7D6F5B"/>
+ <stop offset="100%" stop-color="#453C31"/>
+ </linearGradient>
+ <linearGradient id="poteGoldLeaf" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#FBF0C9"/>
+ <stop offset="30%" stop-color="#DFB860"/>
+ <stop offset="68%" stop-color="#A67622"/>
+ <stop offset="100%" stop-color="#D4A64A"/>
+ </linearGradient>
+ <linearGradient id="poteRubricCrimson" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#9F1239"/>
+ <stop offset="55%" stop-color="#690B22"/>
+ <stop offset="100%" stop-color="#3B0613"/>
+ </linearGradient>
+ <linearGradient id="poteWroughtIron" x1="0%" y1="0%" x2="100%" y2="100%">
+ <stop offset="0%" stop-color="#64748B"/>
+ <stop offset="45%" stop-color="#334155"/>
+ <stop offset="100%" stop-color="#0F172A"/>
+ </linearGradient>
+ <radialGradient id="poteRoseGlass" cx="50%" cy="46%" r="52%">
+ <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.45"/>
+ <stop offset="48%" stop-color="#9F1239" stop-opacity="0.65"/>
+ <stop offset="82%" stop-color="#1E3A8A" stop-opacity="0.72"/>
+ <stop offset="100%" stop-color="#090814" stop-opacity="0.95"/>
+ </radialGradient>
+ <filter id="poteCarvedShadow" x="-8%" y="-12%" width="116%" height="128%">
+ <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#050403" flood-opacity="0.92"/>
+ </filter>
+ </defs>
+ <g filter="url(#poteCarvedShadow)">
+ <path d="M56 66 L224 66 L236 58 L66 58 Z" fill="url(#poteAshlarBevel)"/>
+ <path d="M504 66 L336 66 L324 58 L494 58 Z" fill="url(#poteAshlarBevel)"/>
+ <path d="M36 60 L44 42 L52 60 L52 118 L36 118 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
+ <path d="M508 60 L516 42 L524 60 L524 118 L508 118 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
+ <polygon points="44,33 48,42 40,42" fill="url(#poteGoldLeaf)"/>
+ <polygon points="516,33 520,42 512,42" fill="url(#poteGoldLeaf)"/>
+ <path d="M280 3 C308 17 324 39 324 65 L236 65 C236 39 252 17 280 3 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="2.6"/>
+ <path d="M280 9 C303 21 316 40 316 62 L244 62 C244 40 257 21 280 9 Z" fill="url(#poteRoseGlass)" stroke="url(#poteGoldLeaf)" stroke-width="1.3"/>
+ <circle cx="280" cy="39" r="19" fill="none" stroke="url(#poteAshlarBevel)" stroke-width="1.2" opacity="0.85"/>
+ <circle cx="280" cy="39" r="11.5" fill="none" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.75"/>
+ <path d="M280 20 V58 M261 39 H299 M266.5 25.5 L293.5 52.5 M293.5 25.5 L266.5 52.5" stroke="#B9AA92" stroke-width="0.85" opacity="0.62"/>
+ <path d="M251 16 L305 56 M247 20 L256 13" stroke="url(#poteGoldLeaf)" stroke-width="2.3" stroke-linecap="round"/>
+ <path d="M309 16 L255 56 M304 13 L313 20" stroke="url(#poteGoldLeaf)" stroke-width="2.3" stroke-linecap="round"/>
+ <path d="M271 45 V34 A9 9 0 0 1 289 34 V45 L294 50 H266 Z" fill="url(#poteGoldLeaf)" stroke="#2A1B08" stroke-width="1.1"/>
+ <circle cx="280" cy="53" r="2.5" fill="#FBF0C9"/>
+ <path d="M276 24 H284" stroke="url(#poteGoldLeaf)" stroke-width="2.2" stroke-linecap="round"/>
+ <path d="M26 71 L38 64 H522 L534 71 V112 L522 119 H38 L26 112 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="2.2"/>
+ <rect x="34" y="69" width="492" height="45" fill="none" stroke="url(#poteGoldLeaf)" stroke-opacity="0.45" stroke-width="1"/>
+ <path d="M128 65 V73 M214 65 V73 M346 65 V73 M432 65 V73 M96 111 V118 M254 111 V118 M394 111 V118 M472 111 V118" stroke="#0E0C0A" stroke-width="1.1" opacity="0.55"/>
+ <rect x="51" y="74" width="32" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.88"/>
+ <rect x="259" y="74" width="31" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.82"/>
+ <rect x="358" y="74" width="33" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.88"/>
+ <circle cx="39" cy="75" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
+ <circle cx="521" cy="75" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
+ <circle cx="39" cy="108" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
+ <circle cx="521" cy="108" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
+ <path d="M57.8,103.0 L57.8,101.1 L60.7,101.1 L60.7,81.9 L57.8,81.9 L57.8,80.0 L69.6,80.0 L69.6,81.9 L66.6,81.9 L66.6,100.9 L75.7,100.9 L75.7,97.3 L77.7,97.3 L77.7,103.0 L57.8,103.0 Z M95.4,101.6 Q98.3,101.6 99.7,99.1 Q101.2,96.6 101.2,91.5 Q101.2,86.4 99.7,84.0 Q98.3,81.5 95.4,81.5 Q92.4,81.5 91.0,84.0 Q89.6,86.5 89.6,91.5 Q89.6,96.6 91.0,99.1 Q92.4,101.6 95.4,101.6 Z M95.4,103.4 Q89.6,103.4 86.3,100.3 Q83.0,97.1 83.0,91.5 Q83.0,86.0 86.3,82.8 Q89.6,79.6 95.4,79.6 Q101.2,79.6 104.4,82.8 Q107.7,86.0 107.7,91.5 Q107.7,97.1 104.4,100.3 Q101.1,103.4 95.4,103.4 Z M125.4,101.6 Q128.3,101.6 129.7,99.1 Q131.2,96.6 131.2,91.5 Q131.2,86.4 129.7,84.0 Q128.3,81.5 125.4,81.5 Q122.4,81.5 121.0,84.0 Q119.6,86.5 119.6,91.5 Q119.6,96.6 121.0,99.1 Q122.4,101.6 125.4,101.6 Z M125.4,103.4 Q119.6,103.4 116.3,100.3 Q113.0,97.1 113.0,91.5 Q113.0,86.0 116.3,82.8 Q119.6,79.6 125.4,79.6 Q131.2,79.6 134.4,82.8 Q137.7,86.0 137.7,91.5 Q137.7,97.1 134.4,100.3 Q131.1,103.4 125.4,103.4 Z M143.1,103.0 L143.1,101.1 L146.1,101.1 L146.1,81.9 L143.1,81.9 L143.1,80.0 L154.9,80.0 L154.9,81.9 L152.0,81.9 L152.0,90.3 L161.7,81.9 L159.3,81.9 L159.3,80.0 L167.8,80.0 L167.8,81.9 L164.8,81.9 L156.5,89.0 L167.7,101.1 L170.0,101.1 L170.0,103.0 L162.2,103.0 L152.0,91.8 L152.0,101.1 L154.9,101.1 L154.9,103.0 L143.1,103.0 Z M175.4,103.0 L175.4,101.1 L178.3,101.1 L178.3,81.9 L175.4,81.9 L175.4,80.0 L187.2,80.0 L187.2,81.9 L184.2,81.9 L184.2,101.1 L187.2,101.1 L187.2,103.0 L175.4,103.0 Z M192.5,103.0 L192.5,101.1 L195.4,101.1 L195.4,81.9 L192.5,81.9 L192.5,80.0 L199.7,80.0 L213.5,96.3 L213.5,81.9 L210.6,81.9 L210.6,80.0 L218.6,80.0 L218.6,81.9 L215.7,81.9 L215.7,103.0 L211.7,103.0 L197.6,86.4 L197.6,101.1 L200.5,101.1 L200.5,103.0 L192.5,103.0 Z M244.2,87.2 Q243.5,84.2 241.9,82.8 Q240.3,81.5 237.4,81.5 Q233.8,81.5 232.1,83.9 Q230.5,86.3 230.5,91.5 Q230.5,96.7 232.1,99.1 Q233.7,101.6 237.0,101.6 Q238.3,101.6 239.4,101.3 Q240.5,101.0 241.5,100.4 L241.5,94.1 L238.7,94.1 L238.7,92.3 L247.0,92.3 L247.0,101.1 Q244.4,102.3 241.8,102.9 Q239.2,103.4 236.5,103.4 Q230.6,103.4 227.3,100.3 Q223.9,97.1 223.9,91.5 Q223.9,86.0 227.3,82.8 Q230.6,79.6 236.5,79.6 Q239.0,79.6 241.4,80.1 Q243.8,80.6 246.2,81.6 L246.2,87.2 L244.2,87.2 Z M264.6,103.0 L264.6,101.1 L267.6,101.1 L267.6,81.9 L264.6,81.9 L264.6,80.0 L285.1,80.0 L285.1,85.4 L283.0,85.4 L283.0,82.1 L273.5,82.1 L273.5,89.5 L279.3,89.5 L279.3,86.6 L281.4,86.6 L281.4,94.5 L279.3,94.5 L279.3,91.6 L273.5,91.6 L273.5,101.1 L277.1,101.1 L277.1,103.0 L264.6,103.0 Z M302.7,101.6 Q305.6,101.6 307.1,99.1 Q308.5,96.6 308.5,91.5 Q308.5,86.4 307.1,84.0 Q305.6,81.5 302.7,81.5 Q299.8,81.5 298.3,84.0 Q296.9,86.5 296.9,91.5 Q296.9,96.6 298.3,99.1 Q299.8,101.6 302.7,101.6 Z M302.7,103.4 Q296.9,103.4 293.6,100.3 Q290.3,97.1 290.3,91.5 Q290.3,86.0 293.6,82.8 Q296.9,79.6 302.7,79.6 Q308.5,79.6 311.8,82.8 Q315.1,86.0 315.1,91.5 Q315.1,97.1 311.8,100.3 Q308.5,103.4 302.7,103.4 Z M335.7,91.8 Q337.1,92.0 338.0,92.7 Q339.0,93.4 339.6,94.7 L343.0,101.1 L345.4,101.1 L345.4,103.0 L337.8,103.0 L334.1,96.1 Q333.1,93.9 332.3,93.3 Q331.6,92.7 330.3,92.7 L329.3,92.7 L329.3,101.1 L332.3,101.1 L332.3,103.0 L320.5,103.0 L320.5,101.1 L323.4,101.1 L323.4,81.9 L320.5,81.9 L320.5,80.0 L333.6,80.0 Q337.6,80.0 339.7,81.6 Q341.9,83.2 341.9,86.2 Q341.9,88.6 340.4,90.0 Q338.8,91.4 335.7,91.8 Z M329.3,90.9 L331.3,90.9 Q333.5,90.9 334.7,89.7 Q335.8,88.5 335.8,86.4 Q335.8,84.2 334.7,83.1 Q333.5,81.9 331.3,81.9 L329.3,81.9 L329.3,90.9 Z M383.2,87.2 Q382.5,84.2 380.9,82.8 Q379.3,81.5 376.3,81.5 Q372.8,81.5 371.1,83.9 Q369.4,86.3 369.4,91.5 Q369.4,96.7 371.0,99.1 Q372.6,101.6 376.0,101.6 Q377.3,101.6 378.4,101.3 Q379.5,101.0 380.4,100.4 L380.4,94.1 L377.7,94.1 L377.7,92.3 L385.9,92.3 L385.9,101.1 Q383.4,102.3 380.8,102.9 Q378.2,103.4 375.5,103.4 Q369.6,103.4 366.2,100.3 Q362.9,97.1 362.9,91.5 Q362.9,86.0 366.2,82.8 Q369.6,79.6 375.5,79.6 Q378.0,79.6 380.4,80.1 Q382.7,80.6 385.2,81.6 L385.2,87.2 L383.2,87.2 Z M406.6,91.8 Q407.9,92.0 408.9,92.7 Q409.8,93.4 410.5,94.7 L413.9,101.1 L416.2,101.1 L416.2,103.0 L408.7,103.0 L405.0,96.1 Q403.9,93.9 403.2,93.3 Q402.4,92.7 401.1,92.7 L400.2,92.7 L400.2,101.1 L403.1,101.1 L403.1,103.0 L391.3,103.0 L391.3,101.1 L394.3,101.1 L394.3,81.9 L391.3,81.9 L391.3,80.0 L404.4,80.0 Q408.4,80.0 410.6,81.6 Q412.8,83.2 412.8,86.2 Q412.8,88.6 411.2,90.0 Q409.7,91.4 406.6,91.8 Z M400.2,90.9 L402.2,90.9 Q404.4,90.9 405.5,89.7 Q406.7,88.5 406.7,86.4 Q406.7,84.2 405.5,83.1 Q404.4,81.9 402.2,81.9 L400.2,81.9 L400.2,90.9 Z M433.8,101.6 Q436.8,101.6 438.2,99.1 Q439.6,96.6 439.6,91.5 Q439.6,86.4 438.2,84.0 Q436.8,81.5 433.8,81.5 Q430.9,81.5 429.5,84.0 Q428.0,86.5 428.0,91.5 Q428.0,96.6 429.5,99.1 Q430.9,101.6 433.8,101.6 Z M433.8,103.4 Q428.0,103.4 424.7,100.3 Q421.4,97.1 421.4,91.5 Q421.4,86.0 424.7,82.8 Q428.0,79.6 433.8,79.6 Q439.6,79.6 442.9,82.8 Q446.2,86.0 446.2,91.5 Q446.2,97.1 442.9,100.3 Q439.6,103.4 433.8,103.4 Z M454.1,81.9 L451.2,81.9 L451.2,80.0 L463.0,80.0 L463.0,81.9 L460.1,81.9 L460.1,93.4 Q460.1,97.7 461.4,99.4 Q462.7,101.1 466.0,101.1 Q469.2,101.1 470.5,99.4 Q471.8,97.6 471.8,93.4 L471.8,81.9 L468.9,81.9 L468.9,80.0 L476.9,80.0 L476.9,81.9 L474.0,81.9 L474.0,93.7 Q474.0,99.0 471.7,101.2 Q469.4,103.4 464.0,103.4 Q458.7,103.4 456.4,101.2 Q454.1,98.9 454.1,93.7 L454.1,81.9 Z M482.3,103.0 L482.3,101.1 L485.2,101.1 L485.2,81.9 L482.3,81.9 L482.3,80.0 L495.4,80.0 Q499.2,80.0 501.4,81.9 Q503.7,83.7 503.7,86.7 Q503.7,89.8 501.4,91.7 Q499.2,93.5 495.4,93.5 L491.1,93.5 L491.1,101.1 L494.9,101.1 L494.9,103.0 L482.3,103.0 Z M491.1,91.6 L492.9,91.6 Q494.9,91.6 496.1,90.3 Q497.3,89.0 497.3,86.7 Q497.3,84.5 496.1,83.2 Q494.9,81.9 492.9,81.9 L491.1,81.9 L491.1,91.6 Z" fill="#0D0906" stroke="#120C07" stroke-width="3.8" stroke-linejoin="round"/>
+ <path d="M57.8,103.0 L57.8,101.1 L60.7,101.1 L60.7,81.9 L57.8,81.9 L57.8,80.0 L69.6,80.0 L69.6,81.9 L66.6,81.9 L66.6,100.9 L75.7,100.9 L75.7,97.3 L77.7,97.3 L77.7,103.0 L57.8,103.0 Z M95.4,101.6 Q98.3,101.6 99.7,99.1 Q101.2,96.6 101.2,91.5 Q101.2,86.4 99.7,84.0 Q98.3,81.5 95.4,81.5 Q92.4,81.5 91.0,84.0 Q89.6,86.5 89.6,91.5 Q89.6,96.6 91.0,99.1 Q92.4,101.6 95.4,101.6 Z M95.4,103.4 Q89.6,103.4 86.3,100.3 Q83.0,97.1 83.0,91.5 Q83.0,86.0 86.3,82.8 Q89.6,79.6 95.4,79.6 Q101.2,79.6 104.4,82.8 Q107.7,86.0 107.7,91.5 Q107.7,97.1 104.4,100.3 Q101.1,103.4 95.4,103.4 Z M125.4,101.6 Q128.3,101.6 129.7,99.1 Q131.2,96.6 131.2,91.5 Q131.2,86.4 129.7,84.0 Q128.3,81.5 125.4,81.5 Q122.4,81.5 121.0,84.0 Q119.6,86.5 119.6,91.5 Q119.6,96.6 121.0,99.1 Q122.4,101.6 125.4,101.6 Z M125.4,103.4 Q119.6,103.4 116.3,100.3 Q113.0,97.1 113.0,91.5 Q113.0,86.0 116.3,82.8 Q119.6,79.6 125.4,79.6 Q131.2,79.6 134.4,82.8 Q137.7,86.0 137.7,91.5 Q137.7,97.1 134.4,100.3 Q131.1,103.4 125.4,103.4 Z M143.1,103.0 L143.1,101.1 L146.1,101.1 L146.1,81.9 L143.1,81.9 L143.1,80.0 L154.9,80.0 L154.9,81.9 L152.0,81.9 L152.0,90.3 L161.7,81.9 L159.3,81.9 L159.3,80.0 L167.8,80.0 L167.8,81.9 L164.8,81.9 L156.5,89.0 L167.7,101.1 L170.0,101.1 L170.0,103.0 L162.2,103.0 L152.0,91.8 L152.0,101.1 L154.9,101.1 L154.9,103.0 L143.1,103.0 Z M175.4,103.0 L175.4,101.1 L178.3,101.1 L178.3,81.9 L175.4,81.9 L175.4,80.0 L187.2,80.0 L187.2,81.9 L184.2,81.9 L184.2,101.1 L187.2,101.1 L187.2,103.0 L175.4,103.0 Z M192.5,103.0 L192.5,101.1 L195.4,101.1 L195.4,81.9 L192.5,81.9 L192.5,80.0 L199.7,80.0 L213.5,96.3 L213.5,81.9 L210.6,81.9 L210.6,80.0 L218.6,80.0 L218.6,81.9 L215.7,81.9 L215.7,103.0 L211.7,103.0 L197.6,86.4 L197.6,101.1 L200.5,101.1 L200.5,103.0 L192.5,103.0 Z M244.2,87.2 Q243.5,84.2 241.9,82.8 Q240.3,81.5 237.4,81.5 Q233.8,81.5 232.1,83.9 Q230.5,86.3 230.5,91.5 Q230.5,96.7 232.1,99.1 Q233.7,101.6 237.0,101.6 Q238.3,101.6 239.4,101.3 Q240.5,101.0 241.5,100.4 L241.5,94.1 L238.7,94.1 L238.7,92.3 L247.0,92.3 L247.0,101.1 Q244.4,102.3 241.8,102.9 Q239.2,103.4 236.5,103.4 Q230.6,103.4 227.3,100.3 Q223.9,97.1 223.9,91.5 Q223.9,86.0 227.3,82.8 Q230.6,79.6 236.5,79.6 Q239.0,79.6 241.4,80.1 Q243.8,80.6 246.2,81.6 L246.2,87.2 L244.2,87.2 Z M264.6,103.0 L264.6,101.1 L267.6,101.1 L267.6,81.9 L264.6,81.9 L264.6,80.0 L285.1,80.0 L285.1,85.4 L283.0,85.4 L283.0,82.1 L273.5,82.1 L273.5,89.5 L279.3,89.5 L279.3,86.6 L281.4,86.6 L281.4,94.5 L279.3,94.5 L279.3,91.6 L273.5,91.6 L273.5,101.1 L277.1,101.1 L277.1,103.0 L264.6,103.0 Z M302.7,101.6 Q305.6,101.6 307.1,99.1 Q308.5,96.6 308.5,91.5 Q308.5,86.4 307.1,84.0 Q305.6,81.5 302.7,81.5 Q299.8,81.5 298.3,84.0 Q296.9,86.5 296.9,91.5 Q296.9,96.6 298.3,99.1 Q299.8,101.6 302.7,101.6 Z M302.7,103.4 Q296.9,103.4 293.6,100.3 Q290.3,97.1 290.3,91.5 Q290.3,86.0 293.6,82.8 Q296.9,79.6 302.7,79.6 Q308.5,79.6 311.8,82.8 Q315.1,86.0 315.1,91.5 Q315.1,97.1 311.8,100.3 Q308.5,103.4 302.7,103.4 Z M335.7,91.8 Q337.1,92.0 338.0,92.7 Q339.0,93.4 339.6,94.7 L343.0,101.1 L345.4,101.1 L345.4,103.0 L337.8,103.0 L334.1,96.1 Q333.1,93.9 332.3,93.3 Q331.6,92.7 330.3,92.7 L329.3,92.7 L329.3,101.1 L332.3,101.1 L332.3,103.0 L320.5,103.0 L320.5,101.1 L323.4,101.1 L323.4,81.9 L320.5,81.9 L320.5,80.0 L333.6,80.0 Q337.6,80.0 339.7,81.6 Q341.9,83.2 341.9,86.2 Q341.9,88.6 340.4,90.0 Q338.8,91.4 335.7,91.8 Z M329.3,90.9 L331.3,90.9 Q333.5,90.9 334.7,89.7 Q335.8,88.5 335.8,86.4 Q335.8,84.2 334.7,83.1 Q333.5,81.9 331.3,81.9 L329.3,81.9 L329.3,90.9 Z M383.2,87.2 Q382.5,84.2 380.9,82.8 Q379.3,81.5 376.3,81.5 Q372.8,81.5 371.1,83.9 Q369.4,86.3 369.4,91.5 Q369.4,96.7 371.0,99.1 Q372.6,101.6 376.0,101.6 Q377.3,101.6 378.4,101.3 Q379.5,101.0 380.4,100.4 L380.4,94.1 L377.7,94.1 L377.7,92.3 L385.9,92.3 L385.9,101.1 Q383.4,102.3 380.8,102.9 Q378.2,103.4 375.5,103.4 Q369.6,103.4 366.2,100.3 Q362.9,97.1 362.9,91.5 Q362.9,86.0 366.2,82.8 Q369.6,79.6 375.5,79.6 Q378.0,79.6 380.4,80.1 Q382.7,80.6 385.2,81.6 L385.2,87.2 L383.2,87.2 Z M406.6,91.8 Q407.9,92.0 408.9,92.7 Q409.8,93.4 410.5,94.7 L413.9,101.1 L416.2,101.1 L416.2,103.0 L408.7,103.0 L405.0,96.1 Q403.9,93.9 403.2,93.3 Q402.4,92.7 401.1,92.7 L400.2,92.7 L400.2,101.1 L403.1,101.1 L403.1,103.0 L391.3,103.0 L391.3,101.1 L394.3,101.1 L394.3,81.9 L391.3,81.9 L391.3,80.0 L404.4,80.0 Q408.4,80.0 410.6,81.6 Q412.8,83.2 412.8,86.2 Q412.8,88.6 411.2,90.0 Q409.7,91.4 406.6,91.8 Z M400.2,90.9 L402.2,90.9 Q404.4,90.9 405.5,89.7 Q406.7,88.5 406.7,86.4 Q406.7,84.2 405.5,83.1 Q404.4,81.9 402.2,81.9 L400.2,81.9 L400.2,90.9 Z M433.8,101.6 Q436.8,101.6 438.2,99.1 Q439.6,96.6 439.6,91.5 Q439.6,86.4 438.2,84.0 Q436.8,81.5 433.8,81.5 Q430.9,81.5 429.5,84.0 Q428.0,86.5 428.0,91.5 Q428.0,96.6 429.5,99.1 Q430.9,101.6 433.8,101.6 Z M433.8,103.4 Q428.0,103.4 424.7,100.3 Q421.4,97.1 421.4,91.5 Q421.4,86.0 424.7,82.8 Q428.0,79.6 433.8,79.6 Q439.6,79.6 442.9,82.8 Q446.2,86.0 446.2,91.5 Q446.2,97.1 442.9,100.3 Q439.6,103.4 433.8,103.4 Z M454.1,81.9 L451.2,81.9 L451.2,80.0 L463.0,80.0 L463.0,81.9 L460.1,81.9 L460.1,93.4 Q460.1,97.7 461.4,99.4 Q462.7,101.1 466.0,101.1 Q469.2,101.1 470.5,99.4 Q471.8,97.6 471.8,93.4 L471.8,81.9 L468.9,81.9 L468.9,80.0 L476.9,80.0 L476.9,81.9 L474.0,81.9 L474.0,93.7 Q474.0,99.0 471.7,101.2 Q469.4,103.4 464.0,103.4 Q458.7,103.4 456.4,101.2 Q454.1,98.9 454.1,93.7 L454.1,81.9 Z M482.3,103.0 L482.3,101.1 L485.2,101.1 L485.2,81.9 L482.3,81.9 L482.3,80.0 L495.4,80.0 Q499.2,80.0 501.4,81.9 Q503.7,83.7 503.7,86.7 Q503.7,89.8 501.4,91.7 Q499.2,93.5 495.4,93.5 L491.1,93.5 L491.1,101.1 L494.9,101.1 L494.9,103.0 L482.3,103.0 Z M491.1,91.6 L492.9,91.6 Q494.9,91.6 496.1,90.3 Q497.3,89.0 497.3,86.7 Q497.3,84.5 496.1,83.2 Q494.9,81.9 492.9,81.9 L491.1,81.9 L491.1,91.6 Z" fill="url(#poteGoldLeaf)" stroke="#FFF7D6" stroke-width="0.45" stroke-linejoin="round"/>
+ <path d="M62 125 L76 119 H484 L498 125 L484 146 H76 Z" fill="#171310" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
+ <line x1="82" y1="122.5" x2="478" y2="122.5" stroke="url(#poteGoldLeaf)" stroke-opacity="0.42" stroke-width="0.9"/>
+ <path d="M84 132.5 L89 128.5 L94 132.5 L89 136.5 Z" fill="url(#poteGoldLeaf)"/>
+ <path d="M476 132.5 L471 128.5 L466 132.5 L471 136.5 Z" fill="url(#poteGoldLeaf)"/>
+ <g transform="translate(0, 7.6)"><path d="M114.8,121.4 L114.8,123.0 Q114.2,122.8 113.5,122.6 Q112.9,122.5 112.4,122.5 Q111.7,122.5 111.3,122.7 Q111.0,122.9 111.0,123.3 Q111.0,123.6 111.2,123.8 Q111.4,123.9 112.0,124.1 L112.9,124.2 Q114.2,124.5 114.8,125.1 Q115.3,125.6 115.3,126.6 Q115.3,127.9 114.6,128.5 Q113.8,129.2 112.2,129.2 Q111.4,129.2 110.7,129.0 Q109.9,128.9 109.2,128.6 L109.2,126.9 Q109.9,127.3 110.6,127.5 Q111.3,127.7 112.0,127.7 Q112.7,127.7 113.0,127.5 Q113.4,127.2 113.4,126.8 Q113.4,126.5 113.1,126.3 Q112.9,126.1 112.2,125.9 L111.4,125.7 Q110.2,125.5 109.7,124.9 Q109.1,124.4 109.1,123.4 Q109.1,122.2 109.9,121.6 Q110.6,121.0 112.1,121.0 Q112.7,121.0 113.4,121.1 Q114.1,121.2 114.8,121.4 Z M118.4,121.1 L120.4,121.1 L120.4,129.0 L118.4,129.0 L118.4,121.1 Z M127.8,125.0 L130.6,129.0 L128.5,129.0 L126.6,126.3 L124.8,129.0 L122.7,129.0 L125.4,125.0 L122.8,121.1 L124.9,121.1 L126.6,123.7 L128.3,121.1 L130.5,121.1 L127.8,125.0 Z M138.6,121.1 L140.6,121.1 L140.6,127.5 L144.1,127.5 L144.1,129.0 L138.6,129.0 L138.6,121.1 Z M152.0,127.6 L148.8,127.6 L148.3,129.0 L146.3,129.0 L149.2,121.1 L151.6,121.1 L154.5,129.0 L152.5,129.0 L152.0,127.6 Z M149.3,126.1 L151.5,126.1 L150.4,123.0 L149.3,126.1 Z M157.6,121.1 L159.8,121.1 L162.7,126.5 L162.7,121.1 L164.6,121.1 L164.6,129.0 L162.4,129.0 L159.5,123.6 L159.5,129.0 L157.6,129.0 L157.6,121.1 Z M169.7,122.7 L169.7,127.5 L170.4,127.5 Q171.7,127.5 172.3,126.8 Q173.0,126.2 173.0,125.1 Q173.0,123.9 172.3,123.3 Q171.7,122.7 170.4,122.7 L169.7,122.7 Z M167.7,121.1 L169.8,121.1 Q171.6,121.1 172.5,121.4 Q173.4,121.6 174.0,122.2 Q174.5,122.8 174.8,123.5 Q175.1,124.2 175.1,125.1 Q175.1,125.9 174.8,126.6 Q174.5,127.3 174.0,127.9 Q173.4,128.5 172.5,128.7 Q171.6,129.0 169.8,129.0 L167.7,129.0 L167.7,121.1 Z M183.6,121.4 L183.6,123.0 Q183.0,122.8 182.3,122.6 Q181.7,122.5 181.2,122.5 Q180.5,122.5 180.1,122.7 Q179.8,122.9 179.8,123.3 Q179.8,123.6 180.0,123.8 Q180.2,123.9 180.8,124.1 L181.7,124.2 Q183.0,124.5 183.6,125.1 Q184.1,125.6 184.1,126.6 Q184.1,127.9 183.4,128.5 Q182.6,129.2 181.0,129.2 Q180.2,129.2 179.5,129.0 Q178.7,128.9 178.0,128.6 L178.0,126.9 Q178.7,127.3 179.4,127.5 Q180.1,127.7 180.8,127.7 Q181.5,127.7 181.8,127.5 Q182.2,127.2 182.2,126.8 Q182.2,126.5 181.9,126.3 Q181.7,126.1 181.0,125.9 L180.2,125.7 Q179.0,125.5 178.5,124.9 Q177.9,124.4 177.9,123.4 Q177.9,122.2 178.7,121.6 Q179.4,121.0 180.9,121.0 Q181.5,121.0 182.2,121.1 Q182.9,121.2 183.6,121.4 Z M196.6,125.1 L199.9,125.1 L199.9,126.7 L196.6,126.7 L196.6,125.1 Z M214.9,122.7 L214.9,127.5 L215.6,127.5 Q216.8,127.5 217.5,126.8 Q218.1,126.2 218.1,125.1 Q218.1,123.9 217.5,123.3 Q216.8,122.7 215.6,122.7 L214.9,122.7 Z M212.8,121.1 L215.0,121.1 Q216.8,121.1 217.6,121.4 Q218.5,121.6 219.1,122.2 Q219.7,122.8 220.0,123.5 Q220.2,124.2 220.2,125.1 Q220.2,125.9 220.0,126.6 Q219.7,127.3 219.1,127.9 Q218.5,128.5 217.6,128.7 Q216.7,129.0 215.0,129.0 L212.8,129.0 L212.8,121.1 Z M228.1,127.6 L224.9,127.6 L224.4,129.0 L222.3,129.0 L225.3,121.1 L227.7,121.1 L230.6,129.0 L228.6,129.0 L228.1,127.6 Z M225.4,126.1 L227.6,126.1 L226.5,123.0 L225.4,126.1 Z M236.5,124.6 Q237.2,124.6 237.5,124.4 Q237.7,124.1 237.7,123.6 Q237.7,123.1 237.5,122.8 Q237.2,122.6 236.5,122.6 L235.7,122.6 L235.7,124.6 L236.5,124.6 Z M235.7,126.0 L235.7,129.0 L233.7,129.0 L233.7,121.1 L236.8,121.1 Q238.3,121.1 239.0,121.6 Q239.8,122.2 239.8,123.3 Q239.8,124.1 239.4,124.6 Q239.0,125.1 238.2,125.3 Q238.7,125.4 239.0,125.7 Q239.3,126.1 239.7,126.8 L240.8,129.0 L238.6,129.0 L237.6,127.0 Q237.3,126.5 237.0,126.2 Q236.8,126.0 236.3,126.0 L235.7,126.0 Z M243.8,121.1 L245.8,121.1 L245.8,124.0 L248.8,121.1 L251.1,121.1 L247.3,124.9 L251.5,129.0 L249.0,129.0 L245.8,125.9 L245.8,129.0 L243.8,129.0 L243.8,121.1 Z M254.2,125.1 L257.5,125.1 L257.5,126.7 L254.2,126.7 L254.2,125.1 Z M260.5,121.1 L263.1,121.1 L264.9,125.3 L266.7,121.1 L269.3,121.1 L269.3,129.0 L267.4,129.0 L267.4,123.2 L265.6,127.5 L264.3,127.5 L262.4,123.2 L262.4,129.0 L260.5,129.0 L260.5,121.1 Z M272.3,121.1 L277.8,121.1 L277.8,122.7 L274.4,122.7 L274.4,124.1 L277.6,124.1 L277.6,125.7 L274.4,125.7 L274.4,127.5 L277.9,127.5 L277.9,129.0 L272.3,129.0 L272.3,121.1 Z M283.0,122.7 L283.0,127.5 L283.7,127.5 Q285.0,127.5 285.6,126.8 Q286.3,126.2 286.3,125.1 Q286.3,123.9 285.6,123.3 Q285.0,122.7 283.7,122.7 L283.0,122.7 Z M281.0,121.1 L283.1,121.1 Q284.9,121.1 285.8,121.4 Q286.7,121.6 287.3,122.2 Q287.9,122.8 288.1,123.5 Q288.4,124.2 288.4,125.1 Q288.4,125.9 288.1,126.6 Q287.9,127.3 287.3,127.9 Q286.7,128.5 285.8,128.7 Q284.9,129.0 283.1,129.0 L281.0,129.0 L281.0,121.1 Z M291.4,121.1 L293.5,121.1 L293.5,129.0 L291.4,129.0 L291.4,121.1 Z M296.5,121.1 L302.0,121.1 L302.0,122.7 L298.6,122.7 L298.6,124.1 L301.8,124.1 L301.8,125.7 L298.6,125.7 L298.6,127.5 L302.1,127.5 L302.1,129.0 L296.5,129.0 L296.5,121.1 Z M304.2,121.1 L306.3,121.1 L308.4,126.9 L310.4,121.1 L312.5,121.1 L309.6,129.0 L307.1,129.0 L304.2,121.1 Z M320.3,127.6 L317.1,127.6 L316.6,129.0 L314.6,129.0 L317.5,121.1 L319.9,121.1 L322.8,129.0 L320.8,129.0 L320.3,127.6 Z M317.6,126.1 L319.8,126.1 L318.7,123.0 L317.6,126.1 Z M325.9,121.1 L327.9,121.1 L327.9,127.5 L331.5,127.5 L331.5,129.0 L325.9,129.0 L325.9,121.1 Z M345.7,128.6 Q345.2,128.9 344.5,129.0 Q343.9,129.2 343.3,129.2 Q341.3,129.2 340.2,128.1 Q339.0,127.0 339.0,125.1 Q339.0,123.2 340.2,122.1 Q341.3,121.0 343.3,121.0 Q343.9,121.0 344.5,121.1 Q345.2,121.3 345.7,121.6 L345.7,123.2 Q345.1,122.8 344.6,122.6 Q344.1,122.5 343.4,122.5 Q342.4,122.5 341.7,123.2 Q341.1,123.8 341.1,125.1 Q341.1,126.3 341.7,127.0 Q342.4,127.7 343.4,127.7 Q344.1,127.7 344.6,127.5 Q345.1,127.3 345.7,126.9 L345.7,128.6 Z M352.4,122.5 Q351.4,122.5 350.9,123.1 Q350.4,123.8 350.4,125.1 Q350.4,126.3 350.9,127.0 Q351.4,127.7 352.4,127.7 Q353.3,127.7 353.8,127.0 Q354.3,126.3 354.3,125.1 Q354.3,123.8 353.8,123.1 Q353.3,122.5 352.4,122.5 Z M352.4,121.0 Q354.3,121.0 355.3,122.1 Q356.4,123.2 356.4,125.1 Q356.4,127.0 355.3,128.1 Q354.3,129.2 352.4,129.2 Q350.5,129.2 349.4,128.1 Q348.3,127.0 348.3,125.1 Q348.3,123.2 349.4,122.1 Q350.5,121.0 352.4,121.0 Z M359.1,125.1 L362.4,125.1 L362.4,126.7 L359.1,126.7 L359.1,125.1 Z M369.0,122.5 Q368.1,122.5 367.6,123.1 Q367.1,123.8 367.1,125.1 Q367.1,126.3 367.6,127.0 Q368.1,127.7 369.0,127.7 Q370.0,127.7 370.5,127.0 Q371.0,126.3 371.0,125.1 Q371.0,123.8 370.5,123.1 Q370.0,122.5 369.0,122.5 Z M369.0,121.0 Q370.9,121.0 372.0,122.1 Q373.1,123.2 373.1,125.1 Q373.1,127.0 372.0,128.1 Q370.9,129.2 369.0,129.2 Q367.1,129.2 366.0,128.1 Q365.0,127.0 365.0,125.1 Q365.0,123.2 366.0,122.1 Q367.1,121.0 369.0,121.0 Z M376.1,121.1 L379.5,121.1 Q381.0,121.1 381.8,121.8 Q382.6,122.5 382.6,123.7 Q382.6,124.9 381.8,125.6 Q381.0,126.3 379.5,126.3 L378.1,126.3 L378.1,129.0 L376.1,129.0 L376.1,121.1 Z M378.1,122.6 L378.1,124.8 L379.3,124.8 Q379.9,124.8 380.2,124.5 Q380.5,124.2 380.5,123.7 Q380.5,123.2 380.2,122.9 Q379.9,122.6 379.3,122.6 L378.1,122.6 Z M390.6,121.1 L393.2,121.1 L394.9,125.3 L396.8,121.1 L399.3,121.1 L399.3,129.0 L397.4,129.0 L397.4,123.2 L395.6,127.5 L394.3,127.5 L392.5,123.2 L392.5,129.0 L390.6,129.0 L390.6,121.1 Z M402.4,121.1 L405.0,121.1 L406.8,125.3 L408.6,121.1 L411.1,121.1 L411.1,129.0 L409.2,129.0 L409.2,123.2 L407.4,127.5 L406.1,127.5 L404.3,123.2 L404.3,129.0 L402.4,129.0 L402.4,121.1 Z M417.8,122.5 Q416.9,122.5 416.4,123.1 Q415.8,123.8 415.8,125.1 Q415.8,126.3 416.4,127.0 Q416.9,127.7 417.8,127.7 Q418.7,127.7 419.2,127.0 Q419.7,126.3 419.7,125.1 Q419.7,123.8 419.2,123.1 Q418.7,122.5 417.8,122.5 Z M417.8,121.0 Q419.7,121.0 420.8,122.1 Q421.8,123.2 421.8,125.1 Q421.8,127.0 420.8,128.1 Q419.7,129.2 417.8,129.2 Q415.9,129.2 414.8,128.1 Q413.7,127.0 413.7,125.1 Q413.7,123.2 414.8,122.1 Q415.9,121.0 417.8,121.0 Z M427.8,124.6 Q428.4,124.6 428.7,124.4 Q429.0,124.1 429.0,123.6 Q429.0,123.1 428.7,122.8 Q428.4,122.6 427.8,122.6 L426.9,122.6 L426.9,124.6 L427.8,124.6 Z M426.9,126.0 L426.9,129.0 L424.9,129.0 L424.9,121.1 L428.0,121.1 Q429.5,121.1 430.3,121.6 Q431.0,122.2 431.0,123.3 Q431.0,124.1 430.6,124.6 Q430.2,125.1 429.5,125.3 Q429.9,125.4 430.2,125.7 Q430.6,126.1 430.9,126.8 L432.0,129.0 L429.8,129.0 L428.9,127.0 Q428.6,126.5 428.3,126.2 Q428.0,126.0 427.5,126.0 L426.9,126.0 Z M435.1,121.1 L438.4,121.1 Q439.9,121.1 440.7,121.8 Q441.5,122.5 441.5,123.7 Q441.5,124.9 440.7,125.6 Q439.9,126.3 438.4,126.3 L437.1,126.3 L437.1,129.0 L435.1,129.0 L435.1,121.1 Z M378.1,122.6 M437.1,122.6 L437.1,124.8 L438.2,124.8 Q438.8,124.8 439.1,124.5 Q439.4,124.2 439.4,123.7 Q439.4,123.2 439.1,122.9 Q438.8,122.6 438.2,122.6 L437.1,122.6 Z M451.7,128.4 Q450.9,128.8 450.1,129.0 Q449.3,129.2 448.4,129.2 Q446.4,129.2 445.3,128.1 Q444.1,127.0 444.1,125.1 Q444.1,123.2 445.3,122.1 Q446.5,121.0 448.5,121.0 Q449.3,121.0 450.0,121.1 Q450.7,121.3 451.4,121.6 L451.4,123.2 Q450.7,122.8 450.1,122.6 Q449.4,122.5 448.8,122.5 Q447.5,122.5 446.9,123.1 Q446.2,123.8 446.2,125.1 Q446.2,126.3 446.9,127.0 Q447.5,127.7 448.7,127.7 Q449.0,127.7 449.2,127.6 Q449.5,127.6 449.7,127.5 L449.7,126.0 L448.5,126.0 L448.5,124.6 L451.7,124.6 L451.7,128.4 Z" fill="#E7D3A1"/></g>
+ </g>
+ </svg>
+ <div style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 2px;">
+ <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-STEP14-LAUNCH (?v=233)</span>
+ <span id="pg-glb-status-pill" class="pill" style="color:#e7d3a1;font-size:9.5px;">Mixamo .GLB + Medieval Render</span>
+ </div>
+ </div>
+ <button id="pg-continue-btn" class="btn primary" style="padding:10px;font-size:13px;text-align:left;">
+ <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
+ <div id="pg-cont-subline" style="font-size:10.5px;color:#fef9c3;opacity:0.9;">Ashenhold Basin Open World</div>
+ </button>
+ <div id="pg-name-gender-row" style="display:flex;gap:5px;flex-wrap:wrap;width:100%;min-width:0;">
+ <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1 1 118px;min-width:0;width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
+ <div style="display:flex;gap:4px;flex:1 1 104px;min-width:0;">
+ <button id="pg-gender-male-btn" class="btn primary" style="flex:1;padding:5px 6px;">Male</button>
+ <button id="pg-gender-female-btn" class="btn" style="flex:1;padding:5px 6px;">Female</button>
+ </div>
+ </div>
+ <div id="pg-hero-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ <div id="pg-origin-box" class="slot-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
+ <strong id="pg-origin-title" style="color:#fde047;font-size:11px;">Origin Chronicle</strong>
+ <div id="pg-origin-story" style="font-size:10.5px;color:#cbd5e1;line-height:1.38;font-style:italic;"></div>
+ </div>
+ </div>
 
-  <g filter="url(#poteCarvedShadow)">
-    <!-- Flanking Gothic Cathedral Buttress Spires & Flying Arch Molding -->
-    <path d="M56 66 L224 66 L236 58 L66 58 Z" fill="url(#poteAshlarBevel)"/>
-    <path d="M504 66 L336 66 L324 58 L494 58 Z" fill="url(#poteAshlarBevel)"/>
-    <path d="M36 60 L44 42 L52 60 L52 118 L36 118 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
-    <path d="M508 60 L516 42 L524 60 L524 118 L508 118 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
-    <polygon points="44,33 48,42 40,42" fill="url(#poteGoldLeaf)"/>
-    <polygon points="516,33 520,42 512,42" fill="url(#poteGoldLeaf)"/>
+ <div id="pg-turntable-drag" style="touch-action:none;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
+ <div class="pill" style="background:rgba(10,10,22,0.78);color:#fde68a;">Drag Hero to Spin 3D Preview | PC / Mobile / PS5 &amp; Xbox Ready</div>
+ </div>
 
-    <!-- Central Gothic Pointed Lancet Cathedral Tympanum & Stained-Glass Rose Window -->
-    <path d="M280 3 C308 17 324 39 324 65 L236 65 C236 39 252 17 280 3 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="2.6"/>
-    <path d="M280 9 C303 21 316 40 316 62 L244 62 C244 40 257 21 280 9 Z" fill="url(#poteRoseGlass)" stroke="url(#poteGoldLeaf)" stroke-width="1.3"/>
-    <!-- Cathedral Rose Window Stone Tracery Spokes -->
-    <circle cx="280" cy="39" r="19" fill="none" stroke="url(#poteAshlarBevel)" stroke-width="1.2" opacity="0.85"/>
-    <circle cx="280" cy="39" r="11.5" fill="none" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.75"/>
-    <path d="M280 20 V58 M261 39 H299 M266.5 25.5 L293.5 52.5 M293.5 25.5 L266.5 52.5" stroke="#B9AA92" stroke-width="0.85" opacity="0.62"/>
-    <!-- Crossed Knight Broadsword & Master-Mason Chisel-Halberd -->
-    <path d="M251 16 L305 56 M247 20 L256 13" stroke="url(#poteGoldLeaf)" stroke-width="2.3" stroke-linecap="round"/>
-    <path d="M309 16 L255 56 M304 13 L313 20" stroke="url(#poteGoldLeaf)" stroke-width="2.3" stroke-linecap="round"/>
-    <!-- First-Bell Abbey Sanctuary Bell in Keystone -->
-    <path d="M271 45 V34 A9 9 0 0 1 289 34 V45 L294 50 H266 Z" fill="url(#poteGoldLeaf)" stroke="#2A1B08" stroke-width="1.1"/>
-    <circle cx="280" cy="53" r="2.5" fill="#FBF0C9"/>
-    <path d="M276 24 H284" stroke="url(#poteGoldLeaf)" stroke-width="2.2" stroke-linecap="round"/>
+ <div class="pg-col">
+ <div id="pg-surge-card" class="slot-row" style="flex-direction:column;align-items:stretch;border-color:#a855f7;"></div>
+ <div style="font-weight:800;font-size:11.5px;color:#fde047;">4-Letter Co-Op Room &amp; Cross-Save</div>
+ <div style="display:flex;gap:5px;">
+ <button id="pg-host-room-btn" class="btn primary" style="flex:1;">Host 4-P Room</button>
+ <input id="pg-join-code" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px;text-align:center;" />
+ <button id="pg-join-room-btn" class="btn">Join</button>
+ </div>
+ <div id="pg-coop-status" style="font-size:10px;color:#93c5fd;">Solo + 3 AI / Soul-Echo Companions ready.</div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="pg-direct-dungeon-btn" class="btn" style="flex:1;">Sunken Reliquary (Lv.5+)</button>
+ <button id="pg-open-emporium-btn" class="btn primary" style="flex:1;">Artisan Shop</button>
+ </div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="pg-open-settings-btn" class="btn" style="flex:1;">Settings / Cross-Save / Controls</button>
+ <button id="pg-fullscreen-btn" class="btn">Full Screen</button>
+ </div>
+ <div style="margin-top:auto;padding-top:6px;border-top:1px solid rgba(212,175,55,0.28);text-align:center;font-size:10.5px;color:#fde68a;font-weight:800;">
+ LOOKING FOR GROUP -- Everything Made by Jake and Gemini
+ </div>
+ </div>
+ </div>
 
-    <!-- Main Carved Kingsbridge Ashlar Limestone Frieze Tablet -->
-    <path d="M26 71 L38 64 H522 L534 71 V112 L522 119 H38 L26 112 Z" fill="url(#poteStoneFace)" stroke="url(#poteAshlarBevel)" stroke-width="2.2"/>
-    <rect x="34" y="69" width="492" height="45" fill="none" stroke="url(#poteGoldLeaf)" stroke-opacity="0.45" stroke-width="1"/>
-    <!-- Subtle Medieval Ashlar Stone Block Mortar Joints -->
-    <path d="M128 65 V73 M214 65 V73 M346 65 V73 M432 65 V73 M96 111 V118 M254 111 V118 M394 111 V118 M472 111 V118" stroke="#0E0C0A" stroke-width="1.1" opacity="0.55"/>
-    <!-- Illuminated Manuscript Rubricated Crimson Plaques Behind Initial Capitals (L, F, G) -->
-    <rect x="51" y="74" width="32" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.88"/>
-    <rect x="259" y="74" width="31" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.82"/>
-    <rect x="358" y="74" width="33" height="34" rx="3" fill="url(#poteRubricCrimson)" stroke="url(#poteGoldLeaf)" stroke-width="0.9" opacity="0.88"/>
-    <!-- Wrought-Iron Corner Studs -->
-    <circle cx="39" cy="75" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
-    <circle cx="521" cy="75" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
-    <circle cx="39" cy="108" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
-    <circle cx="521" cy="108" r="2.3" fill="url(#poteWroughtIron)" stroke="#B9AA92" stroke-width="0.7"/>
+ <!-- LIVE IN-GAME HUD -->
+ <div id="hud-root">
+ <div id="compass-ribbon"><span id="compass-track-inner">N -- Ashenhold Basin Open World</span></div>
+ <div id="focused-quest-pill">Main Quest: Road to Ashenhold -- Speak to Watch-Captain Vane</div>
 
-    <!-- Chiseled Monumental Medieval Roman/Uncial Wordmark: LOOKING FOR GROUP -->
-    <path d="M57.8,103.0 L57.8,101.1 L60.7,101.1 L60.7,81.9 L57.8,81.9 L57.8,80.0 L69.6,80.0 L69.6,81.9 L66.6,81.9 L66.6,100.9 L75.7,100.9 L75.7,97.3 L77.7,97.3 L77.7,103.0 L57.8,103.0 Z M95.4,101.6 Q98.3,101.6 99.7,99.1 Q101.2,96.6 101.2,91.5 Q101.2,86.4 99.7,84.0 Q98.3,81.5 95.4,81.5 Q92.4,81.5 91.0,84.0 Q89.6,86.5 89.6,91.5 Q89.6,96.6 91.0,99.1 Q92.4,101.6 95.4,101.6 Z M95.4,103.4 Q89.6,103.4 86.3,100.3 Q83.0,97.1 83.0,91.5 Q83.0,86.0 86.3,82.8 Q89.6,79.6 95.4,79.6 Q101.2,79.6 104.4,82.8 Q107.7,86.0 107.7,91.5 Q107.7,97.1 104.4,100.3 Q101.1,103.4 95.4,103.4 Z M125.4,101.6 Q128.3,101.6 129.7,99.1 Q131.2,96.6 131.2,91.5 Q131.2,86.4 129.7,84.0 Q128.3,81.5 125.4,81.5 Q122.4,81.5 121.0,84.0 Q119.6,86.5 119.6,91.5 Q119.6,96.6 121.0,99.1 Q122.4,101.6 125.4,101.6 Z M125.4,103.4 Q119.6,103.4 116.3,100.3 Q113.0,97.1 113.0,91.5 Q113.0,86.0 116.3,82.8 Q119.6,79.6 125.4,79.6 Q131.2,79.6 134.4,82.8 Q137.7,86.0 137.7,91.5 Q137.7,97.1 134.4,100.3 Q131.1,103.4 125.4,103.4 Z M143.1,103.0 L143.1,101.1 L146.1,101.1 L146.1,81.9 L143.1,81.9 L143.1,80.0 L154.9,80.0 L154.9,81.9 L152.0,81.9 L152.0,90.3 L161.7,81.9 L159.3,81.9 L159.3,80.0 L167.8,80.0 L167.8,81.9 L164.8,81.9 L156.5,89.0 L167.7,101.1 L170.0,101.1 L170.0,103.0 L162.2,103.0 L152.0,91.8 L152.0,101.1 L154.9,101.1 L154.9,103.0 L143.1,103.0 Z M175.4,103.0 L175.4,101.1 L178.3,101.1 L178.3,81.9 L175.4,81.9 L175.4,80.0 L187.2,80.0 L187.2,81.9 L184.2,81.9 L184.2,101.1 L187.2,101.1 L187.2,103.0 L175.4,103.0 Z M192.5,103.0 L192.5,101.1 L195.4,101.1 L195.4,81.9 L192.5,81.9 L192.5,80.0 L199.7,80.0 L213.5,96.3 L213.5,81.9 L210.6,81.9 L210.6,80.0 L218.6,80.0 L218.6,81.9 L215.7,81.9 L215.7,103.0 L211.7,103.0 L197.6,86.4 L197.6,101.1 L200.5,101.1 L200.5,103.0 L192.5,103.0 Z M244.2,87.2 Q243.5,84.2 241.9,82.8 Q240.3,81.5 237.4,81.5 Q233.8,81.5 232.1,83.9 Q230.5,86.3 230.5,91.5 Q230.5,96.7 232.1,99.1 Q233.7,101.6 237.0,101.6 Q238.3,101.6 239.4,101.3 Q240.5,101.0 241.5,100.4 L241.5,94.1 L238.7,94.1 L238.7,92.3 L247.0,92.3 L247.0,101.1 Q244.4,102.3 241.8,102.9 Q239.2,103.4 236.5,103.4 Q230.6,103.4 227.3,100.3 Q223.9,97.1 223.9,91.5 Q223.9,86.0 227.3,82.8 Q230.6,79.6 236.5,79.6 Q239.0,79.6 241.4,80.1 Q243.8,80.6 246.2,81.6 L246.2,87.2 L244.2,87.2 Z M264.6,103.0 L264.6,101.1 L267.6,101.1 L267.6,81.9 L264.6,81.9 L264.6,80.0 L285.1,80.0 L285.1,85.4 L283.0,85.4 L283.0,82.1 L273.5,82.1 L273.5,89.5 L279.3,89.5 L279.3,86.6 L281.4,86.6 L281.4,94.5 L279.3,94.5 L279.3,91.6 L273.5,91.6 L273.5,101.1 L277.1,101.1 L277.1,103.0 L264.6,103.0 Z M302.7,101.6 Q305.6,101.6 307.1,99.1 Q308.5,96.6 308.5,91.5 Q308.5,86.4 307.1,84.0 Q305.6,81.5 302.7,81.5 Q299.8,81.5 298.3,84.0 Q296.9,86.5 296.9,91.5 Q296.9,96.6 298.3,99.1 Q299.8,101.6 302.7,101.6 Z M302.7,103.4 Q296.9,103.4 293.6,100.3 Q290.3,97.1 290.3,91.5 Q290.3,86.0 293.6,82.8 Q296.9,79.6 302.7,79.6 Q308.5,79.6 311.8,82.8 Q315.1,86.0 315.1,91.5 Q315.1,97.1 311.8,100.3 Q308.5,103.4 302.7,103.4 Z M335.7,91.8 Q337.1,92.0 338.0,92.7 Q339.0,93.4 339.6,94.7 L343.0,101.1 L345.4,101.1 L345.4,103.0 L337.8,103.0 L334.1,96.1 Q333.1,93.9 332.3,93.3 Q331.6,92.7 330.3,92.7 L329.3,92.7 L329.3,101.1 L332.3,101.1 L332.3,103.0 L320.5,103.0 L320.5,101.1 L323.4,101.1 L323.4,81.9 L320.5,81.9 L320.5,80.0 L333.6,80.0 Q337.6,80.0 339.7,81.6 Q341.9,83.2 341.9,86.2 Q341.9,88.6 340.4,90.0 Q338.8,91.4 335.7,91.8 Z M329.3,90.9 L331.3,90.9 Q333.5,90.9 334.7,89.7 Q335.8,88.5 335.8,86.4 Q335.8,84.2 334.7,83.1 Q333.5,81.9 331.3,81.9 L329.3,81.9 L329.3,90.9 Z M383.2,87.2 Q382.5,84.2 380.9,82.8 Q379.3,81.5 376.3,81.5 Q372.8,81.5 371.1,83.9 Q369.4,86.3 369.4,91.5 Q369.4,96.7 371.0,99.1 Q372.6,101.6 376.0,101.6 Q377.3,101.6 378.4,101.3 Q379.5,101.0 380.4,100.4 L380.4,94.1 L377.7,94.1 L377.7,92.3 L385.9,92.3 L385.9,101.1 Q383.4,102.3 380.8,102.9 Q378.2,103.4 375.5,103.4 Q369.6,103.4 366.2,100.3 Q362.9,97.1 362.9,91.5 Q362.9,86.0 366.2,82.8 Q369.6,79.6 375.5,79.6 Q378.0,79.6 380.4,80.1 Q382.7,80.6 385.2,81.6 L385.2,87.2 L383.2,87.2 Z M406.6,91.8 Q407.9,92.0 408.9,92.7 Q409.8,93.4 410.5,94.7 L413.9,101.1 L416.2,101.1 L416.2,103.0 L408.7,103.0 L405.0,96.1 Q403.9,93.9 403.2,93.3 Q402.4,92.7 401.1,92.7 L400.2,92.7 L400.2,101.1 L403.1,101.1 L403.1,103.0 L391.3,103.0 L391.3,101.1 L394.3,101.1 L394.3,81.9 L391.3,81.9 L391.3,80.0 L404.4,80.0 Q408.4,80.0 410.6,81.6 Q412.8,83.2 412.8,86.2 Q412.8,88.6 411.2,90.0 Q409.7,91.4 406.6,91.8 Z M400.2,90.9 L402.2,90.9 Q404.4,90.9 405.5,89.7 Q406.7,88.5 406.7,86.4 Q406.7,84.2 405.5,83.1 Q404.4,81.9 402.2,81.9 L400.2,81.9 L400.2,90.9 Z M433.8,101.6 Q436.8,101.6 438.2,99.1 Q439.6,96.6 439.6,91.5 Q439.6,86.4 438.2,84.0 Q436.8,81.5 433.8,81.5 Q430.9,81.5 429.5,84.0 Q428.0,86.5 428.0,91.5 Q428.0,96.6 429.5,99.1 Q430.9,101.6 433.8,101.6 Z M433.8,103.4 Q428.0,103.4 424.7,100.3 Q421.4,97.1 421.4,91.5 Q421.4,86.0 424.7,82.8 Q428.0,79.6 433.8,79.6 Q439.6,79.6 442.9,82.8 Q446.2,86.0 446.2,91.5 Q446.2,97.1 442.9,100.3 Q439.6,103.4 433.8,103.4 Z M454.1,81.9 L451.2,81.9 L451.2,80.0 L463.0,80.0 L463.0,81.9 L460.1,81.9 L460.1,93.4 Q460.1,97.7 461.4,99.4 Q462.7,101.1 466.0,101.1 Q469.2,101.1 470.5,99.4 Q471.8,97.6 471.8,93.4 L471.8,81.9 L468.9,81.9 L468.9,80.0 L476.9,80.0 L476.9,81.9 L474.0,81.9 L474.0,93.7 Q474.0,99.0 471.7,101.2 Q469.4,103.4 464.0,103.4 Q458.7,103.4 456.4,101.2 Q454.1,98.9 454.1,93.7 L454.1,81.9 Z M482.3,103.0 L482.3,101.1 L485.2,101.1 L485.2,81.9 L482.3,81.9 L482.3,80.0 L495.4,80.0 Q499.2,80.0 501.4,81.9 Q503.7,83.7 503.7,86.7 Q503.7,89.8 501.4,91.7 Q499.2,93.5 495.4,93.5 L491.1,93.5 L491.1,101.1 L494.9,101.1 L494.9,103.0 L482.3,103.0 Z M491.1,91.6 L492.9,91.6 Q494.9,91.6 496.1,90.3 Q497.3,89.0 497.3,86.7 Q497.3,84.5 496.1,83.2 Q494.9,81.9 492.9,81.9 L491.1,81.9 L491.1,91.6 Z" fill="#0D0906" stroke="#120C07" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M57.8,103.0 L57.8,101.1 L60.7,101.1 L60.7,81.9 L57.8,81.9 L57.8,80.0 L69.6,80.0 L69.6,81.9 L66.6,81.9 L66.6,100.9 L75.7,100.9 L75.7,97.3 L77.7,97.3 L77.7,103.0 L57.8,103.0 Z M95.4,101.6 Q98.3,101.6 99.7,99.1 Q101.2,96.6 101.2,91.5 Q101.2,86.4 99.7,84.0 Q98.3,81.5 95.4,81.5 Q92.4,81.5 91.0,84.0 Q89.6,86.5 89.6,91.5 Q89.6,96.6 91.0,99.1 Q92.4,101.6 95.4,101.6 Z M95.4,103.4 Q89.6,103.4 86.3,100.3 Q83.0,97.1 83.0,91.5 Q83.0,86.0 86.3,82.8 Q89.6,79.6 95.4,79.6 Q101.2,79.6 104.4,82.8 Q107.7,86.0 107.7,91.5 Q107.7,97.1 104.4,100.3 Q101.1,103.4 95.4,103.4 Z M125.4,101.6 Q128.3,101.6 129.7,99.1 Q131.2,96.6 131.2,91.5 Q131.2,86.4 129.7,84.0 Q128.3,81.5 125.4,81.5 Q122.4,81.5 121.0,84.0 Q119.6,86.5 119.6,91.5 Q119.6,96.6 121.0,99.1 Q122.4,101.6 125.4,101.6 Z M125.4,103.4 Q119.6,103.4 116.3,100.3 Q113.0,97.1 113.0,91.5 Q113.0,86.0 116.3,82.8 Q119.6,79.6 125.4,79.6 Q131.2,79.6 134.4,82.8 Q137.7,86.0 137.7,91.5 Q137.7,97.1 134.4,100.3 Q131.1,103.4 125.4,103.4 Z M143.1,103.0 L143.1,101.1 L146.1,101.1 L146.1,81.9 L143.1,81.9 L143.1,80.0 L154.9,80.0 L154.9,81.9 L152.0,81.9 L152.0,90.3 L161.7,81.9 L159.3,81.9 L159.3,80.0 L167.8,80.0 L167.8,81.9 L164.8,81.9 L156.5,89.0 L167.7,101.1 L170.0,101.1 L170.0,103.0 L162.2,103.0 L152.0,91.8 L152.0,101.1 L154.9,101.1 L154.9,103.0 L143.1,103.0 Z M175.4,103.0 L175.4,101.1 L178.3,101.1 L178.3,81.9 L175.4,81.9 L175.4,80.0 L187.2,80.0 L187.2,81.9 L184.2,81.9 L184.2,101.1 L187.2,101.1 L187.2,103.0 L175.4,103.0 Z M192.5,103.0 L192.5,101.1 L195.4,101.1 L195.4,81.9 L192.5,81.9 L192.5,80.0 L199.7,80.0 L213.5,96.3 L213.5,81.9 L210.6,81.9 L210.6,80.0 L218.6,80.0 L218.6,81.9 L215.7,81.9 L215.7,103.0 L211.7,103.0 L197.6,86.4 L197.6,101.1 L200.5,101.1 L200.5,103.0 L192.5,103.0 Z M244.2,87.2 Q243.5,84.2 241.9,82.8 Q240.3,81.5 237.4,81.5 Q233.8,81.5 232.1,83.9 Q230.5,86.3 230.5,91.5 Q230.5,96.7 232.1,99.1 Q233.7,101.6 237.0,101.6 Q238.3,101.6 239.4,101.3 Q240.5,101.0 241.5,100.4 L241.5,94.1 L238.7,94.1 L238.7,92.3 L247.0,92.3 L247.0,101.1 Q244.4,102.3 241.8,102.9 Q239.2,103.4 236.5,103.4 Q230.6,103.4 227.3,100.3 Q223.9,97.1 223.9,91.5 Q223.9,86.0 227.3,82.8 Q230.6,79.6 236.5,79.6 Q239.0,79.6 241.4,80.1 Q243.8,80.6 246.2,81.6 L246.2,87.2 L244.2,87.2 Z M264.6,103.0 L264.6,101.1 L267.6,101.1 L267.6,81.9 L264.6,81.9 L264.6,80.0 L285.1,80.0 L285.1,85.4 L283.0,85.4 L283.0,82.1 L273.5,82.1 L273.5,89.5 L279.3,89.5 L279.3,86.6 L281.4,86.6 L281.4,94.5 L279.3,94.5 L279.3,91.6 L273.5,91.6 L273.5,101.1 L277.1,101.1 L277.1,103.0 L264.6,103.0 Z M302.7,101.6 Q305.6,101.6 307.1,99.1 Q308.5,96.6 308.5,91.5 Q308.5,86.4 307.1,84.0 Q305.6,81.5 302.7,81.5 Q299.8,81.5 298.3,84.0 Q296.9,86.5 296.9,91.5 Q296.9,96.6 298.3,99.1 Q299.8,101.6 302.7,101.6 Z M302.7,103.4 Q296.9,103.4 293.6,100.3 Q290.3,97.1 290.3,91.5 Q290.3,86.0 293.6,82.8 Q296.9,79.6 302.7,79.6 Q308.5,79.6 311.8,82.8 Q315.1,86.0 315.1,91.5 Q315.1,97.1 311.8,100.3 Q308.5,103.4 302.7,103.4 Z M335.7,91.8 Q337.1,92.0 338.0,92.7 Q339.0,93.4 339.6,94.7 L343.0,101.1 L345.4,101.1 L345.4,103.0 L337.8,103.0 L334.1,96.1 Q333.1,93.9 332.3,93.3 Q331.6,92.7 330.3,92.7 L329.3,92.7 L329.3,101.1 L332.3,101.1 L332.3,103.0 L320.5,103.0 L320.5,101.1 L323.4,101.1 L323.4,81.9 L320.5,81.9 L320.5,80.0 L333.6,80.0 Q337.6,80.0 339.7,81.6 Q341.9,83.2 341.9,86.2 Q341.9,88.6 340.4,90.0 Q338.8,91.4 335.7,91.8 Z M329.3,90.9 L331.3,90.9 Q333.5,90.9 334.7,89.7 Q335.8,88.5 335.8,86.4 Q335.8,84.2 334.7,83.1 Q333.5,81.9 331.3,81.9 L329.3,81.9 L329.3,90.9 Z M383.2,87.2 Q382.5,84.2 380.9,82.8 Q379.3,81.5 376.3,81.5 Q372.8,81.5 371.1,83.9 Q369.4,86.3 369.4,91.5 Q369.4,96.7 371.0,99.1 Q372.6,101.6 376.0,101.6 Q377.3,101.6 378.4,101.3 Q379.5,101.0 380.4,100.4 L380.4,94.1 L377.7,94.1 L377.7,92.3 L385.9,92.3 L385.9,101.1 Q383.4,102.3 380.8,102.9 Q378.2,103.4 375.5,103.4 Q369.6,103.4 366.2,100.3 Q362.9,97.1 362.9,91.5 Q362.9,86.0 366.2,82.8 Q369.6,79.6 375.5,79.6 Q378.0,79.6 380.4,80.1 Q382.7,80.6 385.2,81.6 L385.2,87.2 L383.2,87.2 Z M406.6,91.8 Q407.9,92.0 408.9,92.7 Q409.8,93.4 410.5,94.7 L413.9,101.1 L416.2,101.1 L416.2,103.0 L408.7,103.0 L405.0,96.1 Q403.9,93.9 403.2,93.3 Q402.4,92.7 401.1,92.7 L400.2,92.7 L400.2,101.1 L403.1,101.1 L403.1,103.0 L391.3,103.0 L391.3,101.1 L394.3,101.1 L394.3,81.9 L391.3,81.9 L391.3,80.0 L404.4,80.0 Q408.4,80.0 410.6,81.6 Q412.8,83.2 412.8,86.2 Q412.8,88.6 411.2,90.0 Q409.7,91.4 406.6,91.8 Z M400.2,90.9 L402.2,90.9 Q404.4,90.9 405.5,89.7 Q406.7,88.5 406.7,86.4 Q406.7,84.2 405.5,83.1 Q404.4,81.9 402.2,81.9 L400.2,81.9 L400.2,90.9 Z M433.8,101.6 Q436.8,101.6 438.2,99.1 Q439.6,96.6 439.6,91.5 Q439.6,86.4 438.2,84.0 Q436.8,81.5 433.8,81.5 Q430.9,81.5 429.5,84.0 Q428.0,86.5 428.0,91.5 Q428.0,96.6 429.5,99.1 Q430.9,101.6 433.8,101.6 Z M433.8,103.4 Q428.0,103.4 424.7,100.3 Q421.4,97.1 421.4,91.5 Q421.4,86.0 424.7,82.8 Q428.0,79.6 433.8,79.6 Q439.6,79.6 442.9,82.8 Q446.2,86.0 446.2,91.5 Q446.2,97.1 442.9,100.3 Q439.6,103.4 433.8,103.4 Z M454.1,81.9 L451.2,81.9 L451.2,80.0 L463.0,80.0 L463.0,81.9 L460.1,81.9 L460.1,93.4 Q460.1,97.7 461.4,99.4 Q462.7,101.1 466.0,101.1 Q469.2,101.1 470.5,99.4 Q471.8,97.6 471.8,93.4 L471.8,81.9 L468.9,81.9 L468.9,80.0 L476.9,80.0 L476.9,81.9 L474.0,81.9 L474.0,93.7 Q474.0,99.0 471.7,101.2 Q469.4,103.4 464.0,103.4 Q458.7,103.4 456.4,101.2 Q454.1,98.9 454.1,93.7 L454.1,81.9 Z M482.3,103.0 L482.3,101.1 L485.2,101.1 L485.2,81.9 L482.3,81.9 L482.3,80.0 L495.4,80.0 Q499.2,80.0 501.4,81.9 Q503.7,83.7 503.7,86.7 Q503.7,89.8 501.4,91.7 Q499.2,93.5 495.4,93.5 L491.1,93.5 L491.1,101.1 L494.9,101.1 L494.9,103.0 L482.3,103.0 Z M491.1,91.6 L492.9,91.6 Q494.9,91.6 496.1,90.3 Q497.3,89.0 497.3,86.7 Q497.3,84.5 496.1,83.2 Q494.9,81.9 492.9,81.9 L491.1,81.9 L491.1,91.6 Z" fill="url(#poteGoldLeaf)" stroke="#FFF7D6" stroke-width="0.45" stroke-linejoin="round"/>
+ <!-- TOP-LEFT BOSS / TARGET FRAME -->
+ <div id="boss-hud" class="interactive">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+ <strong id="boss-name-text" style="font-size:12px;color:#fecaca;">Target</strong>
+ <span id="boss-hp-pct" style="font-size:10.5px;color:#fde047;font-weight:800;">100%</span>
+ </div>
+ <div class="bar-track"><div id="boss-hp-fill" class="bar-fill" style="width:100%;background:linear-gradient(90deg,#dc2626,#ef4444);"></div></div>
+ <div id="boss-posture-wrap" class="bar-track" style="height:6px;"><div id="boss-posture-fill" class="bar-fill" style="width:0%;background:#facc15;"></div></div>
+ <div id="boss-cast-bar" style="display:none;margin-top:4px;font-size:10px;color:#fef08a;font-weight:800;"></div>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+ <div id="boss-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;font-size:10px;"></div>
+ <button id="boss-hardlock-btn" class="btn" style="padding:2px 6px;font-size:9.5px;">Lock</button>
+ </div>
+ </div>
 
-    <!-- Lower Medieval Architrave Scroll Band & Gothic Quatrefoils -->
-    <path d="M62 125 L76 119 H484 L498 125 L484 146 H76 Z" fill="#171310" stroke="url(#poteAshlarBevel)" stroke-width="1.6"/>
-    <line x1="82" y1="122.5" x2="478" y2="122.5" stroke="url(#poteGoldLeaf)" stroke-opacity="0.42" stroke-width="0.9"/>
-    <!-- Left & Right Gothic Quatrefoil Rosettes -->
-    <path d="M84 132.5 L89 128.5 L94 132.5 L89 136.5 Z" fill="url(#poteGoldLeaf)"/>
-    <path d="M476 132.5 L471 128.5 L466 132.5 L471 136.5 Z" fill="url(#poteGoldLeaf)"/>
-    <g transform="translate(0, 7.6)"><path d="M114.8,121.4 L114.8,123.0 Q114.2,122.8 113.5,122.6 Q112.9,122.5 112.4,122.5 Q111.7,122.5 111.3,122.7 Q111.0,122.9 111.0,123.3 Q111.0,123.6 111.2,123.8 Q111.4,123.9 112.0,124.1 L112.9,124.2 Q114.2,124.5 114.8,125.1 Q115.3,125.6 115.3,126.6 Q115.3,127.9 114.6,128.5 Q113.8,129.2 112.2,129.2 Q111.4,129.2 110.7,129.0 Q109.9,128.9 109.2,128.6 L109.2,126.9 Q109.9,127.3 110.6,127.5 Q111.3,127.7 112.0,127.7 Q112.7,127.7 113.0,127.5 Q113.4,127.2 113.4,126.8 Q113.4,126.5 113.1,126.3 Q112.9,126.1 112.2,125.9 L111.4,125.7 Q110.2,125.5 109.7,124.9 Q109.1,124.4 109.1,123.4 Q109.1,122.2 109.9,121.6 Q110.6,121.0 112.1,121.0 Q112.7,121.0 113.4,121.1 Q114.1,121.2 114.8,121.4 Z M118.4,121.1 L120.4,121.1 L120.4,129.0 L118.4,129.0 L118.4,121.1 Z M127.8,125.0 L130.6,129.0 L128.5,129.0 L126.6,126.3 L124.8,129.0 L122.7,129.0 L125.4,125.0 L122.8,121.1 L124.9,121.1 L126.6,123.7 L128.3,121.1 L130.5,121.1 L127.8,125.0 Z M138.6,121.1 L140.6,121.1 L140.6,127.5 L144.1,127.5 L144.1,129.0 L138.6,129.0 L138.6,121.1 Z M152.0,127.6 L148.8,127.6 L148.3,129.0 L146.3,129.0 L149.2,121.1 L151.6,121.1 L154.5,129.0 L152.5,129.0 L152.0,127.6 Z M149.3,126.1 L151.5,126.1 L150.4,123.0 L149.3,126.1 Z M157.6,121.1 L159.8,121.1 L162.7,126.5 L162.7,121.1 L164.6,121.1 L164.6,129.0 L162.4,129.0 L159.5,123.6 L159.5,129.0 L157.6,129.0 L157.6,121.1 Z M169.7,122.7 L169.7,127.5 L170.4,127.5 Q171.7,127.5 172.3,126.8 Q173.0,126.2 173.0,125.1 Q173.0,123.9 172.3,123.3 Q171.7,122.7 170.4,122.7 L169.7,122.7 Z M167.7,121.1 L169.8,121.1 Q171.6,121.1 172.5,121.4 Q173.4,121.6 174.0,122.2 Q174.5,122.8 174.8,123.5 Q175.1,124.2 175.1,125.1 Q175.1,125.9 174.8,126.6 Q174.5,127.3 174.0,127.9 Q173.4,128.5 172.5,128.7 Q171.6,129.0 169.8,129.0 L167.7,129.0 L167.7,121.1 Z M183.6,121.4 L183.6,123.0 Q183.0,122.8 182.3,122.6 Q181.7,122.5 181.2,122.5 Q180.5,122.5 180.1,122.7 Q179.8,122.9 179.8,123.3 Q179.8,123.6 180.0,123.8 Q180.2,123.9 180.8,124.1 L181.7,124.2 Q183.0,124.5 183.6,125.1 Q184.1,125.6 184.1,126.6 Q184.1,127.9 183.4,128.5 Q182.6,129.2 181.0,129.2 Q180.2,129.2 179.5,129.0 Q178.7,128.9 178.0,128.6 L178.0,126.9 Q178.7,127.3 179.4,127.5 Q180.1,127.7 180.8,127.7 Q181.5,127.7 181.8,127.5 Q182.2,127.2 182.2,126.8 Q182.2,126.5 181.9,126.3 Q181.7,126.1 181.0,125.9 L180.2,125.7 Q179.0,125.5 178.5,124.9 Q177.9,124.4 177.9,123.4 Q177.9,122.2 178.7,121.6 Q179.4,121.0 180.9,121.0 Q181.5,121.0 182.2,121.1 Q182.9,121.2 183.6,121.4 Z M196.6,125.1 L199.9,125.1 L199.9,126.7 L196.6,126.7 L196.6,125.1 Z M214.9,122.7 L214.9,127.5 L215.6,127.5 Q216.8,127.5 217.5,126.8 Q218.1,126.2 218.1,125.1 Q218.1,123.9 217.5,123.3 Q216.8,122.7 215.6,122.7 L214.9,122.7 Z M212.8,121.1 L215.0,121.1 Q216.8,121.1 217.6,121.4 Q218.5,121.6 219.1,122.2 Q219.7,122.8 220.0,123.5 Q220.2,124.2 220.2,125.1 Q220.2,125.9 220.0,126.6 Q219.7,127.3 219.1,127.9 Q218.5,128.5 217.6,128.7 Q216.7,129.0 215.0,129.0 L212.8,129.0 L212.8,121.1 Z M228.1,127.6 L224.9,127.6 L224.4,129.0 L222.3,129.0 L225.3,121.1 L227.7,121.1 L230.6,129.0 L228.6,129.0 L228.1,127.6 Z M225.4,126.1 L227.6,126.1 L226.5,123.0 L225.4,126.1 Z M236.5,124.6 Q237.2,124.6 237.5,124.4 Q237.7,124.1 237.7,123.6 Q237.7,123.1 237.5,122.8 Q237.2,122.6 236.5,122.6 L235.7,122.6 L235.7,124.6 L236.5,124.6 Z M235.7,126.0 L235.7,129.0 L233.7,129.0 L233.7,121.1 L236.8,121.1 Q238.3,121.1 239.0,121.6 Q239.8,122.2 239.8,123.3 Q239.8,124.1 239.4,124.6 Q239.0,125.1 238.2,125.3 Q238.7,125.4 239.0,125.7 Q239.3,126.1 239.7,126.8 L240.8,129.0 L238.6,129.0 L237.6,127.0 Q237.3,126.5 237.0,126.2 Q236.8,126.0 236.3,126.0 L235.7,126.0 Z M243.8,121.1 L245.8,121.1 L245.8,124.0 L248.8,121.1 L251.1,121.1 L247.3,124.9 L251.5,129.0 L249.0,129.0 L245.8,125.9 L245.8,129.0 L243.8,129.0 L243.8,121.1 Z M254.2,125.1 L257.5,125.1 L257.5,126.7 L254.2,126.7 L254.2,125.1 Z M260.5,121.1 L263.1,121.1 L264.9,125.3 L266.7,121.1 L269.3,121.1 L269.3,129.0 L267.4,129.0 L267.4,123.2 L265.6,127.5 L264.3,127.5 L262.4,123.2 L262.4,129.0 L260.5,129.0 L260.5,121.1 Z M272.3,121.1 L277.8,121.1 L277.8,122.7 L274.4,122.7 L274.4,124.1 L277.6,124.1 L277.6,125.7 L274.4,125.7 L274.4,127.5 L277.9,127.5 L277.9,129.0 L272.3,129.0 L272.3,121.1 Z M283.0,122.7 L283.0,127.5 L283.7,127.5 Q285.0,127.5 285.6,126.8 Q286.3,126.2 286.3,125.1 Q286.3,123.9 285.6,123.3 Q285.0,122.7 283.7,122.7 L283.0,122.7 Z M281.0,121.1 L283.1,121.1 Q284.9,121.1 285.8,121.4 Q286.7,121.6 287.3,122.2 Q287.9,122.8 288.1,123.5 Q288.4,124.2 288.4,125.1 Q288.4,125.9 288.1,126.6 Q287.9,127.3 287.3,127.9 Q286.7,128.5 285.8,128.7 Q284.9,129.0 283.1,129.0 L281.0,129.0 L281.0,121.1 Z M291.4,121.1 L293.5,121.1 L293.5,129.0 L291.4,129.0 L291.4,121.1 Z M296.5,121.1 L302.0,121.1 L302.0,122.7 L298.6,122.7 L298.6,124.1 L301.8,124.1 L301.8,125.7 L298.6,125.7 L298.6,127.5 L302.1,127.5 L302.1,129.0 L296.5,129.0 L296.5,121.1 Z M304.2,121.1 L306.3,121.1 L308.4,126.9 L310.4,121.1 L312.5,121.1 L309.6,129.0 L307.1,129.0 L304.2,121.1 Z M320.3,127.6 L317.1,127.6 L316.6,129.0 L314.6,129.0 L317.5,121.1 L319.9,121.1 L322.8,129.0 L320.8,129.0 L320.3,127.6 Z M317.6,126.1 L319.8,126.1 L318.7,123.0 L317.6,126.1 Z M325.9,121.1 L327.9,121.1 L327.9,127.5 L331.5,127.5 L331.5,129.0 L325.9,129.0 L325.9,121.1 Z M345.7,128.6 Q345.2,128.9 344.5,129.0 Q343.9,129.2 343.3,129.2 Q341.3,129.2 340.2,128.1 Q339.0,127.0 339.0,125.1 Q339.0,123.2 340.2,122.1 Q341.3,121.0 343.3,121.0 Q343.9,121.0 344.5,121.1 Q345.2,121.3 345.7,121.6 L345.7,123.2 Q345.1,122.8 344.6,122.6 Q344.1,122.5 343.4,122.5 Q342.4,122.5 341.7,123.2 Q341.1,123.8 341.1,125.1 Q341.1,126.3 341.7,127.0 Q342.4,127.7 343.4,127.7 Q344.1,127.7 344.6,127.5 Q345.1,127.3 345.7,126.9 L345.7,128.6 Z M352.4,122.5 Q351.4,122.5 350.9,123.1 Q350.4,123.8 350.4,125.1 Q350.4,126.3 350.9,127.0 Q351.4,127.7 352.4,127.7 Q353.3,127.7 353.8,127.0 Q354.3,126.3 354.3,125.1 Q354.3,123.8 353.8,123.1 Q353.3,122.5 352.4,122.5 Z M352.4,121.0 Q354.3,121.0 355.3,122.1 Q356.4,123.2 356.4,125.1 Q356.4,127.0 355.3,128.1 Q354.3,129.2 352.4,129.2 Q350.5,129.2 349.4,128.1 Q348.3,127.0 348.3,125.1 Q348.3,123.2 349.4,122.1 Q350.5,121.0 352.4,121.0 Z M359.1,125.1 L362.4,125.1 L362.4,126.7 L359.1,126.7 L359.1,125.1 Z M369.0,122.5 Q368.1,122.5 367.6,123.1 Q367.1,123.8 367.1,125.1 Q367.1,126.3 367.6,127.0 Q368.1,127.7 369.0,127.7 Q370.0,127.7 370.5,127.0 Q371.0,126.3 371.0,125.1 Q371.0,123.8 370.5,123.1 Q370.0,122.5 369.0,122.5 Z M369.0,121.0 Q370.9,121.0 372.0,122.1 Q373.1,123.2 373.1,125.1 Q373.1,127.0 372.0,128.1 Q370.9,129.2 369.0,129.2 Q367.1,129.2 366.0,128.1 Q365.0,127.0 365.0,125.1 Q365.0,123.2 366.0,122.1 Q367.1,121.0 369.0,121.0 Z M376.1,121.1 L379.5,121.1 Q381.0,121.1 381.8,121.8 Q382.6,122.5 382.6,123.7 Q382.6,124.9 381.8,125.6 Q381.0,126.3 379.5,126.3 L378.1,126.3 L378.1,129.0 L376.1,129.0 L376.1,121.1 Z M378.1,122.6 L378.1,124.8 L379.3,124.8 Q379.9,124.8 380.2,124.5 Q380.5,124.2 380.5,123.7 Q380.5,123.2 380.2,122.9 Q379.9,122.6 379.3,122.6 L378.1,122.6 Z M390.6,121.1 L393.2,121.1 L394.9,125.3 L396.8,121.1 L399.3,121.1 L399.3,129.0 L397.4,129.0 L397.4,123.2 L395.6,127.5 L394.3,127.5 L392.5,123.2 L392.5,129.0 L390.6,129.0 L390.6,121.1 Z M402.4,121.1 L405.0,121.1 L406.8,125.3 L408.6,121.1 L411.1,121.1 L411.1,129.0 L409.2,129.0 L409.2,123.2 L407.4,127.5 L406.1,127.5 L404.3,123.2 L404.3,129.0 L402.4,129.0 L402.4,121.1 Z M417.8,122.5 Q416.9,122.5 416.4,123.1 Q415.8,123.8 415.8,125.1 Q415.8,126.3 416.4,127.0 Q416.9,127.7 417.8,127.7 Q418.7,127.7 419.2,127.0 Q419.7,126.3 419.7,125.1 Q419.7,123.8 419.2,123.1 Q418.7,122.5 417.8,122.5 Z M417.8,121.0 Q419.7,121.0 420.8,122.1 Q421.8,123.2 421.8,125.1 Q421.8,127.0 420.8,128.1 Q419.7,129.2 417.8,129.2 Q415.9,129.2 414.8,128.1 Q413.7,127.0 413.7,125.1 Q413.7,123.2 414.8,122.1 Q415.9,121.0 417.8,121.0 Z M427.8,124.6 Q428.4,124.6 428.7,124.4 Q429.0,124.1 429.0,123.6 Q429.0,123.1 428.7,122.8 Q428.4,122.6 427.8,122.6 L426.9,122.6 L426.9,124.6 L427.8,124.6 Z M426.9,126.0 L426.9,129.0 L424.9,129.0 L424.9,121.1 L428.0,121.1 Q429.5,121.1 430.3,121.6 Q431.0,122.2 431.0,123.3 Q431.0,124.1 430.6,124.6 Q430.2,125.1 429.5,125.3 Q429.9,125.4 430.2,125.7 Q430.6,126.1 430.9,126.8 L432.0,129.0 L429.8,129.0 L428.9,127.0 Q428.6,126.5 428.3,126.2 Q428.0,126.0 427.5,126.0 L426.9,126.0 Z M435.1,121.1 L438.4,121.1 Q439.9,121.1 440.7,121.8 Q441.5,122.5 441.5,123.7 Q441.5,124.9 440.7,125.6 Q439.9,126.3 438.4,126.3 L437.1,126.3 L437.1,129.0 L435.1,129.0 L435.1,121.1 Z M378.1,122.6 M437.1,122.6 L437.1,124.8 L438.2,124.8 Q438.8,124.8 439.1,124.5 Q439.4,124.2 439.4,123.7 Q439.4,123.2 439.1,122.9 Q438.8,122.6 438.2,122.6 L437.1,122.6 Z M451.7,128.4 Q450.9,128.8 450.1,129.0 Q449.3,129.2 448.4,129.2 Q446.4,129.2 445.3,128.1 Q444.1,127.0 444.1,125.1 Q444.1,123.2 445.3,122.1 Q446.5,121.0 448.5,121.0 Q449.3,121.0 450.0,121.1 Q450.7,121.3 451.4,121.6 L451.4,123.2 Q450.7,122.8 450.1,122.6 Q449.4,122.5 448.8,122.5 Q447.5,122.5 446.9,123.1 Q446.2,123.8 446.2,125.1 Q446.2,126.3 446.9,127.0 Q447.5,127.7 448.7,127.7 Q449.0,127.7 449.2,127.6 Q449.5,127.6 449.7,127.5 L449.7,126.0 L448.5,126.0 L448.5,124.6 L451.7,124.6 L451.7,128.4 Z" fill="#E7D3A1"/></g>
-  </g>
-</svg>
-        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 2px;">
-          <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-STEP14-LAUNCH (?v=231)</span>
-          <span id="pg-glb-status-pill" class="pill" style="color:#e7d3a1;font-size:9.5px;">Mixamo .GLB + Medieval Render</span>
-        </div>
-      </div>
-      <button id="pg-continue-btn" class="btn primary" style="padding:10px;font-size:13px;text-align:left;">
-        <div id="pg-cont-headline" style="font-weight:900;">Continue Adventure</div>
-        <div id="pg-cont-subline" style="font-size:10.5px;color:#fef9c3;opacity:0.9;">Ashenhold Basin Open World</div>
-      </button>
-      <div id="pg-name-gender-row" style="display:flex;gap:5px;flex-wrap:wrap;width:100%;min-width:0;">
-        <input id="pg-player-name" type="text" maxlength="18" placeholder="Hero Name" style="flex:1 1 118px;min-width:0;width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px;" />
-        <div style="display:flex;gap:4px;flex:1 1 104px;min-width:0;">
-          <button id="pg-gender-male-btn" class="btn primary" style="flex:1;padding:5px 6px;">Male</button>
-          <button id="pg-gender-female-btn" class="btn" style="flex:1;padding:5px 6px;">Female</button>
-        </div>
-      </div>
-      <div id="pg-hero-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-      <div id="pg-origin-box" class="slot-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
-        <strong id="pg-origin-title" style="color:#fde047;font-size:11px;">Origin Chronicle</strong>
-        <div id="pg-origin-story" style="font-size:10.5px;color:#cbd5e1;line-height:1.38;font-style:italic;"></div>
-      </div>
-    </div>
+ <!-- MIDDLE-LEFT 4-HERO PARTY LIST + SQUAD ORDER PILLS -->
+ <div id="party-frames-wrap">
+ <div id="party-frames" style="display:flex;flex-direction:column;gap:4px;"></div>
+ <div class="interactive" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;">
+ <button class="btn" data-squadorder="FOCUS_TARGET" style="padding:2px 5px;font-size:9px;">Focus</button>
+ <button class="btn" data-squadorder="STACK_CLEAR_RED" style="padding:2px 5px;font-size:9px;">Stack</button>
+ <button class="btn" data-squadorder="HOLD_ULT_TOPPLE" style="padding:2px 5px;font-size:9px;">Hold Ult</button>
+ </div>
+ </div>
 
-    <div id="pg-turntable-drag" style="touch-action:none;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12px;pointer-events:auto;cursor:grab;">
-      <div class="pill" style="background:rgba(10,10,22,0.78);color:#fde68a;">Drag Hero to Spin 3D Preview | PC / Mobile / PS5 &amp; Xbox Ready</div>
-    </div>
+ <!-- TOP-RIGHT 3-MEDALLION ADVENTURER RAIL (STEP 9A: [GEAR] [SKILLS] [TOME]) -->
+ <div id="top-right-utils">
+ <span id="undying-momentum-pill" class="pill" style="display:none;color:#fde68a;">0g Wipe Safe</span>
+ <span id="active-input-mode-pill" class="pill" style="display:none;color:#93c5fd;">Touch</span>
+ <button id="armory-open-btn" class="btn v100-tr-medallion" title="Character Stats, Gear &amp; Carry Bag [I]">&#9876; Gear <span id="gear-alert-badge" style="color:#4ade80;"></span></button>
+ <button id="skills-open-btn" class="btn v100-tr-medallion" title="Class &amp; Weapon Skills Tome [K]">&#10022; Skills <span id="skills-alert-badge" style="color:#fde047;"></span></button>
+ <button id="menu-toggle-btn" class="btn v100-tr-medallion primary" title="Adventurer's Tome (Mount, Shop, Quests, Dungeon LFG, Codex, Estates &amp; Settings)">&#128214; Tome</button>
+ <button id="mount-whistle-btn" class="btn" style="display:none;" title="Whistle Riding Horse (Lv.2+ / H)">Mount</button>
+ <button id="dungeon-toggle-btn" class="btn primary" style="display:none;">Reliquary</button>
+ <button id="estate-open-btn" class="btn" style="display:none;">Estates</button>
+ <button id="emporium-open-btn" class="btn primary" style="display:none;">Emporium</button>
+ </div>
+ <div id="combat-toast"></div>
+ <button id="upgrade-equip-toast-btn" class="interactive"></button>
+ <button id="context-action-pill" class="interactive"></button>
 
-    <div class="pg-col">
-      <div id="pg-surge-card" class="slot-row" style="flex-direction:column;align-items:stretch;border-color:#a855f7;"></div>
-      <div style="font-weight:800;font-size:11.5px;color:#fde047;">4-Letter Co-Op Room &amp; Cross-Save</div>
-      <div style="display:flex;gap:5px;">
-        <button id="pg-host-room-btn" class="btn primary" style="flex:1;">Host 4-P Room</button>
-        <input id="pg-join-code" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 6px;text-align:center;" />
-        <button id="pg-join-room-btn" class="btn">Join</button>
-      </div>
-      <div id="pg-coop-status" style="font-size:10px;color:#93c5fd;">Solo + 3 AI / Soul-Echo Companions ready.</div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button id="pg-direct-dungeon-btn" class="btn" style="flex:1;">Sunken Reliquary (Lv.5+)</button>
-        <button id="pg-open-emporium-btn" class="btn primary" style="flex:1;">Artisan Shop</button>
-      </div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button id="pg-open-settings-btn" class="btn" style="flex:1;">Settings / Cross-Save / Controls</button>
-        <button id="pg-fullscreen-btn" class="btn">Full Screen</button>
-      </div>
-      <div style="margin-top:auto;padding-top:6px;border-top:1px solid rgba(212,175,55,0.28);text-align:center;font-size:10.5px;color:#fde68a;font-weight:800;">
-        LOOKING FOR GROUP -- Everything Made by Jake and Gemini
-      </div>
-    </div>
-  </div>
+ <!-- PLAYER VITALS -->
+ <div id="player-vitals-card">
+ <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+ <span id="player-lv-label">Lv.1 Vanguard</span>
+ <span id="gold-readout" style="color:#fde047;">25g</span>
+ </div>
+ <div class="bar-track" style="height:10px;"><div id="player-hp-fill" class="bar-fill" style="width:100%;background:var(--hp-red);"></div></div>
+ <div id="player-hp-text" style="font-size:9.5px;color:#fecaca;">3200 / 3200 HP</div>
+ <div class="bar-track" style="height:8px;"><div id="player-res-fill" class="bar-fill" style="width:100%;background:var(--stam-green);"></div></div>
+ <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#cbd5e1;">
+ <span id="player-res-type-lbl">STAMINA</span>
+ <span id="player-res-text">100 / 100</span>
+ </div>
+ <div class="bar-track" style="height:4px;"><div id="player-xp-fill" class="bar-fill" style="width:0%;background:#c084fc;"></div></div>
+ <div id="player-cast-bar" style="display:none;font-size:9.5px;color:#fde047;margin-top:2px;font-weight:800;"></div>
+ <div id="player-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;font-size:10px;"></div>
+ </div>
 
-  <!-- LIVE IN-GAME HUD -->
-  <div id="hud-root">
-    <div id="compass-ribbon"><span id="compass-track-inner">N -- Ashenhold Basin Open World</span></div>
-    <div id="focused-quest-pill">Main Quest: Road to Ashenhold -- Speak to Watch-Captain Vane</div>
+ <!-- MOBILE LEFT JOYSTICK -->
+ <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
-    <!-- TOP-LEFT BOSS / TARGET FRAME -->
-    <div id="boss-hud" class="interactive">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <strong id="boss-name-text" style="font-size:12px;color:#fecaca;">Target</strong>
-        <span id="boss-hp-pct" style="font-size:10.5px;color:#fde047;font-weight:800;">100%</span>
-      </div>
-      <div class="bar-track"><div id="boss-hp-fill" class="bar-fill" style="width:100%;background:linear-gradient(90deg,#dc2626,#ef4444);"></div></div>
-      <div id="boss-posture-wrap" class="bar-track" style="height:6px;"><div id="boss-posture-fill" class="bar-fill" style="width:0%;background:#facc15;"></div></div>
-      <div id="boss-cast-bar" style="display:none;margin-top:4px;font-size:10px;color:#fef08a;font-weight:800;"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-        <div id="boss-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;font-size:10px;"></div>
-        <button id="boss-hardlock-btn" class="btn" style="padding:2px 6px;font-size:9.5px;">Lock</button>
-      </div>
-    </div>
+ <!-- COMBAT ACTION CLUSTER (ADAPTS AUTOMATICALLY TO DESKTOP HORIZONTAL BAR!) -->
+ <button id="defensive-btn" class="interactive"><div id="def-label">BLOCK</div></button>
+ <button id="primary-action-btn" class="interactive"><div id="prim-label">ATK</div><div id="combo-pip-readout" style="font-size:9px;color:#fde047;">1-2-3</div></button>
+ <button id="tera-chain-btn" class="interactive">CHAIN: <span id="tera-chain-name"></span></button>
 
-    <!-- MIDDLE-LEFT 4-HERO PARTY LIST + SQUAD ORDER PILLS -->
-    <div id="party-frames-wrap">
-      <div id="party-frames" style="display:flex;flex-direction:column;gap:4px;"></div>
-      <div class="interactive" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;">
-        <button class="btn" data-squadorder="FOCUS_TARGET" style="padding:2px 5px;font-size:9px;">Focus</button>
-        <button class="btn" data-squadorder="STACK_CLEAR_RED" style="padding:2px 5px;font-size:9px;">Stack</button>
-        <button class="btn" data-squadorder="HOLD_ULT_TOPPLE" style="padding:2px 5px;font-size:9px;">Hold Ult</button>
-      </div>
-    </div>
+ <div id="right-vertical-skill-rail">
+ <div id="skill-buttons-container">
+ <button class="skill-btn" data-slot="0"><span class="sk-lbl">1</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="1"><span class="sk-lbl">2</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="2"><span class="sk-lbl">3</span><div class="sk-cd"></div></button>
+ <button class="skill-btn" data-slot="3"><span class="sk-lbl">4</span><div class="sk-cd"></div></button>
+ <button class="skill-btn ult" data-slot="4"><span class="sk-lbl">ULT</span><div class="sk-cd"></div></button>
+ </div>
+ <button id="bar-swap-btn" class="btn primary" style="width:52px;padding:5px 2px;font-size:9.5px;">CLASS</button>
+ </div>
+ </div>
 
-    <!-- TOP-RIGHT 3-MEDALLION ADVENTURER RAIL (STEP 9A: [GEAR] [SKILLS] [TOME]) -->
-    <div id="top-right-utils">
-      <span id="undying-momentum-pill" class="pill" style="display:none;color:#fde68a;">0g Wipe Safe</span>
-      <span id="active-input-mode-pill" class="pill" style="display:none;color:#93c5fd;">Touch</span>
-      <button id="armory-open-btn" class="btn v100-tr-medallion" title="Character Stats, Gear &amp; Carry Bag [I]">&#9876; Gear <span id="gear-alert-badge" style="color:#4ade80;"></span></button>
-      <button id="skills-open-btn" class="btn v100-tr-medallion" title="Class &amp; Weapon Skills Tome [K]">&#10022; Skills <span id="skills-alert-badge" style="color:#fde047;"></span></button>
-      <button id="menu-toggle-btn" class="btn v100-tr-medallion primary" title="Adventurer's Tome (Mount, Shop, Quests, Dungeon LFG, Codex, Estates &amp; Settings)">&#128214; Tome</button>
-      <button id="mount-whistle-btn" class="btn" style="display:none;" title="Whistle Riding Horse (Lv.2+ / H)">Mount</button>
-      <button id="dungeon-toggle-btn" class="btn primary" style="display:none;">Reliquary</button>
-      <button id="estate-open-btn" class="btn" style="display:none;">Estates</button>
-      <button id="emporium-open-btn" class="btn primary" style="display:none;">Emporium</button>
-    </div>
-    <div id="combat-toast"></div>
-    <button id="upgrade-equip-toast-btn" class="interactive"></button>
-    <button id="context-action-pill" class="interactive"></button>
+ <!-- START / HAMBURGER DRAWER -->
+ <div id="hud-menu-drawer">
+ <div style="font-weight:900;color:#fde047;font-size:12px;">Six Lands Command Menu</div>
+ <button id="furn-edit-toggle-btn" class="btn primary">38-Deg 3D Furniture Studio</button>
+ <button id="drawer-emporium-btn" class="btn">Sovereign Artisan Emporium</button>
+ <button id="drawer-estates-btn" class="btn">Regional Charter 3-Wing Estates</button>
+ <button id="lobby-open-btn" class="btn">Co-Op Room &amp; Party Text Chat</button>
+ <button id="spar-duel-btn" class="btn">Friendly 1v1 Spar / Cleric Trial</button>
+ <button id="bestiary-open-btn" class="btn">3D Monster Chronicle Bestiary</button>
+ <button id="settings-open-btn" class="btn">Settings / Map / Feedback / Cloud</button>
+ <button id="unstick-hero-btn" class="btn">Unstick Hero</button>
+ <button id="return-title-btn" class="btn">Return to Hero Turntable</button>
+ </div>
 
-    <!-- PLAYER VITALS -->
-    <div id="player-vitals-card">
-      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
-        <span id="player-lv-label">Lv.1 Vanguard</span>
-        <span id="gold-readout" style="color:#fde047;">25g</span>
-      </div>
-      <div class="bar-track" style="height:10px;"><div id="player-hp-fill" class="bar-fill" style="width:100%;background:var(--hp-red);"></div></div>
-      <div id="player-hp-text" style="font-size:9.5px;color:#fecaca;">3200 / 3200 HP</div>
-      <div class="bar-track" style="height:8px;"><div id="player-res-fill" class="bar-fill" style="width:100%;background:var(--stam-green);"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:9.5px;color:#cbd5e1;">
-        <span id="player-res-type-lbl">STAMINA</span>
-        <span id="player-res-text">100 / 100</span>
-      </div>
-      <div class="bar-track" style="height:4px;"><div id="player-xp-fill" class="bar-fill" style="width:0%;background:#c084fc;"></div></div>
-      <div id="player-cast-bar" style="display:none;font-size:9.5px;color:#fde047;margin-top:2px;font-weight:800;"></div>
-      <div id="player-status-strip" style="display:flex;gap:3px;flex-wrap:wrap;margin-top:2px;font-size:10px;"></div>
-    </div>
+ <!-- 3D GEAR, STACKED SIX LANDS MATERIALS, UNIFIED FORGE & PRIMARY ESTATE HOUSE VAULT DRAWER -->
+ <div id="gear-drawer">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:13px;">3D Relic Armory, Forge &amp; House Vault</strong>
+ <button id="gd-close-btn" class="btn">Close</button>
+ </div>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button id="gd-save-l1-btn" class="btn">Save L1</button>
+ <button id="gd-load-l1-btn" class="btn primary">Load L1</button>
+ <button id="gd-save-l2-btn" class="btn">Save L2</button>
+ <button id="gd-load-l2-btn" class="btn primary">Load L2</button>
+ <button id="gd-autosalvage-btn" class="btn" style="margin-left:auto;">Auto-Salvage Unmarked</button>
+ </div>
+ <div style="font-size:11px;font-weight:800;color:#93c5fd;">Six Lands Materials &amp; Gold Supplies (Stacked xN)</div>
+ <div id="gd-resource-tiles" class="res-tile-grid"></div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button id="gd-buy-meal-btn" class="btn" style="flex:1;font-size:10px;">Tavern Meal (150g: +8% Buff)</button>
+ <button id="gd-buy-crate-btn" class="btn" style="flex:1;font-size:10px;">Supply Crate (450g: +Bell-Iron/Ash)</button>
+ </div>
+ <div id="gd-inspector-card" class="relic-inspector-card"></div>
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="font-size:11.5px;color:#fde047;">Equipped Relics &amp; 5-Pip Set Tracker</strong>
+ <span id="gd-set-count" style="font-size:10.5px;color:#86efac;">0/5 Set</span>
+ </div>
+ <div id="gd-equipped-slots" style="display:flex;flex-direction:column;gap:4px;"></div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:11px;">Unified Set-Forge &amp; City Biome Anvil</strong>
+ <select id="gd-city-biome-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;font-size:10px;padding:2px 4px;">
+ <option value="CITY_01_ASHENHOLD">Ashenhold (Bell-Bronze)</option>
+ <option value="CITY_02_QADIRA">Qadira (Smoked-Copper Fire / Oasis)</option>
+ <option value="CITY_03_KURGAN_RING">Kurgan Ring (Storm Ward-Salt)</option>
+ <option value="CITY_04_REEDHAVEN">Reedhaven (Songsmith Living-Iron)</option>
+ <option value="CITY_05_FROSTBRIDGE">Frostbridge (Glacial Rime-Steel)</option>
+ <option value="CITY_06_THALASSA">Thalassa (Tidal Corsair-Bronze)</option>
+ </select>
+ </div>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <select id="gd-forge-tier-select" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;font-size:10px;padding:3px;">
+ <option value="OVERLAND">Tier 1: Overland Utility</option>
+ <option value="DUNGEON" selected>Tier 2: Dungeon Combat</option>
+ <option value="GRAND_TRIAL">Tier 3: Grand Trial (3pc Slayer/Aegis!)</option>
+ </select>
+ <button id="gd-forge-armor-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Missing Armor</button>
+ <button id="gd-forge-wpn-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Class Weapon</button>
+ </div>
+ </div>
+ <div style="display:flex;gap:5px;">
+ <button id="gd-tab-bag-btn" class="btn primary" style="flex:1;">Unlimited Carry Bag (<span id="bag-count-readout">0</span>)</button>
+ <button id="gd-tab-vault-btn" class="btn" style="flex:1;">Primary House Vault (<span id="vault-count-readout">0</span>)</button>
+ </div>
+ <div id="gd-bag-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ </div>
 
-    <!-- MOBILE LEFT JOYSTICK -->
-    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+ <!-- 38-DEG ADVANCED 3D FURNITURE STUDIO BAR -->
+ <div id="furniture-studio-bar">
+ <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+ <span id="furn-zone-cap-pill" class="pill" style="color:#86efac;">0/60 Props</span>
+ <span id="furn-schmeckle-pill" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ <button id="furn-rot-left-btn" class="btn">-45 deg</button>
+ <button id="furn-rot-fine-btn" class="btn">+5 deg</button>
+ <button id="furn-rot-right-btn" class="btn">+15 deg</button>
+ <button id="furn-adv-toggle-btn" class="btn">Adv: OFF</button>
+ <button id="furn-undo-btn" class="btn">Undo</button>
+ <button id="furn-placed-list-btn" class="btn">Placed List</button>
+ <button id="furn-open-emporium-btn" class="btn primary">Artisan Shop</button>
+ <button id="furn-commission-preview-btn" class="btn primary" style="display:none;">Commission Preview</button>
+ <button id="furn-store-btn" class="btn">Store</button>
+ <button id="furn-done-btn" class="btn primary">Done</button>
+ </div>
+ <div id="furn-advanced-subbar" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;">
+ <button id="furn-y-down-btn" class="btn">Y -0.2m</button>
+ <button id="furn-y-up-btn" class="btn">Y +0.2m</button>
+ <button id="furn-scale-down-btn" class="btn">Scale -</button>
+ <button id="furn-scale-up-btn" class="btn">Scale +</button>
+ <button id="furn-set-parent-btn" class="btn">Set Parent</button>
+ <button id="furn-link-child-btn" class="btn">Link Child</button>
+ <span style="font-size:10px;color:#cbd5e1;">Dyes:</span>
+ <button class="btn" data-furndye="DEFAULT" style="padding:2px 5px;font-size:9.5px;">Orig</button>
+ <button class="btn" data-furndye="ASHENHOLD_ROYAL" style="padding:2px 5px;font-size:9.5px;border-color:#2563eb;">Royal</button>
+ <button class="btn" data-furndye="QADIRAN_SAFFRON" style="padding:2px 5px;font-size:9.5px;border-color:#d97706;">Saffron</button>
+ <button class="btn" data-furndye="SILVERWOOD_EMERALD" style="padding:2px 5px;font-size:9.5px;border-color:#10b981;">Emerald</button>
+ <button class="btn" data-furndye="PALE_CHOIR_VIOLET" style="padding:2px 5px;font-size:9.5px;border-color:#9333ea;">Choir</button>
+ <button class="btn" data-furndye="FROSTBRIDGE_GLACIAL" style="padding:2px 5px;font-size:9.5px;border-color:#7dd3fc;">Glacial</button>
+ <span style="font-size:10px;color:#cbd5e1;">Sky:</span>
+ <button class="btn" data-skymood="SUNLIT_NOON" style="padding:2px 5px;font-size:9.5px;">Noon</button>
+ <button class="btn" data-skymood="GOLDEN_SUNSET" style="padding:2px 5px;font-size:9.5px;">Sunset</button>
+ <button class="btn" data-skymood="STARLIT_SOLSTICE_NIGHT" style="padding:2px 5px;font-size:9.5px;">Starlit Night</button>
+ <button class="btn" data-skymood="PALE_CHOIR_TWILIGHT" style="padding:2px 5px;font-size:9.5px;">Twilight</button>
+ <button id="furn-save-bp1-btn" class="btn" style="font-size:9.5px;">Save Everyday</button>
+ <button id="furn-load-bp1-btn" class="btn" style="font-size:9.5px;">Load Everyday</button>
+ <button id="furn-save-bp2-btn" class="btn" style="font-size:9.5px;">Save Festival</button>
+ <button id="furn-load-bp2-btn" class="btn" style="font-size:9.5px;">Load Festival</button>
+ </div>
+ <div id="furn-retrieval-drawer" style="display:none;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto;">
+ <div id="furn-retrieval-list" style="display:flex;flex-direction:column;gap:3px;"></div>
+ </div>
+ <div id="furn-status-lbl" style="font-size:10px;color:#fde68a;">Drag any 3D prop on the floor to move.</div>
+ </div>
 
-    <!-- COMBAT ACTION CLUSTER (ADAPTS AUTOMATICALLY TO DESKTOP HORIZONTAL BAR!) -->
-    <button id="defensive-btn" class="interactive"><div id="def-label">BLOCK</div></button>
-    <button id="primary-action-btn" class="interactive"><div id="prim-label">ATK</div><div id="combo-pip-readout" style="font-size:9px;color:#fde047;">1-2-3</div></button>
-    <button id="tera-chain-btn" class="interactive">CHAIN: <span id="tera-chain-name"></span></button>
+ <!-- SOVEREIGN ARTISAN EMPORIUM & CHARTER TREASURY MODAL -->
+ <div id="emporium-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+ <strong style="color:#fde047;font-size:15px;">Sovereign Artisan Emporium (Cosmetic Housing Only -- Zero P2W)</strong>
+ <span id="emp-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ <button class="btn" data-closemodal="emporium-modal">Close</button>
+ </div>
+ <div id="emp-sale-banner" style="padding:7px 10px;border-radius:8px;border:1px solid #facc15;font-size:11.5px;font-weight:900;color:#fef08a;text-align:center;"></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button class="btn primary" data-emptab="emp-pane-catalog">3D Furnishings &amp; 5 Combo Bundles</button>
+ <button class="btn" data-emptab="emp-pane-treasury">Open Charter Treasury &amp; Redeem Writ</button>
+ </div>
+ <div id="emp-pane-catalog" style="display:flex;flex-direction:column;gap:8px;">
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button class="btn primary" data-empcat="ALL">All</button>
+ <button class="btn" data-empcat="BUNDLES">5 Curated Combos</button>
+ <button class="btn" data-empcat="SOLSTICE">Rime-Bell Solstice</button>
+ <button class="btn" data-empcat="INTERACTIVE">Interactive Living Props</button>
+ <button class="btn" data-empcat="EARNABLE">Guild Tally Workshop (Free)</button>
+ </div>
+ <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+ <input id="emp-gift-recipient" type="text" placeholder="Optional Friend Name for Gift Wrap" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;" />
+ <input id="emp-wrapped-gift-box" type="text" readonly style="display:none;flex:1;background:#0f172a;color:#4ade80;border:1px solid #4ade80;border-radius:6px;padding:4px 8px;font-size:10.5px;" />
+ </div>
+ <div id="emp-catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
+ </div>
+ <div id="emp-pane-treasury" style="display:none;flex-direction:column;gap:8px;">
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#facc15;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Step 1: Choose Schmeckle Charter Pack (100 Schmeckles = $1 Base)</strong>
+ <span id="treasury-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;">
+ <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -&gt; 500 Schmeckles (Starter)</button>
+ <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -&gt; 1,150 Schmeckles (+15%)</button>
+ <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -&gt; 2,400 Schmeckles (+20%)</button>
+ <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -&gt; 5,000 Schmeckles (+25% Best)</button>
+ </div>
+ <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
+ <input id="treasury-is-gift-chk" type="checkbox" /> Sending this Charter Pack as a Gift for a Friend?
+ <input id="treasury-gift-friend-name" type="text" placeholder="Friend's Hero Name" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:3px 6px;font-size:11px;" />
+ </label>
+ <div style="font-size:10.5px;color:#93c5fd;">Step 2: Auto-Copied Note (Paste into PayPal note &amp; choose <strong>Friends and Family</strong> so zero fees are lost):</div>
+ <input id="treasury-auto-note-box" type="text" readonly style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:11px;" />
+ <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -&gt; 500 Schmeckles)</button>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+ <strong style="color:#86efac;">Step 3: Unseal Signed Charter Writ (WRIT.), Friend Gift (GIFT.) or Flash Sale (SALE.)</strong>
+ <div style="display:flex;gap:6px;">
+ <input id="treasury-writ-input" type="text" placeholder="Paste WRIT.... / GIFT.... / SALE.... code here" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:11.5px;" />
+ <button id="treasury-redeem-writ-btn" class="btn primary">Unseal Writ</button>
+ </div>
+ <div id="treasury-writ-msg" style="font-size:11px;color:#cbd5e1;"></div>
+ </div>
+ </div>
+ </div>
+ </div>
 
-    <div id="right-vertical-skill-rail">
-      <div id="skill-buttons-container">
-        <button class="skill-btn" data-slot="0"><span class="sk-lbl">1</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="1"><span class="sk-lbl">2</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="2"><span class="sk-lbl">3</span><div class="sk-cd"></div></button>
-        <button class="skill-btn" data-slot="3"><span class="sk-lbl">4</span><div class="sk-cd"></div></button>
-        <button class="skill-btn ult" data-slot="4"><span class="sk-lbl">ULT</span><div class="sk-cd"></div></button>
-      </div>
-      <button id="bar-swap-btn" class="btn primary" style="width:52px;padding:5px 2px;font-size:9.5px;">CLASS</button>
-    </div>
-  </div>
+ <!-- REGIONAL CHARTER 3-WING ESTATES MODAL -->
+ <div id="estate-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;font-size:14px;">Six Lands 3-Wing Regional Charter Estates (+100 Housewarming Schmeckles!)</strong>
+ <div style="display:flex;gap:6px;">
+ <button id="estate-open-emporium-btn" class="btn primary">Artisan Shop</button>
+ <button class="btn" data-closemodal="estate-modal">Close</button>
+ </div>
+ </div>
+ <div id="estate-writ-status" style="font-size:11px;color:#93c5fd;"></div>
+ <div id="estate-charter-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+ </div>
+ </div>
 
-  <!-- START / HAMBURGER DRAWER -->
-  <div id="hud-menu-drawer">
-    <div style="font-weight:900;color:#fde047;font-size:12px;">Six Lands Command Menu</div>
-    <button id="furn-edit-toggle-btn" class="btn primary">38-Deg 3D Furniture Studio</button>
-    <button id="drawer-emporium-btn" class="btn">Sovereign Artisan Emporium</button>
-    <button id="drawer-estates-btn" class="btn">Regional Charter 3-Wing Estates</button>
-    <button id="lobby-open-btn" class="btn">Co-Op Room &amp; Party Text Chat</button>
-    <button id="spar-duel-btn" class="btn">Friendly 1v1 Spar / Cleric Trial</button>
-    <button id="bestiary-open-btn" class="btn">3D Monster Chronicle Bestiary</button>
-    <button id="settings-open-btn" class="btn">Settings / Map / Feedback / Cloud</button>
-    <button id="unstick-hero-btn" class="btn">Unstick Hero</button>
-    <button id="return-title-btn" class="btn">Return to Hero Turntable</button>
-  </div>
+ <!-- ESTATE GUEST LEDGER & VISITOR COMMENDATION MODAL -->
+ <div id="guest-ledger-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:520px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Charter Estate Guest Ledger &amp; Prestige</strong>
+ <button class="btn" data-closemodal="guest-ledger-modal">Close</button>
+ </div>
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <span id="estate-commend-count" style="color:#fde047;font-weight:800;font-size:12px;"></span>
+ <button id="estate-commend-btn" class="btn primary">Commend Estate</button>
+ </div>
+ <div id="guest-ledger-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
+ <div style="display:flex;gap:6px;">
+ <input id="guest-ledger-input" type="text" maxlength="110" placeholder="Sign a 1-line commendation..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="guest-ledger-sign-btn" class="btn primary">Inscribe</button>
+ </div>
+ </div>
+ </div>
 
-  <!-- 3D GEAR, STACKED SIX LANDS MATERIALS, UNIFIED FORGE & PRIMARY ESTATE HOUSE VAULT DRAWER -->
-  <div id="gear-drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="color:#fde047;font-size:13px;">3D Relic Armory, Forge &amp; House Vault</strong>
-      <button id="gd-close-btn" class="btn">Close</button>
-    </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;">
-      <button id="gd-save-l1-btn" class="btn">Save L1</button>
-      <button id="gd-load-l1-btn" class="btn primary">Load L1</button>
-      <button id="gd-save-l2-btn" class="btn">Save L2</button>
-      <button id="gd-load-l2-btn" class="btn primary">Load L2</button>
-      <button id="gd-autosalvage-btn" class="btn" style="margin-left:auto;">Auto-Salvage Unmarked</button>
-    </div>
-    <!-- STACKED xN SIX LANDS RESOURCE TILES + MEANINGFUL GOLD SINKS (DEC-099) -->
-    <div style="font-size:11px;font-weight:800;color:#93c5fd;">Six Lands Materials &amp; Gold Supplies (Stacked xN)</div>
-    <div id="gd-resource-tiles" class="res-tile-grid"></div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap;">
-      <button id="gd-buy-meal-btn" class="btn" style="flex:1;font-size:10px;">Tavern Meal (150g: +8% Buff)</button>
-      <button id="gd-buy-crate-btn" class="btn" style="flex:1;font-size:10px;">Supply Crate (450g: +Bell-Iron/Ash)</button>
-    </div>
+ <!-- ABILITY BOOK, ATTRIBUTES, MILESTONES & LV.50 ASTRAL CONSTELLATIONS MODAL -->
+ <div id="skills-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <strong style="color:#fde047;font-size:14px;">Looking for Group Ability Tome, Morphs &amp; Astral Constellations</strong>
+ <span id="ab-sp-readout" class="pill" style="color:#86efac;">0 Skill Pts</span>
+ <button id="shrine-respec-btn" class="btn">Free Shrine Respec (0g)</button>
+ <button class="btn" data-closemodal="skills-modal">Close</button>
+ </div>
+ <div id="ab-attributes-bar" class="slot-row" style="flex-wrap:wrap;"></div>
+ <div id="ab-milestones-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+ <div id="astral-constellation-box" class="slot-row" style="flex-wrap:wrap;display:none;"></div>
+ <div id="ab-bar-slots-box" class="slot-row" style="flex-wrap:wrap;"></div>
+ <div id="ab-skill-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:7px;"></div>
+ </div>
+ </div>
 
-    <!-- MODERN RELIC INSPECTOR CARD (DEC-096..098) -->
-    <div id="gd-inspector-card" class="relic-inspector-card"></div>
+ <!-- CO-OP ROOM & PARTY CHAT MODAL -->
+ <div id="lobby-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:600px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">4-Player / 8-Hero Co-Op Room &amp; Party Chat</strong>
+ <button class="btn" data-closemodal="lobby-modal">Close</button>
+ </div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <input id="relay-url-input" type="text" value="ws://localhost:8787" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;" />
+ <button id="create-room-btn" class="btn primary">Host Room</button>
+ <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;text-align:center;" />
+ <button id="join-room-btn" class="btn">Join</button>
+ </div>
+ <div id="net-status-readout" style="font-size:11px;color:#93c5fd;"></div>
+ <div id="lobby-slots-list" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"></div>
+ <div id="lobby-chat-log" style="height:130px;overflow-y:auto;background:#090814;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;"></div>
+ <div style="display:flex;gap:5px;">
+ <input id="lobby-chat-input" type="text" maxlength="160" placeholder="Send party message..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="lobby-chat-send-btn" class="btn primary">Send</button>
+ </div>
+ </div>
+ </div>
 
-    <!-- EQUIPPED 6 SLOTS -->
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:11.5px;color:#fde047;">Equipped Relics &amp; 5-Pip Set Tracker</strong>
-      <span id="gd-set-count" style="font-size:10.5px;color:#86efac;">0/5 Set</span>
-    </div>
-    <div id="gd-equipped-slots" style="display:flex;flex-direction:column;gap:4px;"></div>
+ <!-- 3D CHRONICLE BESTIARY MODAL -->
+ <div id="bestiary-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Monster Bestiary -- Six Lands Creatures, Bosses &amp; Progressive +3% Mastery</strong>
+ <button class="btn" data-closemodal="bestiary-modal">Close</button>
+ </div>
+ <div id="bestiary-codex-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
+ </div>
+ </div>
 
-    <!-- SET-FORGE (OVERLAND / DUNGEON / GRAND TRIAL + CITY BIOME SELECTOR) -->
-    <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;font-size:11px;">Unified Set-Forge &amp; City Biome Anvil</strong>
-        <select id="gd-city-biome-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;font-size:10px;padding:2px 4px;">
-          <option value="CITY_01_ASHENHOLD">Ashenhold (Bell-Bronze)</option>
-          <option value="CITY_02_QADIRA">Qadira (Smoked-Copper Fire / Oasis)</option>
-          <option value="CITY_03_KURGAN_RING">Kurgan Ring (Storm Ward-Salt)</option>
-          <option value="CITY_04_REEDHAVEN">Reedhaven (Songsmith Living-Iron)</option>
-          <option value="CITY_05_FROSTBRIDGE">Frostbridge (Glacial Rime-Steel)</option>
-          <option value="CITY_06_THALASSA">Thalassa (Tidal Corsair-Bronze)</option>
-        </select>
-      </div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;">
-        <select id="gd-forge-tier-select" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;font-size:10px;padding:3px;">
-          <option value="OVERLAND">Tier 1: Overland Utility</option>
-          <option value="DUNGEON" selected>Tier 2: Dungeon Combat</option>
-          <option value="GRAND_TRIAL">Tier 3: Grand Trial (3pc Slayer/Aegis!)</option>
-        </select>
-        <button id="gd-forge-armor-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Missing Armor</button>
-        <button id="gd-forge-wpn-btn" class="btn primary" style="flex:1;font-size:10px;">Forge Class Weapon</button>
-      </div>
-    </div>
+ <!-- UNIFIED SETTINGS SUITE -->
+ <div id="settings-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <strong style="color:#fde047;font-size:14px;">Settings, Six Lands Atlas, Controls, Feedback &amp; Cross-Save</strong>
+ <button class="btn" data-closemodal="settings-modal">Close</button>
+ </div>
+ <div id="daily-charter-card" class="slot-row" style="border-color:#facc15;"></div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <button class="btn primary" data-settab="set-pane-map">World Map &amp; Veteran</button>
+ <button class="btn" data-settab="set-pane-controls">PC &amp; PS5/Xbox Controls</button>
+ <button class="btn" data-settab="set-pane-av">Video &amp; Seasonal DSP Audio</button>
+ <button class="btn" data-settab="set-pane-cloud">Phone &lt;-&gt; PC Cross-Save</button>
+ <button class="btn" data-settab="set-pane-feedback">Send Feedback</button>
+ <button class="btn" data-settab="set-pane-credits">Emblems &amp; Credits</button>
+ </div>
+ <div id="set-pane-map" style="display:flex;flex-direction:column;gap:7px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+ <span id="atlas-you-are-here-pill" class="pill" style="color:#fde047;">Region: Ashenhold Basin</span>
+ <div style="display:flex;gap:4px;align-items:center;">
+ <span style="font-size:10.5px;color:#cbd5e1;">Lv.50 Veteran Oath-Seal:</span>
+ <select id="veteran-tier-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:3px;">
+ <option value="0">Normal (Tier 0)</option>
+ <option value="1">Veteran +1</option>
+ <option value="2">Veteran +2</option>
+ <option value="3">Veteran +3</option>
+ <option value="4">Veteran +4</option>
+ <option value="5">Veteran +5 (Apex)</option>
+ </select>
+ </div>
+ </div>
+ <div id="atlas-region-detail" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
+ </div>
+ <div id="set-pane-controls" style="display:none;flex-direction:column;gap:8px;">
+ <div class="slot-row" style="flex-wrap:wrap;">
+ <span>Adaptive HUD Layout (Auto hides thumbstick on PC/Controller):</span>
+ <div style="display:flex;gap:4px;">
+ <button class="btn primary" data-hudmode="AUTO">Auto-Detect</button>
+ <button class="btn" data-hudmode="PC_KBM">PC Horizontal Bar</button>
+ <button class="btn" data-hudmode="GAMEPAD_PS5">Controller Bar</button>
+ <button class="btn" data-hudmode="TOUCH">Mobile Thumb HUD</button>
+ </div>
+ </div>
+ <div class="slot-row" style="flex-wrap:wrap;">
+ <span>PS5 DualSense / Xbox Controller Preset &amp; Icons:</span>
+ <div style="display:flex;gap:4px;flex-wrap:wrap;">
+ <button class="btn primary" data-gppreset="PRESET_A_ESO">Preset A (ESO: L1+R1 Ult / D-Left Swap)</button>
+ <button class="btn" data-gppreset="PRESET_B_BUMPER">Preset B (R1 Ult / L1 Swap)</button>
+ <button class="btn primary" data-glyphmode="AUTO">Glyphs: Auto</button>
+ <button class="btn" data-glyphmode="PS5">PS5</button>
+ <button class="btn" data-glyphmode="XBOX">Xbox</button>
+ </div>
+ </div>
+ <div id="gamepad-wake-pill" class="slot-row" style="color:#93c5fd;font-size:10.5px;">
+ Controller Diagram: Left Stick Move | Right Stick Camera (R3 Hard-Lock) | R2/RT Attack | L2/LT Block or Dodge | D-Up Mount | Press any controller button to wake browser Gamepad API.
+ </div>
+ <div style="font-size:11px;font-weight:800;color:#fde047;">PC Action-MMO Controls (Double-click 3D canvas for Mouse Action-Cam; LMB Attack, RMB Block/Dodge, WASD Move; Click below to rebind):</div>
+ <div id="pc-keybind-table" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px;"></div>
+ </div>
+ <div id="set-pane-av" style="display:none;flex-direction:column;gap:7px;">
+ <div id="settings-audio-slot"></div>
+ <div class="slot-row"><span>Level-Up Resonance Fanfare</span><button id="epic-synth-toggle-btn" class="btn primary">FIRST-BELL RESONANCE</button></div>
+ <div class="slot-row"><span>Calendar Seasonal WebAudio DSP Filter (Solstice Chimes / Pale Choir Vault)</span><button id="audio-filter-toggle-btn" class="btn primary">AUTO SEASONAL DSP</button></div>
+ <div class="slot-row"><span>Six Lands Calendar 3D Festival Decor</span>
+ <select id="seasonal-theme-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:4px;">
+ <option value="AUTO">Auto Calendar</option>
+ <option value="WINTER_VEIL_FROSTLIGHT">The Rime-Bell Solstice (Dec 1-29)</option>
+ <option value="HALLOWS_EVE_SHADOWHARVEST">Vigil of the Pale Choir (Oct 10-Nov 6)</option>
+ <option value="NEW_YEAR_ASTRAL_JUBILEE">Astral Conjunction Jubilee</option>
+ <option value="OFF">Standard Sunlit Season</option>
+ </select>
+ </div>
+ <div class="slot-row"><span>Dynamic Out-of-Combat ~30% HUD Auto-Fade</span><button id="ooc-fade-toggle-btn" class="btn primary">ON (30% OOC)</button></div>
+ <div class="slot-row"><span>Enemy Health Bar Display</span><button id="enemy-hp-mode-btn" class="btn">BAR</button></div>
+ <div class="slot-row"><span>Adventurer's Primer Tutorial</span><button id="reset-tutorial-btn" class="btn">Replay Tutorial</button></div>
+ </div>
+ <div id="set-pane-cloud" style="display:none;flex-direction:column;gap:7px;">
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#38bdf8;">
+ <strong style="color:#7dd3fc;">Seamless Phone &lt;-&gt; PC Cloud Cross-Save (LFG2Z Deflate Compressed)</strong>
+ <div style="font-size:10.5px;color:#cbd5e1;">Link your Rescue Tag + a 4-Digit Personal Sync PIN once on your PC and once on your Phone. Saves your exact x/z coordinates, level, Unlimited Bag, House Vault &amp; Schmeckles! (Forgot PIN? Ask Jake to set RESET in the Cloud Vault.)</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <input id="cloud-tag-input" type="text" placeholder="Rescue Tag (e.g. WOLF-4821)" style="flex:1;background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:6px 8px;text-transform:uppercase;" />
+ <input id="cloud-pin-input" type="password" maxlength="8" placeholder="4-Digit Sync PIN" style="width:140px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;" />
+ <button id="cloud-push-btn" class="btn primary">Push Save to Cloud</button>
+ <button id="cloud-pull-btn" class="btn">Pull Save from Cloud</button>
+ </div>
+ <div id="cloud-sync-status-msg" style="font-size:11px;color:#86efac;"></div>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong>Manual Offline Backup Code (Accepts LFG2Z, LFG2 &amp; LFG1)</strong>
+ <span id="rescue-tag-readout" class="pill" style="color:#fde047;"></span>
+ </div>
+ <textarea id="save-code-box" rows="2" placeholder="Export or paste LFG2Z / LFG2 save code..." style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;font-size:10px;"></textarea>
+ <div style="display:flex;gap:6px;">
+ <button id="export-save-btn" class="btn primary">Export Compressed LFG2Z</button>
+ <button id="import-save-btn" class="btn">Import Save Code</button>
+ <button id="reset-save-btn" class="btn" style="margin-left:auto;border-color:#ef4444;color:#fca5a5;">Reset Fresh Lv.1</button>
+ </div>
+ <div id="save-status-msg" style="font-size:10.5px;color:#93c5fd;"></div>
+ </div>
+ </div>
+ <div id="set-pane-feedback" style="display:none;flex-direction:column;gap:7px;">
+ <strong style="color:#fde047;font-size:12.5px;">Player Feedback -&gt; Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
+ <textarea id="fb-liked-box" rows="2" placeholder="1. What did you like most? (Combat feel, classes, housing, music...)" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <textarea id="fb-disliked-box" rows="2" placeholder="2. What didn't feel good or any bugs you noticed?" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <textarea id="fb-suggest-box" rows="2" placeholder="3. Suggested improvements or furnishings/skills you'd love to see:" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <span id="fb-status-msg" style="font-size:11px;color:#93c5fd;">Auto-tags your Hero, Class/Level &amp; Input Device.</span>
+ <button id="fb-submit-btn" class="btn primary">Submit Feedback</button>
+ </div>
+ </div>
+ <div id="set-pane-credits" style="display:none;flex-direction:column;gap:8px;">
+ <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
+ <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
+ <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
+ <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0-Step14-Launch (?v=233) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
+ </div>
+ </div>
+ </div>
+ </div>
 
-    <!-- UNLIMITED CARRY BAG vs PRIMARY ESTATE HOUSE VAULT TABS (DEC-100) -->
-    <div style="display:flex;gap:5px;">
-      <button id="gd-tab-bag-btn" class="btn primary" style="flex:1;">Unlimited Carry Bag (<span id="bag-count-readout">0</span>)</button>
-      <button id="gd-tab-vault-btn" class="btn" style="flex:1;">Primary House Vault (<span id="vault-count-readout">0</span>)</button>
-    </div>
-    <div id="gd-bag-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-  </div>
+ <!-- STEALTH CREATOR-ONLY GEMINI ARCHITECT CONSOLE -->
+ <div id="architect-modal" class="modal-backdrop">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong style="color:#fde047;">Stealth Architect Console (Creator PIN Protected)</strong>
+ <button class="btn" data-closemodal="architect-modal">Close</button>
+ </div>
+ <div style="display:flex;gap:6px;align-items:center;">
+ <input id="arch-pin-input" type="password" maxlength="12" placeholder="Enter 4-Digit Creator PIN" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
+ <button id="arch-unlock-btn" class="btn primary">Unlock Architect Tools</button>
+ <span id="arch-pin-msg" style="font-size:11px;color:#93c5fd;"></span>
+ </div>
+ <div id="arch-unlocked-pane" style="display:none;flex-direction:column;gap:8px;">
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button id="qa-starter-boost-btn" class="btn primary">1-Tap QA Boost (+650 XP &amp; Starter Kit)</button>
+ <button id="qa-grant-5pc-btn" class="btn">Grant 3-Piece Raid Slayer Set</button>
+ <button id="arch-compile-brief-btn" class="btn">Compile 7-Stream Telemetry Brief</button>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#facc15;">
+ <strong style="color:#fde047;">1. Forge Single-Use Signed PayPal Charter Writ (WRIT.)</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-writ-schmeckles" type="number" value="500" placeholder="Schmeckles" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-writ-furnid" type="text" placeholder="Optional furnId / Bundle" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-writ-tag" type="text" placeholder="Optional Rescue Tag Lock" style="width:155px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-writ-btn" class="btn primary">Forge WRIT</button>
+ </div>
+ <input id="arch-writ-note" type="text" value="Thank you for supporting Looking for Group!" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:5px;padding:4px;font-size:10.5px;" />
+ <input id="arch-writ-out-box" type="text" readonly placeholder="Forged WRIT.... code appears here" style="background:#090814;color:#4ade80;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10.5px;" />
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#c084fc;">
+ <strong style="color:#e9d5ff;">2. Custom Date-Range Friend Birthday / Flash Sale Forger (SALE.)</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-sale-start" type="text" value="2026-12-20" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-end" type="text" value="2026-12-22" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-pct" type="number" value="40" min="5" max="50" style="width:72px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <input id="arch-sale-title" type="text" value="Happy Birthday Flash Sale -- 40% Off!" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-sale-btn" class="btn primary">Forge SALE</button>
+ </div>
+ <textarea id="arch-sale-out-box" rows="2" readonly style="background:#090814;color:#fde047;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+ <strong style="color:#93c5fd;">3. Master Friend Recovery Save Forger</strong>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;">
+ <input id="arch-forge-name" type="text" value="Oscar" style="width:110px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <select id="arch-forge-class" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;">
+ <option value="ironclad_vanguard">Ironclad Vanguard</option>
+ <option value="sanctum_cleric">Sanctum Cleric</option>
+ <option value="arcane_magus">Arcane Magus</option>
+ <option value="shadow_skirmisher">Shadow Skirmisher</option>
+ </select>
+ <input id="arch-forge-level" type="number" value="20" min="1" max="50" style="width:70px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
+ <button id="arch-forge-save-btn" class="btn primary">Forge Recovery Save</button>
+ </div>
+ <textarea id="arch-forged-code-box" rows="2" readonly style="background:#090814;color:#93c5fd;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ <textarea id="arch-icm-brief-box" rows="3" readonly placeholder="7-Stream zero-PII ICM Telemetry Brief..." style="background:#090814;color:#cbd5e1;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
+ </div>
+ </div>
+ </div>
 
-  <!-- 38-DEG ADVANCED 3D FURNITURE STUDIO BAR -->
-  <div id="furniture-studio-bar">
-    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="furn-zone-cap-pill" class="pill" style="color:#86efac;">0/60 Props</span>
-      <span id="furn-schmeckle-pill" class="pill" style="color:#fde047;">0 Schmeckles</span>
-      <button id="furn-rot-left-btn" class="btn">-45 deg</button>
-      <button id="furn-rot-fine-btn" class="btn">+5 deg</button>
-      <button id="furn-rot-right-btn" class="btn">+15 deg</button>
-      <button id="furn-adv-toggle-btn" class="btn">Adv: OFF</button>
-      <button id="furn-undo-btn" class="btn">Undo</button>
-      <button id="furn-placed-list-btn" class="btn">Placed List</button>
-      <button id="furn-open-emporium-btn" class="btn primary">Artisan Shop</button>
-      <button id="furn-commission-preview-btn" class="btn primary" style="display:none;">Commission Preview</button>
-      <button id="furn-store-btn" class="btn">Store</button>
-      <button id="furn-done-btn" class="btn primary">Done</button>
-    </div>
-    <div id="furn-advanced-subbar" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;">
-      <button id="furn-y-down-btn" class="btn">Y -0.2m</button>
-      <button id="furn-y-up-btn" class="btn">Y +0.2m</button>
-      <button id="furn-scale-down-btn" class="btn">Scale -</button>
-      <button id="furn-scale-up-btn" class="btn">Scale +</button>
-      <button id="furn-set-parent-btn" class="btn">Set Parent</button>
-      <button id="furn-link-child-btn" class="btn">Link Child</button>
-      <span style="font-size:10px;color:#cbd5e1;">Dyes:</span>
-      <button class="btn" data-furndye="DEFAULT" style="padding:2px 5px;font-size:9.5px;">Orig</button>
-      <button class="btn" data-furndye="ASHENHOLD_ROYAL" style="padding:2px 5px;font-size:9.5px;border-color:#2563eb;">Royal</button>
-      <button class="btn" data-furndye="QADIRAN_SAFFRON" style="padding:2px 5px;font-size:9.5px;border-color:#d97706;">Saffron</button>
-      <button class="btn" data-furndye="SILVERWOOD_EMERALD" style="padding:2px 5px;font-size:9.5px;border-color:#10b981;">Emerald</button>
-      <button class="btn" data-furndye="PALE_CHOIR_VIOLET" style="padding:2px 5px;font-size:9.5px;border-color:#9333ea;">Choir</button>
-      <button class="btn" data-furndye="FROSTBRIDGE_GLACIAL" style="padding:2px 5px;font-size:9.5px;border-color:#7dd3fc;">Glacial</button>
-      <span style="font-size:10px;color:#cbd5e1;">Sky:</span>
-      <button class="btn" data-skymood="SUNLIT_NOON" style="padding:2px 5px;font-size:9.5px;">Noon</button>
-      <button class="btn" data-skymood="GOLDEN_SUNSET" style="padding:2px 5px;font-size:9.5px;">Sunset</button>
-      <button class="btn" data-skymood="STARLIT_SOLSTICE_NIGHT" style="padding:2px 5px;font-size:9.5px;">Starlit Night</button>
-      <button class="btn" data-skymood="PALE_CHOIR_TWILIGHT" style="padding:2px 5px;font-size:9.5px;">Twilight</button>
-      <button id="furn-save-bp1-btn" class="btn" style="font-size:9.5px;">Save Everyday</button>
-      <button id="furn-load-bp1-btn" class="btn" style="font-size:9.5px;">Load Everyday</button>
-      <button id="furn-save-bp2-btn" class="btn" style="font-size:9.5px;">Save Festival</button>
-      <button id="furn-load-bp2-btn" class="btn" style="font-size:9.5px;">Load Festival</button>
-    </div>
-    <div id="furn-retrieval-drawer" style="display:none;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto;">
-      <div id="furn-retrieval-list" style="display:flex;flex-direction:column;gap:3px;"></div>
-    </div>
-    <div id="furn-status-lbl" style="font-size:10px;color:#fde68a;">Drag any 3D prop on the floor to move.</div>
-  </div>
+ <!-- ADVENTURER'S PRIMER OPT-IN & CONTEXTUAL SPOTLIGHT CARD -->
+ <div id="tutorial-optin-modal" class="modal-backdrop">
+ <div class="modal-card" style="max-width:430px;text-align:center;">
+ <strong style="color:#fde047;font-size:15px;">Welcome to the Six Lands -- Adventurer's Primer</strong>
+ <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">Would you like brief, always-skippable contextual tips as you earn your first class skills, biome weapons, and 3D Estate furnishings?</div>
+ <div style="display:flex;gap:8px;justify-content:center;">
+ <button id="tut-optin-yes-btn" class="btn primary">Yes, Guide Me</button>
+ <button id="tut-optin-skip-btn" class="btn">No, Skip All</button>
+ </div>
+ </div>
+ </div>
+ <div id="tutorial-popup-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;">
+ <strong id="tut-card-title" style="color:#fde047;font-size:12px;">Primer Tip</strong>
+ <span id="tut-card-step" style="font-size:10px;color:#93c5fd;">1/6</span>
+ </div>
+ <div id="tut-card-body" style="font-size:11px;color:#e2e8f0;line-height:1.38;"></div>
+ <div style="display:flex;justify-content:flex-end;gap:6px;">
+ <button id="tut-skip-all-btn" class="btn">Skip Tutorial</button>
+ <button id="tut-got-it-btn" class="btn primary">Got It</button>
+ </div>
+ </div>
 
-  <!-- SOVEREIGN ARTISAN EMPORIUM & CHARTER TREASURY MODAL (DEC-081..084, DEC-095) -->
-  <div id="emporium-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong style="color:#fde047;font-size:15px;">Sovereign Artisan Emporium (Cosmetic Housing Only -- Zero P2W)</strong>
-        <span id="emp-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
-        <button class="btn" data-closemodal="emporium-modal">Close</button>
-      </div>
-      <div id="emp-sale-banner" style="padding:7px 10px;border-radius:8px;border:1px solid #facc15;font-size:11.5px;font-weight:900;color:#fef08a;text-align:center;"></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn primary" data-emptab="emp-pane-catalog">3D Furnishings &amp; 5 Combo Bundles</button>
-        <button class="btn" data-emptab="emp-pane-treasury">Open Charter Treasury &amp; Redeem Writ</button>
-      </div>
-      <div id="emp-pane-catalog" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          <button class="btn primary" data-empcat="ALL">All</button>
-          <button class="btn" data-empcat="BUNDLES">5 Curated Combos</button>
-          <button class="btn" data-empcat="SOLSTICE">Rime-Bell Solstice</button>
-          <button class="btn" data-empcat="INTERACTIVE">Interactive Living Props</button>
-          <button class="btn" data-empcat="EARNABLE">Guild Tally Workshop (Free)</button>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <input id="emp-gift-recipient" type="text" placeholder="Optional Friend Name for Gift Wrap" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;" />
-          <input id="emp-wrapped-gift-box" type="text" readonly style="display:none;flex:1;background:#0f172a;color:#4ade80;border:1px solid #4ade80;border-radius:6px;padding:4px 8px;font-size:10.5px;" />
-        </div>
-        <div id="emp-catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
-      </div>
+ <!-- 30S HOST RECONNECT GRACE OVERLAY & PORTRAIT ORIENTATION GUARD -->
+ <div id="host-pause-overlay">
+ <strong style="color:#fde047;font-size:18px;">Host Reconnecting -- Holding Party Instance</strong>
+ <div style="font-size:13px;color:#cbd5e1;">Auto-promoting next peer in <span id="grace-timer-readout">30</span>s...</div>
+ </div>
+ <div id="orientation-guard">
+ <strong style="color:#fde047;font-size:18px;">Rotate Device to Landscape</strong>
+ <div style="font-size:12px;color:#cbd5e1;max-width:320px;">Looking for Group is designed for widescreen Landscape action combat.</div>
+ <button id="bypass-orientation-btn" class="btn primary">Continue Anyway</button>
+ </div>
 
-      <div id="emp-pane-treasury" style="display:none;flex-direction:column;gap:8px;">
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#facc15;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="color:#fde047;">Step 1: Choose Schmeckle Charter Pack (100 Schmeckles = $1 Base)</strong>
-            <span id="treasury-schmeckle-balance" class="pill" style="color:#fde047;">0 Schmeckles</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;">
-            <button class="btn primary" data-schmecklepack="PACK_500" data-usd="5" data-schmeckles="500">$5 -&gt; 500 Schmeckles (Starter)</button>
-            <button class="btn" data-schmecklepack="PACK_1150" data-usd="10" data-schmeckles="1150">$10 -&gt; 1,150 Schmeckles (+15%)</button>
-            <button class="btn" data-schmecklepack="PACK_2400" data-usd="20" data-schmeckles="2400">$20 -&gt; 2,400 Schmeckles (+20%)</button>
-            <button class="btn" data-schmecklepack="PACK_5000" data-usd="40" data-schmeckles="5000">$40 -&gt; 5,000 Schmeckles (+25% Best)</button>
-          </div>
-          <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
-            <input id="treasury-is-gift-chk" type="checkbox" /> Sending this Charter Pack as a Gift for a Friend?
-            <input id="treasury-gift-friend-name" type="text" placeholder="Friend's Hero Name" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:3px 6px;font-size:11px;" />
-          </label>
-          <div style="font-size:10.5px;color:#93c5fd;">Step 2: Auto-Copied Note (Paste into PayPal note &amp; choose <strong>Friends and Family</strong> so zero fees are lost):</div>
-          <input id="treasury-auto-note-box" type="text" readonly style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:11px;" />
-          <button id="treasury-open-paypal-btn" class="btn primary" style="padding:9px;font-size:12.5px;">Open Charter Treasury ($5 -&gt; 500 Schmeckles)</button>
-        </div>
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-          <strong style="color:#86efac;">Step 3: Unseal Signed Charter Writ (WRIT.), Friend Gift (GIFT.) or Flash Sale (SALE.)</strong>
-          <div style="display:flex;gap:6px;">
-            <input id="treasury-writ-input" type="text" placeholder="Paste WRIT.... / GIFT.... / SALE.... code here" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;font-size:11.5px;" />
-            <button id="treasury-redeem-writ-btn" class="btn primary">Unseal Writ</button>
-          </div>
-          <div id="treasury-writ-msg" style="font-size:11px;color:#cbd5e1;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+ <script type="module" src="./lfg_audio_manager.js?v=233"></script>
+ <script src="./lfg_engine.js?v=233"></script>
+ <script>
+ /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
+ (function () {
+ var Eng = window.LFGEngine;
+ if (!Eng || !Eng.CombatWorld) return;
+ if (!Eng.CombatWorld.__lfgTdzGuarded) {
+ var OrigCombatWorld = Eng.CombatWorld;
+ function SafeCombatWorld(saveStore, callbacks) {
+ var tdzBootGuardActive = true;
+ Promise.resolve().then(function () { tdzBootGuardActive = false; });
+ if (callbacks && typeof callbacks === 'object') {
+ Object.keys(callbacks).forEach(function (k) {
+ var fn = callbacks[k];
+ if (typeof fn === 'function') {
+ callbacks[k] = function () {
+ try {
+ return fn.apply(this, arguments);
+ } catch (err) {
+ if (tdzBootGuardActive && err && err.name === 'ReferenceError') {
+ return undefined;
+ }
+ throw err;
+ }
+ };
+ }
+ });
+ }
+ return new OrigCombatWorld(saveStore, callbacks);
+ }
+ SafeCombatWorld.prototype = OrigCombatWorld.prototype;
+ Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
+ SafeCombatWorld.__lfgTdzGuarded = true;
+ Eng.CombatWorld = SafeCombatWorld;
+ }
+ })();
+ </script>
+ <script src="./lfg_models_pbr.js?v=233"></script>
+ <script src="./lfg_world_render.js?v=233"></script>
+ <script src="./lfg_render_hud.js?v=233"></script>
+ <script src="./lfg_astral_crucible.js?v=233"></script>
+ <script src="./lfg_qa_patch_v083.js?v=233"></script>
+ <script src="./lfg_patch_v085_3d.js?v=233"></script>
+ <script src="./lfg_patch_v086_models.js?v=233"></script>
+ <script>
+ /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
+ (function () {
+ var M = window.LFGModels;
+ if (!M || !M.animateHero || M.__v085PregameMountGuarded) return;
+ M.__v085PregameMountGuarded = true;
+ var prevAnim = M.animateHero;
+ M.animateHero = function (mesh, hero, clockTime, dt) {
+ var pg = document.getElementById('pregame-start-screen');
+ var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+ var ud = mesh && mesh.userData;
+ if (pgOpen && ud && ud.mountRig) {
+ var saved = ud.mountRig;
+ saved.visible = false;
+ ud.mountRig = null;
+ try {
+ return prevAnim.call(this, mesh, hero, clockTime, dt);
+ } finally {
+ ud.mountRig = saved;
+ }
+ }
+ return prevAnim.call(this, mesh, hero, clockTime, dt);
+ };
+ })();
+ </script>
+ <script src="./lfg_patch_v085_hud.js?v=233"></script>
+ <script src="./lfg_patch_v086_core.js?v=233"></script>
+ <script src="./lfg_patch_v086_hud_world.js?v=233"></script>
+ <script>
+ /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) + VF6.1 Inner Peaceful-Patrol Isolation & Dodge Anti-Snap Guard */
+ (function () {
+ var CWP = window.LFGEngine && window.LFGEngine.CombatWorld && window.LFGEngine.CombatWorld.prototype;
+ if (CWP && typeof CWP.stepTick === 'function' && !CWP.__v100StepBridged) {
+ CWP.__v100StepBridged = true;
+ var coreStepTick = CWP.stepTick;
+ CWP.__v100CoreStepTick = coreStepTick;
+ var inDispatch = false;
+ CWP.step = function (dt) {
+ var isCamp = (this.zone === 'CAMP' && !this.pausedByStartMenu);
+ var OW = window.LFGOpenWorld;
+ var inShifted = !!(OW && OW.state && OW.state.inShiftedStep);
+ var stashedPeaceful = null;
+ var preHeroPos = null;
 
-  <!-- REGIONAL CHARTER 3-WING ESTATES MODAL -->
-  <div id="estate-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;font-size:14px;">Six Lands 3-Wing Regional Charter Estates (+100 Housewarming Schmeckles!)</strong>
-        <div style="display:flex;gap:6px;">
-          <button id="estate-open-emporium-btn" class="btn primary">Artisan Shop</button>
-          <button class="btn" data-closemodal="estate-modal">Close</button>
-        </div>
-      </div>
-      <div id="estate-writ-status" style="font-size:11px;color:#93c5fd;"></div>
-      <div id="estate-charter-list" style="display:flex;flex-direction:column;gap:7px;"></div>
-    </div>
-  </div>
+ if (isCamp && Array.isArray(this.party) && !inShifted) {
+ preHeroPos = [];
+ for (var pi = 0; pi < this.party.length; pi++) {
+ var ph = this.party[pi];
+ if (ph && Number.isFinite(ph.x) && Number.isFinite(ph.z)) {
+ preHeroPos.push({ p: ph, x: ph.x, z: ph.z });
+ }
+ }
+ }
 
-  <!-- ESTATE GUEST LEDGER & VISITOR COMMENDATION MODAL -->
-  <div id="guest-ledger-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:520px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Charter Estate Guest Ledger &amp; Prestige</strong>
-        <button class="btn" data-closemodal="guest-ledger-modal">Close</button>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span id="estate-commend-count" style="color:#fde047;font-weight:800;font-size:12px;"></span>
-        <button id="estate-commend-btn" class="btn primary">Commend Estate</button>
-      </div>
-      <div id="guest-ledger-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
-      <div style="display:flex;gap:6px;">
-        <input id="guest-ledger-input" type="text" maxlength="110" placeholder="Sign a 1-line commendation..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="guest-ledger-sign-btn" class="btn primary">Inscribe</button>
-      </div>
-    </div>
-  </div>
+ if (isCamp && Array.isArray(this.enemies) && this.enemies.length > 0) {
+ stashedPeaceful = [];
+ var activeOnly = [];
+ for (var ei = 0; ei < this.enemies.length; ei++) {
+ var en = this.enemies[ei];
+ if (en && en.__v090Overland && !en.__v090Aggroed) {
+ stashedPeaceful.push(en);
+ } else if (en) {
+ activeOnly.push(en);
+ }
+ }
+ this.enemies = activeOnly;
+ }
 
-  <!-- ABILITY BOOK, ATTRIBUTES, MILESTONES & LV.50 ASTRAL CONSTELLATIONS MODAL -->
-  <div id="skills-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="color:#fde047;font-size:14px;">Looking for Group Ability Tome, Morphs &amp; Astral Constellations</strong>
-        <span id="ab-sp-readout" class="pill" style="color:#86efac;">0 Skill Pts</span>
-        <button id="shrine-respec-btn" class="btn">Free Shrine Respec (0g)</button>
-        <button class="btn" data-closemodal="skills-modal">Close</button>
-      </div>
-      <div id="ab-attributes-bar" class="slot-row" style="flex-wrap:wrap;"></div>
-      <div id="ab-milestones-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-      <div id="astral-constellation-box" class="slot-row" style="flex-wrap:wrap;display:none;"></div>
-      <div id="ab-bar-slots-box" class="slot-row" style="flex-wrap:wrap;"></div>
-      <div id="ab-skill-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:7px;"></div>
-    </div>
-  </div>
-
-  <!-- CO-OP ROOM & PARTY CHAT MODAL -->
-  <div id="lobby-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:600px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">4-Player / 8-Hero Co-Op Room &amp; Party Chat</strong>
-        <button class="btn" data-closemodal="lobby-modal">Close</button>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <input id="relay-url-input" type="text" value="ws://localhost:8787" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;" />
-        <button id="create-room-btn" class="btn primary">Host Room</button>
-        <input id="join-code-input" type="text" maxlength="4" placeholder="CODE" style="width:68px;text-transform:uppercase;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px;text-align:center;" />
-        <button id="join-room-btn" class="btn">Join</button>
-      </div>
-      <div id="net-status-readout" style="font-size:11px;color:#93c5fd;"></div>
-      <div id="lobby-slots-list" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"></div>
-      <div id="lobby-chat-log" style="height:130px;overflow-y:auto;background:#090814;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;"></div>
-      <div style="display:flex;gap:5px;">
-        <input id="lobby-chat-input" type="text" maxlength="160" placeholder="Send party message..." style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="lobby-chat-send-btn" class="btn primary">Send</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3D CHRONICLE BESTIARY MODAL -->
-  <div id="bestiary-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Monster Bestiary -- Six Lands Creatures, Bosses &amp; Progressive +3% Mastery</strong>
-        <button class="btn" data-closemodal="bestiary-modal">Close</button>
-      </div>
-      <div id="bestiary-codex-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
-    </div>
-  </div>
-
-  <!-- UNIFIED SETTINGS SUITE: WORLD MAP, VIDEO/AUDIO DSP, PC & PS5/XBOX CONTROLS, FEEDBACK, LFG2Z CROSS-SAVE & CREDITS -->
-  <div id="settings-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <strong style="color:#fde047;font-size:14px;">Settings, Six Lands Atlas, Controls, Feedback &amp; Cross-Save</strong>
-        <button class="btn" data-closemodal="settings-modal">Close</button>
-      </div>
-      <div id="daily-charter-card" class="slot-row" style="border-color:#facc15;"></div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="btn primary" data-settab="set-pane-map">World Map &amp; Veteran</button>
-        <button class="btn" data-settab="set-pane-controls">PC &amp; PS5/Xbox Controls</button>
-        <button class="btn" data-settab="set-pane-av">Video &amp; Seasonal DSP Audio</button>
-        <button class="btn" data-settab="set-pane-cloud">Phone &lt;-&gt; PC Cross-Save</button>
-        <button class="btn" data-settab="set-pane-feedback">Send Feedback</button>
-        <button class="btn" data-settab="set-pane-credits">Emblems &amp; Credits</button>
-      </div>
-
-      <!-- TAB 1: SIX LANDS WORLD ATLAS MAP -->
-      <div id="set-pane-map" style="display:flex;flex-direction:column;gap:7px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <span id="atlas-you-are-here-pill" class="pill" style="color:#fde047;">Region: Ashenhold Basin</span>
-          <div style="display:flex;gap:4px;align-items:center;">
-            <span style="font-size:10.5px;color:#cbd5e1;">Lv.50 Veteran Oath-Seal:</span>
-            <select id="veteran-tier-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:3px;">
-              <option value="0">Normal (Tier 0)</option>
-              <option value="1">Veteran +1</option>
-              <option value="2">Veteran +2</option>
-              <option value="3">Veteran +3</option>
-              <option value="4">Veteran +4</option>
-              <option value="5">Veteran +5 (Apex)</option>
-            </select>
-          </div>
-        </div>
-        <div id="atlas-region-detail" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;"></div>
-      </div>
-
-      <!-- TAB 2: PC KEYBOARD/MOUSE + PS5 & XBOX CONTROLLER SETTINGS & REBINDING (DEC-089, DEC-090) -->
-      <div id="set-pane-controls" style="display:none;flex-direction:column;gap:8px;">
-        <div class="slot-row" style="flex-wrap:wrap;">
-          <span>Adaptive HUD Layout (Auto hides thumbstick on PC/Controller):</span>
-          <div style="display:flex;gap:4px;">
-            <button class="btn primary" data-hudmode="AUTO">Auto-Detect</button>
-            <button class="btn" data-hudmode="PC_KBM">PC Horizontal Bar</button>
-            <button class="btn" data-hudmode="GAMEPAD_PS5">Controller Bar</button>
-            <button class="btn" data-hudmode="TOUCH">Mobile Thumb HUD</button>
-          </div>
-        </div>
-        <div class="slot-row" style="flex-wrap:wrap;">
-          <span>PS5 DualSense / Xbox Controller Preset &amp; Icons:</span>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="btn primary" data-gppreset="PRESET_A_ESO">Preset A (ESO: L1+R1 Ult / D-Left Swap)</button>
-            <button class="btn" data-gppreset="PRESET_B_BUMPER">Preset B (R1 Ult / L1 Swap)</button>
-            <button class="btn primary" data-glyphmode="AUTO">Glyphs: Auto</button>
-            <button class="btn" data-glyphmode="PS5">PS5</button>
-            <button class="btn" data-glyphmode="XBOX">Xbox</button>
-          </div>
-        </div>
-        <div id="gamepad-wake-pill" class="slot-row" style="color:#93c5fd;font-size:10.5px;">
-          Controller Diagram: Left Stick Move | Right Stick Camera (R3 Hard-Lock) | R2/RT Attack | L2/LT Block or Dodge | D-Up Mount | Press any controller button to wake browser Gamepad API.
-        </div>
-        <div style="font-size:11px;font-weight:800;color:#fde047;">PC Action-MMO Controls (Double-click 3D canvas for Mouse Action-Cam; LMB Attack, RMB Block/Dodge, WASD Move; Click below to rebind):</div>
-        <div id="pc-keybind-table" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px;"></div>
-      </div>
-
-      <!-- TAB 3: VIDEO & CALENDAR SEASONAL WEBAUDIO DSP (DEC-084, DEC-085) -->
-      <div id="set-pane-av" style="display:none;flex-direction:column;gap:7px;">
-        <div id="settings-audio-slot"></div>
-        <div class="slot-row"><span>Level-Up Resonance Fanfare</span><button id="epic-synth-toggle-btn" class="btn primary">FIRST-BELL RESONANCE</button></div>
-        <div class="slot-row"><span>Calendar Seasonal WebAudio DSP Filter (Solstice Chimes / Pale Choir Vault)</span><button id="audio-filter-toggle-btn" class="btn primary">AUTO SEASONAL DSP</button></div>
-        <div class="slot-row"><span>Six Lands Calendar 3D Festival Decor</span>
-          <select id="seasonal-theme-select" style="background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:5px;padding:4px;">
-            <option value="AUTO">Auto Calendar</option>
-            <option value="WINTER_VEIL_FROSTLIGHT">The Rime-Bell Solstice (Dec 1-29)</option>
-            <option value="HALLOWS_EVE_SHADOWHARVEST">Vigil of the Pale Choir (Oct 10-Nov 6)</option>
-            <option value="NEW_YEAR_ASTRAL_JUBILEE">Astral Conjunction Jubilee</option>
-            <option value="OFF">Standard Sunlit Season</option>
-          </select>
-        </div>
-        <div class="slot-row"><span>Dynamic Out-of-Combat ~30% HUD Auto-Fade</span><button id="ooc-fade-toggle-btn" class="btn primary">ON (30% OOC)</button></div>
-        <div class="slot-row"><span>Enemy Health Bar Display</span><button id="enemy-hp-mode-btn" class="btn">BAR</button></div>
-        <div class="slot-row"><span>Adventurer's Primer Tutorial</span><button id="reset-tutorial-btn" class="btn">Replay Tutorial</button></div>
-      </div>
-
-      <!-- TAB 4: PHONE <-> PC LFG2Z CROSS-SAVE CLOUD VAULT (DEC-088, DEC-100) -->
-      <div id="set-pane-cloud" style="display:none;flex-direction:column;gap:7px;">
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#38bdf8;">
-          <strong style="color:#7dd3fc;">Seamless Phone &lt;-&gt; PC Cloud Cross-Save (LFG2Z Deflate Compressed)</strong>
-          <div style="font-size:10.5px;color:#cbd5e1;">Link your Rescue Tag + a 4-Digit Personal Sync PIN once on your PC and once on your Phone. Saves your exact x/z coordinates, level, Unlimited Bag, House Vault &amp; Schmeckles! (Forgot PIN? Ask Jake to set RESET in the Cloud Vault.)</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <input id="cloud-tag-input" type="text" placeholder="Rescue Tag (e.g. WOLF-4821)" style="flex:1;background:#0f172a;color:#fde047;border:1px solid #475569;border-radius:6px;padding:6px 8px;text-transform:uppercase;" />
-            <input id="cloud-pin-input" type="password" maxlength="8" placeholder="4-Digit Sync PIN" style="width:140px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px 8px;" />
-            <button id="cloud-push-btn" class="btn primary">Push Save to Cloud</button>
-            <button id="cloud-pull-btn" class="btn">Pull Save from Cloud</button>
-          </div>
-          <div id="cloud-sync-status-msg" style="font-size:11px;color:#86efac;"></div>
-        </div>
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Manual Offline Backup Code (Accepts LFG2Z, LFG2 &amp; LFG1)</strong>
-            <span id="rescue-tag-readout" class="pill" style="color:#fde047;"></span>
-          </div>
-          <textarea id="save-code-box" rows="2" placeholder="Export or paste LFG2Z / LFG2 save code..." style="width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px;font-size:10px;"></textarea>
-          <div style="display:flex;gap:6px;">
-            <button id="export-save-btn" class="btn primary">Export Compressed LFG2Z</button>
-            <button id="import-save-btn" class="btn">Import Save Code</button>
-            <button id="reset-save-btn" class="btn" style="margin-left:auto;border-color:#ef4444;color:#fca5a5;">Reset Fresh Lv.1</button>
-          </div>
-          <div id="save-status-msg" style="font-size:10.5px;color:#93c5fd;"></div>
-        </div>
-      </div>
-
-      <!-- TAB 5: IN-GAME PLAYER FEEDBACK -> GOOGLE DRIVE + GMAIL REMINDER (DEC-087) -->
-      <div id="set-pane-feedback" style="display:none;flex-direction:column;gap:7px;">
-        <strong style="color:#fde047;font-size:12.5px;">Player Feedback -&gt; Logs Directly to Jake's Google Drive Sheet + Reminder</strong>
-        <textarea id="fb-liked-box" rows="2" placeholder="1. What did you like most? (Combat feel, classes, housing, music...)" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <textarea id="fb-disliked-box" rows="2" placeholder="2. What didn't feel good or any bugs you noticed?" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <textarea id="fb-suggest-box" rows="2" placeholder="3. Suggested improvements or furnishings/skills you'd love to see:" style="width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:6px;"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span id="fb-status-msg" style="font-size:11px;color:#93c5fd;">Auto-tags your Hero, Class/Level &amp; Input Device.</span>
-          <button id="fb-submit-btn" class="btn primary">Submit Feedback</button>
-        </div>
-      </div>
-
-      <!-- TAB 6: STATUS EMBLEM LEGEND & OFFICIAL CREDITS (5-TAP STEALTH ARCHITECT GATE! DEC-055, DEC-060, DEC-074) -->
-      <div id="set-pane-credits" style="display:none;flex-direction:column;gap:8px;">
-        <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
-        <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
-          <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
-          <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0-Step14-Launch (?v=231) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- STEALTH CREATOR-ONLY GEMINI ARCHITECT CONSOLE (HIDDEN BEHIND 5-TAP + SALTED SHA-256 PIN) -->
-  <div id="architect-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="color:#fde047;">Stealth Architect Console (Creator PIN Protected)</strong>
-        <button class="btn" data-closemodal="architect-modal">Close</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input id="arch-pin-input" type="password" maxlength="12" placeholder="Enter 4-Digit Creator PIN" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;" />
-        <button id="arch-unlock-btn" class="btn primary">Unlock Architect Tools</button>
-        <span id="arch-pin-msg" style="font-size:11px;color:#93c5fd;"></span>
-      </div>
-      <div id="arch-unlocked-pane" style="display:none;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button id="qa-starter-boost-btn" class="btn primary">1-Tap QA Boost (+650 XP &amp; Starter Kit)</button>
-          <button id="qa-grant-5pc-btn" class="btn">Grant 3-Piece Raid Slayer Set</button>
-          <button id="arch-compile-brief-btn" class="btn">Compile 7-Stream Telemetry Brief</button>
-        </div>
-        <!-- 1. FORGE SIGNED CHARTER WRIT -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#facc15;">
-          <strong style="color:#fde047;">1. Forge Single-Use Signed PayPal Charter Writ (WRIT.)</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-writ-schmeckles" type="number" value="500" placeholder="Schmeckles" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-writ-furnid" type="text" placeholder="Optional furnId / Bundle" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-writ-tag" type="text" placeholder="Optional Rescue Tag Lock" style="width:155px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-writ-btn" class="btn primary">Forge WRIT</button>
-          </div>
-          <input id="arch-writ-note" type="text" value="Thank you for supporting Looking for Group!" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:5px;padding:4px;font-size:10.5px;" />
-          <input id="arch-writ-out-box" type="text" readonly placeholder="Forged WRIT.... code appears here" style="background:#090814;color:#4ade80;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10.5px;" />
-        </div>
-        <!-- 2. FORGE CUSTOM DATE-RANGE BIRTHDAY / FLASH SALE -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:#c084fc;">
-          <strong style="color:#e9d5ff;">2. Custom Date-Range Friend Birthday / Flash Sale Forger (SALE.)</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-sale-start" type="text" value="2026-12-20" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-end" type="text" value="2026-12-22" style="width:105px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-pct" type="number" value="40" min="5" max="50" style="width:72px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <input id="arch-sale-title" type="text" value="Happy Birthday Flash Sale -- 40% Off!" style="flex:1;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-sale-btn" class="btn primary">Forge SALE</button>
-          </div>
-          <textarea id="arch-sale-out-box" rows="2" readonly style="background:#090814;color:#fde047;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-        </div>
-        <!-- 3. MASTER FRIEND RECOVERY SAVE FORGER -->
-        <div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;">
-          <strong style="color:#93c5fd;">3. Master Friend Recovery Save Forger</strong>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <input id="arch-forge-name" type="text" value="Oscar" style="width:110px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <select id="arch-forge-class" style="background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;">
-              <option value="ironclad_vanguard">Ironclad Vanguard</option>
-              <option value="sanctum_cleric">Sanctum Cleric</option>
-              <option value="arcane_magus">Arcane Magus</option>
-              <option value="shadow_skirmisher">Shadow Skirmisher</option>
-            </select>
-            <input id="arch-forge-level" type="number" value="20" min="1" max="50" style="width:70px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px;padding:4px;" />
-            <button id="arch-forge-save-btn" class="btn primary">Forge Recovery Save</button>
-          </div>
-          <textarea id="arch-forged-code-box" rows="2" readonly style="background:#090814;color:#93c5fd;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-        </div>
-        <textarea id="arch-icm-brief-box" rows="3" readonly placeholder="7-Stream zero-PII ICM Telemetry Brief..." style="background:#090814;color:#cbd5e1;border:1px solid #334155;border-radius:5px;padding:5px;font-size:10px;"></textarea>
-      </div>
-    </div>
-  </div>
-
-  <!-- ADVENTURER'S PRIMER OPT-IN & CONTEXTUAL SPOTLIGHT CARD (DEC-051) -->
-  <div id="tutorial-optin-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:430px;text-align:center;">
-      <strong style="color:#fde047;font-size:15px;">Welcome to the Six Lands -- Adventurer's Primer</strong>
-      <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">Would you like brief, always-skippable contextual tips as you earn your first class skills, biome weapons, and 3D Estate furnishings?</div>
-      <div style="display:flex;gap:8px;justify-content:center;">
-        <button id="tut-optin-yes-btn" class="btn primary">Yes, Guide Me</button>
-        <button id="tut-optin-skip-btn" class="btn">No, Skip All</button>
-      </div>
-    </div>
-  </div>
-  <div id="tutorial-popup-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong id="tut-card-title" style="color:#fde047;font-size:12px;">Primer Tip</strong>
-      <span id="tut-card-step" style="font-size:10px;color:#93c5fd;">1/6</span>
-    </div>
-    <div id="tut-card-body" style="font-size:11px;color:#e2e8f0;line-height:1.38;"></div>
-    <div style="display:flex;justify-content:flex-end;gap:6px;">
-      <button id="tut-skip-all-btn" class="btn">Skip Tutorial</button>
-      <button id="tut-got-it-btn" class="btn primary">Got It</button>
-    </div>
-  </div>
-
-  <!-- 30S HOST RECONNECT GRACE OVERLAY & PORTRAIT ORIENTATION GUARD -->
-  <div id="host-pause-overlay">
-    <strong style="color:#fde047;font-size:18px;">Host Reconnecting -- Holding Party Instance</strong>
-    <div style="font-size:13px;color:#cbd5e1;">Auto-promoting next peer in <span id="grace-timer-readout">30</span>s...</div>
-  </div>
-  <div id="orientation-guard">
-    <strong style="color:#fde047;font-size:18px;">Rotate Device to Landscape</strong>
-    <div style="font-size:12px;color:#cbd5e1;max-width:320px;">Looking for Group is designed for widescreen Landscape action combat.</div>
-    <button id="bypass-orientation-btn" class="btn primary">Continue Anyway</button>
-  </div>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-  <script type="module" src="./lfg_audio_manager.js?v=231"></script>
-  <script src="./lfg_engine.js?v=231"></script>
-  <script>
-    /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
-    (function () {
-      var Eng = window.LFGEngine;
-      if (!Eng || !Eng.CombatWorld) return;
-      if (!Eng.CombatWorld.__lfgTdzGuarded) {
-        var OrigCombatWorld = Eng.CombatWorld;
-        function SafeCombatWorld(saveStore, callbacks) {
-          var tdzBootGuardActive = true;
-          Promise.resolve().then(function () { tdzBootGuardActive = false; });
-          if (callbacks && typeof callbacks === 'object') {
-            Object.keys(callbacks).forEach(function (k) {
-              var fn = callbacks[k];
-              if (typeof fn === 'function') {
-                callbacks[k] = function () {
-                  try {
-                    return fn.apply(this, arguments);
-                  } catch (err) {
-                    if (tdzBootGuardActive && err && err.name === 'ReferenceError') {
-                      return undefined;
-                    }
-                    throw err;
-                  }
-                };
-              }
-            });
-          }
-          return new OrigCombatWorld(saveStore, callbacks);
-        }
-        SafeCombatWorld.prototype = OrigCombatWorld.prototype;
-        Object.setPrototypeOf(SafeCombatWorld, OrigCombatWorld);
-        SafeCombatWorld.__lfgTdzGuarded = true;
-        Eng.CombatWorld = SafeCombatWorld;
-      }
-    })();
-  </script>
-  <script src="./lfg_models_pbr.js?v=231"></script>
-  <script src="./lfg_world_render.js?v=231"></script>
-  <script src="./lfg_render_hud.js?v=231"></script>
-  <script src="./lfg_astral_crucible.js?v=231"></script>
-  <script src="./lfg_qa_patch_v083.js?v=231"></script>
-  <script src="./lfg_patch_v085_3d.js?v=231"></script>
-  <script src="./lfg_patch_v086_models.js?v=231"></script>
-  <script>
-    /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
-    (function () {
-      var M = window.LFGModels;
-      if (!M || !M.animateHero || M.__v085PregameMountGuarded) return;
-      M.__v085PregameMountGuarded = true;
-      var prevAnim = M.animateHero;
-      M.animateHero = function (mesh, hero, clockTime, dt) {
-        var pg = document.getElementById('pregame-start-screen');
-        var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
-        var ud = mesh && mesh.userData;
-        if (pgOpen && ud && ud.mountRig) {
-          var saved = ud.mountRig;
-          saved.visible = false;
-          ud.mountRig = null;
-          try {
-            return prevAnim.call(this, mesh, hero, clockTime, dt);
-          } finally {
-            ud.mountRig = saved;
-          }
-        }
-        return prevAnim.call(this, mesh, hero, clockTime, dt);
-      };
-    })();
-  </script>
-  <script src="./lfg_patch_v085_hud.js?v=231"></script>
-  <script src="./lfg_patch_v086_core.js?v=231"></script>
-  <script src="./lfg_patch_v086_hud_world.js?v=231"></script>
-  <script>
-    /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) + VF6.1 Inner Peaceful-Patrol Isolation & Dodge Anti-Snap Guard */
-    (function () {
-      var CWP = window.LFGEngine && window.LFGEngine.CombatWorld && window.LFGEngine.CombatWorld.prototype;
-      if (CWP && typeof CWP.stepTick === 'function' && !CWP.__v100StepBridged) {
-        CWP.__v100StepBridged = true;
-        var coreStepTick = CWP.stepTick;
-        CWP.__v100CoreStepTick = coreStepTick;
-        var inDispatch = false;
-        CWP.step = function (dt) {
-          var isCamp = (this.zone === 'CAMP' && !this.pausedByStartMenu);
-          var OW = window.LFGOpenWorld;
-          var inShifted = !!(OW && OW.state && OW.state.inShiftedStep);
-          var stashedPeaceful = null;
-          var preHeroPos = null;
-
-          if (isCamp && Array.isArray(this.party) && !inShifted) {
-            preHeroPos = [];
-            for (var pi = 0; pi < this.party.length; pi++) {
-              var ph = this.party[pi];
-              if (ph && Number.isFinite(ph.x) && Number.isFinite(ph.z)) {
-                preHeroPos.push({ p: ph, x: ph.x, z: ph.z });
-              }
-            }
-          }
-
-          if (isCamp && Array.isArray(this.enemies) && this.enemies.length > 0) {
-            stashedPeaceful = [];
-            var activeOnly = [];
-            for (var ei = 0; ei < this.enemies.length; ei++) {
-              var en = this.enemies[ei];
-              if (en && en.__v090Overland && !en.__v090Aggroed) {
-                stashedPeaceful.push(en);
-              } else if (en) {
-                activeOnly.push(en);
-              }
-            }
-            this.enemies = activeOnly;
-          }
-
-          try {
-            return coreStepTick.call(this, dt);
-          } finally {
-            if (stashedPeaceful && Array.isArray(this.enemies)) {
-              for (var si = 0; si < stashedPeaceful.length; si++) {
-                this.enemies.push(stashedPeaceful[si]);
-              }
-            }
-            /* Guard against unshifted base-arena 20.5m clamp snapping hero back to courtyard during multi-tick dodge! */
-            if (preHeroPos && this.zone === 'CAMP') {
-              var regId = this.currentRegionId || (OW && OW.state && OW.state.activeRegionId) || 'REG_01_ASHENHOLD_BASIN';
-              var stepDt = Math.min(0.08, Math.max(0.016, Number(dt) || 0.05));
-              for (var hi = 0; hi < preHeroPos.length; hi++) {
-                var rec = preHeroPos[hi];
-                var hp = rec.p;
-                var preR = Math.hypot(rec.x, rec.z);
-                var postR = Math.hypot(hp.x || 0, hp.z || 0);
-                var jump = Math.hypot((hp.x || 0) - rec.x, (hp.z || 0) - rec.z);
-                if (preR > 12.0 && jump > 7.5 && postR < preR - 4.5) {
-                  var nx = rec.x + (hp.vx || 0) * stepDt;
-                  var nz = rec.z + (hp.vz || 0) * stepDt;
-                  if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
-                    var col = OW.resolveOpenWorldColliders(regId, nx, nz, 0.45);
-                    nx = col.x; nz = col.z;
-                  }
-                  hp.x = nx; hp.z = nz;
-                }
-              }
-            }
-          }
-        };
-        CWP.stepTick = function (dt) {
-          if (inDispatch) return CWP.step.call(this, dt);
-          inDispatch = true;
-          try {
-            return this.step(dt);
-          } finally {
-            inDispatch = false;
-          }
-        };
-      }
-    })();
-  </script>
-  <script src="./lfg_world_open_v090.js?v=231"></script>
-  <script src="./lfg_overland_sim_v090.js?v=231"></script>
-  <script src="./lfg_quests_npcs_v090.js?v=231"></script>
-  <script src="./lfg_vfx_compass_v090.js?v=231"></script>
-  <script src="./lfg_qa_grind_fix_v091.js?v=231"></script>
-  <!-- v1.0 PHASE 1 & 2 MASTER MODULES (MIXAMO .GLB, MEDIEVAL CREST, UNIQUE SKILL EMBLEMS & BALANCED HDR) -->
-  <script src="./lfg_phase1_master_v100.js?v=231"></script>
-  <script src="./lfg_phase2_nextgen_v100.js?v=231"></script>
-  <script src="./lfg_hybrid_eso_v100.js?v=231"></script>
-  <script src="./lfg_skills_120_v100.js?v=231"></script>
-  <script src="./lfg_hud_combat_v100.js?v=231"></script>
-  <script src="./lfg_gear_sets_52_v100.js?v=231"></script>
-  <script src="./lfg_estates_18_v100.js?v=231"></script>
-  <script src="./lfg_perf_spar_v100.js?v=231"></script>
-  <script src="./lfg_tome_ui_v100.js?v=231"></script>
-  <script src="./lfg_live_balance_advisor_v100.js?v=231"></script>
-  <script src="./lfg_brand_splash.js?v=231"></script>
+ try {
+ return coreStepTick.call(this, dt);
+ } finally {
+ if (stashedPeaceful && Array.isArray(this.enemies)) {
+ for (var si = 0; si < stashedPeaceful.length; si++) {
+ this.enemies.push(stashedPeaceful[si]);
+ }
+ }
+ if (preHeroPos && this.zone === 'CAMP') {
+ var regId = this.currentRegionId || (OW && OW.state && OW.state.activeRegionId) || 'REG_01_ASHENHOLD_BASIN';
+ var stepDt = Math.min(0.08, Math.max(0.016, Number(dt) || 0.05));
+ for (var hi = 0; hi < preHeroPos.length; hi++) {
+ var rec = preHeroPos[hi];
+ var hp = rec.p;
+ var preR = Math.hypot(rec.x, rec.z);
+ var postR = Math.hypot(hp.x || 0, hp.z || 0);
+ var jump = Math.hypot((hp.x || 0) - rec.x, (hp.z || 0) - rec.z);
+ if (preR > 12.0 && jump > 7.5 && postR < preR - 4.5) {
+ var nx = rec.x + (hp.vx || 0) * stepDt;
+ var nz = rec.z + (hp.vz || 0) * stepDt;
+ if (OW && typeof OW.resolveOpenWorldColliders === 'function') {
+ var col = OW.resolveOpenWorldColliders(regId, nx, nz, 0.45);
+ nx = col.x; nz = col.z;
+ }
+ hp.x = nx; hp.z = nz;
+ }
+ }
+ }
+ }
+ };
+ CWP.stepTick = function (dt) {
+ if (inDispatch) return CWP.step.call(this, dt);
+ inDispatch = true;
+ try {
+ return this.step(dt);
+ } finally {
+ inDispatch = false;
+ }
+ };
+ }
+ })();
+ </script>
+ <script src="./lfg_world_open_v090.js?v=233"></script>
+ <script src="./lfg_overland_sim_v090.js?v=233"></script>
+ <script src="./lfg_quests_npcs_v090.js?v=233"></script>
+ <script src="./lfg_vfx_compass_v090.js?v=233"></script>
+ <script src="./lfg_qa_grind_fix_v091.js?v=233"></script>
+ <script src="./lfg_phase1_master_v100.js?v=233"></script>
+ <script src="./lfg_phase2_nextgen_v100.js?v=233"></script>
+ <script src="./lfg_hybrid_eso_v100.js?v=233"></script>
+ <script src="./lfg_skills_120_v100.js?v=233"></script>
+ <script src="./lfg_hud_combat_v100.js?v=233"></script>
+ <script src="./lfg_gear_sets_52_v100.js?v=233"></script>
+ <script src="./lfg_estates_18_v100.js?v=233"></script>
+ <script src="./lfg_perf_spar_v100.js?v=233"></script>
+ <script src="./lfg_tome_ui_v100.js?v=233"></script>
+ <script src="./lfg_live_balance_advisor_v100.js?v=233"></script>
+ <script src="./lfg_brand_splash.js?v=233"></script>
 </body>
 </html>
