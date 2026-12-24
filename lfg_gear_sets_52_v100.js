@@ -53,8 +53,243 @@
  codexTierFilter: 'ALL', /* 'ALL' | 'OVERLAND' | 'DUNGEON' | 'GRAND_TRIAL' */
  codexRoleFilter: 'ACTIVE',
  lastInspectedItemId: '',
+ bagCollapsed: true,
+ activeBagSubTab: 'BAG',
+ armoryDirty: true,
+ potionCdUntilMs: 0,
  procCooldowns: {} /* heroId:setId -> nextReadyMs */
  };
+
+ /* STEP 14B: 5 Collectible, Rare Class-Filtered Tactical Potions (Replaces Infinite Flask!) */
+ var COLLECTIBLE_POTIONS_CATALOG = {
+ POT_HEALTH: {
+   potId: 'POT_HEALTH',
+   name: 'Crimson Draught of Health',
+   shortLbl: 'Health',
+   rarity: 'COMMON_IRON',
+   color: '#f87171',
+   resourceFilter: 'ALL',
+   goldPrice: 95,
+   bossOnly: false,
+   hpBase: 500, hpPerLv: 22, resGain: 0, regenSec: 0, buffPct: 0,
+   desc: 'Restores +500 Base HP (+22/Lv). Usable by all 4 Heroes.'
+ },
+ POT_STAMINA: {
+   potId: 'POT_STAMINA',
+   name: 'Emerald Draught of Stamina',
+   shortLbl: 'Stamina',
+   rarity: 'RARE_BLUE',
+   color: '#4ade80',
+   resourceFilter: 'STAMINA',
+   goldPrice: 135,
+   bossOnly: false,
+   hpBase: 0, hpPerLv: 0, resGain: 55, regenSec: 6, buffPct: 0,
+   desc: 'Restores +55 Stamina + 6s Stamina Regen Surge (Vanguard & Skirmisher Only).'
+ },
+ POT_MAGICKA: {
+   potId: 'POT_MAGICKA',
+   name: 'Sapphire Draught of Magicka',
+   shortLbl: 'Magicka',
+   rarity: 'RARE_BLUE',
+   color: '#60a5fa',
+   resourceFilter: 'MAGICKA',
+   goldPrice: 135,
+   bossOnly: false,
+   hpBase: 0, hpPerLv: 0, resGain: 55, regenSec: 6, buffPct: 0,
+   desc: 'Restores +55 Magicka + 6s Magicka Regen Surge (Battle-Cleric & Magus Only).'
+ },
+ ELIXIR_VIGOR: {
+   potId: 'ELIXIR_VIGOR',
+   name: 'Sovereign Elixir of Vigor',
+   shortLbl: 'Vigor Elixir',
+   rarity: 'LEGENDARY_GOLD',
+   color: '#facc15',
+   resourceFilter: 'STAMINA',
+   goldPrice: 0,
+   bossOnly: true,
+   hpBase: 375, hpPerLv: 18, resGain: 40, regenSec: 8, buffPct: 8,
+   desc: 'Super-Rare Boss Hybrid: +375 HP (+18/Lv), +40 Stamina & +8% Power/Armor for 10s (Stamina Heroes & Co-Op Shareable).'
+ },
+ ELIXIR_RADIANCE: {
+   potId: 'ELIXIR_RADIANCE',
+   name: 'Sovereign Elixir of Radiance',
+   shortLbl: 'Radiance Elixir',
+   rarity: 'LEGENDARY_GOLD',
+   color: '#fde047',
+   resourceFilter: 'MAGICKA',
+   goldPrice: 0,
+   bossOnly: true,
+   hpBase: 375, hpPerLv: 18, resGain: 40, regenSec: 8, buffPct: 8,
+   desc: 'Super-Rare Boss Hybrid: +375 HP (+18/Lv), +40 Magicka & +8% Power/Ward for 10s (Magicka Heroes & Co-Op Shareable).'
+ }
+ };
+
+ function isMagickaHeroClass(cid) {
+   return cid === 'sanctum_cleric' || cid === 'arcane_magus';
+ }
+
+ function getAllowedPotionsForClass(cid) {
+   var wantRes = isMagickaHeroClass(cid) ? 'MAGICKA' : 'STAMINA';
+   return Object.keys(COLLECTIBLE_POTIONS_CATALOG)
+     .map(function (k) { return COLLECTIBLE_POTIONS_CATALOG[k]; })
+     .filter(function (pt) { return pt.resourceFilter === 'ALL' || pt.resourceFilter === wantRes; });
+ }
+
+ function ensurePotionPouchState(p, cid) {
+   if (!p) return null;
+   if (!p.potionCounts || typeof p.potionCounts !== 'object') {
+     /* Starter kit: 3x Crimson Health Draughts + 1x Class Resource Draught */
+     p.potionCounts = {
+       POT_HEALTH: 3,
+       POT_STAMINA: 1,
+       POT_MAGICKA: 1,
+       ELIXIR_VIGOR: 0,
+       ELIXIR_RADIANCE: 0
+     };
+   }
+   Object.keys(COLLECTIBLE_POTIONS_CATALOG).forEach(function (k) {
+     if (!Number.isFinite(p.potionCounts[k]) || p.potionCounts[k] < 0) p.potionCounts[k] = 0;
+   });
+   if (!p.selectedPotionByClass || typeof p.selectedPotionByClass !== 'object') {
+     p.selectedPotionByClass = {};
+   }
+   var allowed = getAllowedPotionsForClass(cid || p.activeClassId || 'ironclad_vanguard');
+   var curSel = p.selectedPotionByClass[cid];
+   var isValid = allowed.some(function (pt) { return pt.potId === curSel; });
+   if (!isValid) {
+     curSel = 'POT_HEALTH';
+     p.selectedPotionByClass[cid] = curSel;
+   }
+   /* Auto-fallback to another owned allowed potion if current slot has 0 and another has > 0 */
+   if ((p.potionCounts[curSel] || 0) <= 0) {
+     var fallback = allowed.find(function (pt) { return (p.potionCounts[pt.potId] || 0) > 0; });
+     if (fallback) p.selectedPotionByClass[cid] = fallback.potId;
+   }
+   return p.potionCounts;
+ }
+
+ function grantCollectiblePotionDrop(ss, cid, sourceTier) {
+   if (!ss || !ss.profile) return null;
+   var p = ss.profile;
+   var actCid = cid || p.activeClassId || 'ironclad_vanguard';
+   ensurePotionPouchState(p, actCid);
+   var isMag = isMagickaHeroClass(actCid);
+   var resPot = isMag ? 'POT_MAGICKA' : 'POT_STAMINA';
+   var hybPot = isMag ? 'ELIXIR_RADIANCE' : 'ELIXIR_VIGOR';
+   var grantedId = null;
+
+   if (sourceTier === 'GRAND_TRIAL' || sourceTier === 'APEX_BOSS') {
+     grantedId = hybPot;
+   } else if (sourceTier === 'DUNGEON_BOSS' || sourceTier === 'GILDED_CHEST') {
+     grantedId = (Math.random() < 0.48) ? hybPot : resPot;
+   } else if (sourceTier === 'FIELD_BOSS') {
+     grantedId = (Math.random() < 0.55) ? resPot : 'POT_HEALTH';
+   } else {
+     grantedId = (Math.random() < 0.38) ? resPot : 'POT_HEALTH';
+   }
+   p.potionCounts[grantedId] = (Number(p.potionCounts[grantedId]) || 0) + 1;
+   s10c.armoryDirty = true;
+   ss.save();
+   return COLLECTIBLE_POTIONS_CATALOG[grantedId] || null;
+ }
+
+ function consumeActiveClassPotion(w, ss) {
+   var world = w || resolveWorld();
+   var store = ss || resolveSaveStore();
+   if (!world || !store || !store.profile) return { ok: false, reason: 'Unavailable' };
+   var p = store.profile;
+   var lh = world.getLocalHero ? world.getLocalHero() : null;
+   var cid = p.activeClassId || (lh && lh.classId) || 'ironclad_vanguard';
+   ensurePotionPouchState(p, cid);
+
+   var now = Date.now();
+   if (now < (s10c.potionCdUntilMs || 0)) {
+     var remS = Math.ceil((s10c.potionCdUntilMs - now) / 1000);
+     showToast('Potion Cooldown (' + remS + 's remaining)!');
+     return { ok: false, reason: 'Cooldown' };
+   }
+   var potId = p.selectedPotionByClass[cid] || 'POT_HEALTH';
+   var spec = COLLECTIBLE_POTIONS_CATALOG[potId] || COLLECTIBLE_POTIONS_CATALOG.POT_HEALTH;
+   var qty = Number(p.potionCounts[spec.potId]) || 0;
+   if (qty <= 0) {
+     showToast('Out of ' + spec.name + ' (x0)! Loot chests/bosses or restock Draughts in [Gear].');
+     return { ok: false, reason: 'Empty' };
+   }
+
+   var cp = store.getClassProgress ? store.getClassProgress(cid) : { level: 1 };
+   var lv = Math.max(1, Number(cp && cp.level) || 1);
+   p.potionCounts[spec.potId] = Math.max(0, qty - 1);
+   s10c.potionCdUntilMs = now + 15000;
+
+   if (lh) {
+     var hpGain = spec.hpBase > 0 ? Math.round(spec.hpBase + (lv - 1) * spec.hpPerLv) : 0;
+     if (hpGain > 0) {
+       lh.hp = Math.min(lh.maxHp || 1500, (Number(lh.hp) || 1) + hpGain);
+     }
+     if (spec.resGain > 0) {
+       lh.resource = Math.min(lh.maxResource || 100, (Number(lh.resource) || 0) + spec.resGain);
+     }
+     if (spec.regenSec > 0) {
+       lh.__v14PotionRegenUntilMs = now + spec.regenSec * 1000;
+     }
+     if (spec.buffPct > 0) {
+       lh.__v14ElixirBuffUntilMs = now + 10000;
+       var wardAmt = Math.round((lh.maxHp || 1400) * 0.14);
+       lh.barrier = Math.max(Number(lh.barrier) || 0, wardAmt);
+     }
+     if (world.callbacks && world.callbacks.onFct) {
+       var fctMsg = (hpGain > 0 ? ('+' + hpGain + ' HP ') : '') + (spec.resGain > 0 ? ('+' + spec.resGain + ' ' + (isMagickaHeroClass(cid) ? 'MAG' : 'STAM')) : '');
+       world.callbacks.onFct({ x: lh.x, y: 1.82, z: lh.z, text: fctMsg.trim(), color: spec.color, kind: 'HEAL_BURST', sourceId: lh.id });
+     }
+     if (world.callbacks && world.callbacks.onSfx) world.callbacks.onSfx('HEAL_CHIME');
+   }
+   ensurePotionPouchState(p, cid);
+   s10c.armoryDirty = true;
+   store.save();
+   syncHudPotionQuickslotButton();
+   showToast('Drank ' + spec.name + ' (' + (p.potionCounts[spec.potId] || 0) + ' left)!');
+   return { ok: true, potion: spec, remaining: p.potionCounts[spec.potId] || 0 };
+ }
+
+ function syncHudPotionQuickslotButton() {
+   if (typeof document === 'undefined') return;
+   var ss = resolveSaveStore();
+   if (!ss || !ss.profile) return;
+   var p = ss.profile;
+   var cid = p.activeClassId || 'ironclad_vanguard';
+   ensurePotionPouchState(p, cid);
+   var potId = p.selectedPotionByClass[cid] || 'POT_HEALTH';
+   var spec = COLLECTIBLE_POTIONS_CATALOG[potId] || COLLECTIBLE_POTIONS_CATALOG.POT_HEALTH;
+   var qty = Number(p.potionCounts[spec.potId]) || 0;
+   var remCd = Math.max(0, Math.ceil(((s10c.potionCdUntilMs || 0) - Date.now()) / 1000));
+
+   var qBtn = document.getElementById('v100-quickslot-trigger-btn');
+   if (qBtn) {
+     if (!qBtn.__v14PotionBound) {
+       qBtn.__v14PotionBound = true;
+       var downAt = 0;
+       qBtn.addEventListener('pointerdown', function () { downAt = Date.now(); }, true);
+       qBtn.addEventListener('click', function (ev) {
+         var heldMs = downAt ? (Date.now() - downAt) : 0;
+         /* Short tap drinks the active collectible potion; long-press (>380ms) still opens Radial Quick-Wheel if desired */
+         if (heldMs < 380) {
+           ev.stopImmediatePropagation();
+           ev.preventDefault();
+           consumeActiveClassPotion(resolveWorld(), resolveSaveStore());
+         }
+       }, true);
+     }
+     var wantHtml = '<span style="font-size:8.6px;font-weight:900;color:' + (qty > 0 ? spec.color : '#94a3b8') + ';line-height:1.1;text-align:center;">' +
+       (remCd > 0 ? (remCd + 's') : esc(spec.shortLbl)) +
+       '<br><strong style="color:' + (qty > 0 ? '#fffbeb' : '#fca5a5') + ';font-size:9.8px;">x' + qty + '</strong></span>';
+     if (qBtn.dataset.v14Html !== wantHtml) {
+       qBtn.dataset.v14Html = wantHtml;
+       qBtn.innerHTML = wantHtml;
+       qBtn.style.opacity = qty > 0 ? '1' : '0.62';
+       qBtn.title = spec.name + ' (x' + qty + ') -- Tap to Drink, Open [Gear] to switch potion';
+     }
+   }
+ }
 
  /* Clean Lore Names for Raw Instance / Dungeon / Cave / Trial Codes */
  var CLEAN_PLACE_NAMES = {
@@ -1237,8 +1472,14 @@
  if (bossNowDead && ss) {
  var lootRes = rollBossInstanceLootForActiveClass(this, ss, this.currentInstanceId);
  if (lootRes && lootRes.ok && lootRes.item) {
- if (p) { ensureStep13ArmoryProfileFields(p); p.relicLeadScrolls = (Number(p.relicLeadScrolls) || 0) + 1; ss.save(); }
- showToast('Boss Coffer [' + lootRes.rarity.replace('_', ' ') + ']: Looted ' + lootRes.item.name + (lootRes.sealGranted ? ' + 1 Sovereign Tempering Seal!' : '!'));
+ var potDrop = null;
+ if (p) {
+ ensureStep13ArmoryProfileFields(p);
+ p.relicLeadScrolls = (Number(p.relicLeadScrolls) || 0) + 1;
+ potDrop = grantCollectiblePotionDrop(ss, p.activeClassId, lootRes.tier === 'GRAND_TRIAL' ? 'GRAND_TRIAL' : ((lootRes.veteranTier || 0) >= 5 ? 'APEX_BOSS' : 'DUNGEON_BOSS'));
+ ss.save();
+ }
+ showToast('Boss Coffer [' + lootRes.rarity.replace('_', ' ') + ']: Looted ' + lootRes.item.name + (potDrop ? (' + 1 ' + potDrop.name) : '') + (lootRes.sealGranted ? ' + 1 Sovereign Seal!' : '!'));
  } else if (lootRes && lootRes.consolation) {
  showToast('Weekly Raid Assist Reward: ' + lootRes.consolation);
  }
@@ -1263,6 +1504,10 @@
  lh.__v100SetBonusDef = sum.bonusDef;
  lh.__v100SetBonusHp = sum.bonusHp;
 
+ if ((Number(lh.__v14PotionRegenUntilMs) || 0) > Date.now()) {
+ var pDt = Math.min(0.1, Math.max(0.016, Number(dt) || 0.05));
+ lh.resource = Math.min(lh.maxResource || 100, (Number(lh.resource) || 0) + 6.5 * pDt);
+ }
  if (sum.has5pc && sum.bestSet && this.inCombat) {
  triggerFivePieceCombatProcIfReady(this, lh, sum.bestSet);
  }
@@ -1564,6 +1809,8 @@
  '  box-shadow: 0 4px 14px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,248,220,0.3);',
  '}',
  '#v13-prominent-setbook-banner:hover { border-color: #ffffff; filter: brightness(1.08); }',
+ '/* Hide legacy duplicate Set Book cards so ONLY #v13-prominent-setbook-banner renders once! */',
+ '#gear-drawer #v100-card-open-codex, #gear-drawer #v100-gear-codex-quickcard, #gear-drawer #v100-gd-open-codex-btn { display: none !important; }',
  '/* Tap-to-Explain Stat Row Styling */',
  '#v100-char-stats-panel [data-v13statkey] { cursor: pointer; border-radius: 5px; transition: background 0.14s ease; }',
  '#v100-char-stats-panel [data-v13statkey]:hover { background: rgba(250, 204, 21, 0.14); }'
@@ -1852,12 +2099,92 @@
 
  var potEl = document.getElementById('v13-potion-belt-card');
  if (potEl) {
- var mealRem = (w && w.localHero && Number(w.localHero.tavernMealSec) > 0) ? Math.ceil(w.localHero.tavernMealSec / 60) + 'm active' : 'Ready to buy (150g)';
- var potWant =
- '<div><strong style="color:#86efac;font-size:10.6px;">&#9879; Sanctuary Vigor Belt Flask (Infinite Refill)</strong>' +
- '<div style="font-size:9.1px;color:#cbd5e1;">Restores <strong>38% Max HP + 25 Resource</strong> on 12s CD (Quick-Slot [Q] / HUD Potion) &bull; Tavern Meal: <span style="color:#fde68a;">' + esc(mealRem) + '</span></div></div>' +
- '<span class="pill" style="color:#4ade80;border-color:#4ade80;flex-shrink:0;">Equipped &bull; &#8734;</span>';
- if (potEl.innerHTML !== potWant) potEl.innerHTML = potWant;
+ ensurePotionPouchState(p, cid);
+ var allowedPots = getAllowedPotionsForClass(cid);
+ var curPotId = p.selectedPotionByClass[cid] || 'POT_HEALTH';
+ var potSig = cid + ':' + curPotId + ':' + Math.floor(p.gold || 0) + ':' + allowedPots.map(function (pt) { return pt.potId + '=' + (p.potionCounts[pt.potId] || 0); }).join(',');
+ if (potEl.dataset.v14PotSig !== potSig) {
+ potEl.dataset.v14PotSig = potSig;
+ potEl.style.flexDirection = 'column';
+ potEl.style.alignItems = 'stretch';
+ potEl.innerHTML =
+ '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
+ '<strong style="color:#86efac;font-size:10.6px;">&#9879; Class Apothecary Quick-Belt (Tap to Slot on HUD)</strong>' +
+ '<span style="font-size:8.8px;color:#fde68a;">15s Combat CD &bull; Filtered for ' + esc((ROLE_BADGE_META[cid] && ROLE_BADGE_META[cid].short) || 'Hero') + '</span>' +
+ '</div>' +
+ '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:3px;">' +
+ allowedPots.map(function (pt) {
+ var cnt = Number(p.potionCounts[pt.potId]) || 0;
+ var isSel = (curPotId === pt.potId);
+ return '<div data-v14pickpot="' + pt.potId + '" style="display:flex;flex-direction:column;gap:3px;padding:5px 6px;border-radius:7px;cursor:pointer;background:' + (isSel ? 'rgba(6,78,59,0.55)' : 'rgba(15,23,42,0.9)') + ';border:1.5px solid ' + (isSel ? '#4ade80' : (pt.bossOnly ? '#facc15' : 'rgba(148,163,184,0.35)')) + ';">' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;gap:3px;">' +
+ '<strong style="font-size:9.3px;color:' + pt.color + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(pt.shortLbl) + '</strong>' +
+ '<span class="pill" style="padding:0 5px;font-size:8.8px;color:' + (cnt > 0 ? '#fffbeb' : '#fca5a5') + ';">x' + cnt + '</span>' +
+ '</div>' +
+ '<div style="font-size:8.1px;color:#cbd5e1;line-height:1.25;">' + esc(pt.bossOnly ? '+375 HP, +40 Res & +8% Stats' : (pt.hpBase > 0 ? ('+' + (pt.hpBase + (heroLv - 1) * pt.hpPerLv) + ' HP') : ('+' + pt.resGain + ' Res + Surge'))) + '</div>' +
+ '<div style="display:flex;gap:3px;margin-top:auto;">' +
+ (pt.goldPrice > 0
+   ? ('<button type="button" class="btn" data-v14buypot="' + pt.potId + '" style="width:100%;padding:2px 4px;font-size:8.2px;">Buy +1 (' + pt.goldPrice + 'g)</button>')
+   : (cnt > 0
+      ? ('<button type="button" class="btn" data-v14sharepot="' + pt.potId + '" style="width:100%;padding:2px 4px;font-size:8.1px;border-color:#fde047;color:#fef08a;">Share Co-Op</button>')
+      : '<span style="font-size:7.9px;color:#fde68a;font-weight:700;">Boss / Coffer Drop</span>')) +
+ '</div>' +
+ '</div>';
+ }).join('') +
+ '</div>';
+
+ potEl.querySelectorAll('[data-v14pickpot]').forEach(function (el) {
+ el.addEventListener('click', function (ev) {
+ if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+ ev.stopPropagation();
+ var pid = el.getAttribute('data-v14pickpot');
+ p.selectedPotionByClass[cid] = pid;
+ ss.save();
+ potEl.dataset.v14PotSig = '';
+ syncHudPotionQuickslotButton();
+ enhanceArmoryInspectorStatsAndPlainEnglish();
+ showToast('Slotted ' + COLLECTIBLE_POTIONS_CATALOG[pid].name + ' on HUD Potion Button!');
+ });
+ });
+ potEl.querySelectorAll('[data-v14buypot]').forEach(function (b) {
+ b.addEventListener('click', function (ev) {
+ ev.stopPropagation();
+ var pid = b.getAttribute('data-v14buypot');
+ var spec = COLLECTIBLE_POTIONS_CATALOG[pid];
+ if (!spec || !spec.goldPrice) return;
+ if ((Number(p.gold) || 0) < spec.goldPrice) {
+ showToast('Need ' + spec.goldPrice + 'g to buy ' + spec.name + '!');
+ return;
+ }
+ p.gold = Math.floor(Number(p.gold) || 0) - spec.goldPrice;
+ p.potionCounts[pid] = (Number(p.potionCounts[pid]) || 0) + 1;
+ p.selectedPotionByClass[cid] = pid;
+ ss.save();
+ potEl.dataset.v14PotSig = '';
+ syncHudPotionQuickslotButton();
+ enhanceArmoryInspectorStatsAndPlainEnglish();
+ showToast('Purchased +1 ' + spec.name + ' (x' + p.potionCounts[pid] + ')!');
+ });
+ });
+ potEl.querySelectorAll('[data-v14sharepot]').forEach(function (b) {
+ b.addEventListener('click', function (ev) {
+ ev.stopPropagation();
+ var pid = b.getAttribute('data-v14sharepot');
+ var spec = COLLECTIBLE_POTIONS_CATALOG[pid];
+ if (!spec || (p.potionCounts[pid] || 0) < 1) return;
+ p.potionCounts[pid] -= 1;
+ ss.save();
+ potEl.dataset.v14PotSig = '';
+ syncHudPotionQuickslotButton();
+ enhanceArmoryInspectorStatsAndPlainEnglish();
+ var shareCode = 'BREW.' + pid + '.' + ((Date.now() % 8999) + 1000);
+ if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+ try { root.navigator.clipboard.writeText(shareCode); } catch (_) {}
+ }
+ showToast('Shared 1 ' + spec.name + ' with Co-Op Squad! (Gift Code copied: ' + shareCode + ')');
+ });
+ });
+ }
  }
 
  /* 6B. Plain-English Forge & Perk Rewrites + Replace raw class IDs ("ironclad_vanguard") with Role Shield Emblem! */
@@ -1904,16 +2231,21 @@
  bagList.parentNode.insertBefore(wrelPane, bagList.nextSibling);
  }
 
- bagBtn.addEventListener('click', function () {
+ bagBtn.addEventListener('click', function (ev) {
  if (s10c.activeBagSubTab === 'BAG') {
- /* Clicking Carry Bag while already active toggles Collapse / Expand! */
+ /* Toggle Collapse / Expand cleanly without racing base tab click */
  s10c.bagCollapsed = !s10c.bagCollapsed;
+ if (s10c.bagCollapsed) {
+ ev.stopImmediatePropagation();
+ ev.preventDefault();
+ }
  } else {
  s10c.activeBagSubTab = 'BAG';
  s10c.bagCollapsed = false;
  }
- setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 15);
- });
+ s10c.armoryDirty = true;
+ setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 18);
+ }, true);
  vaultBtn.addEventListener('click', function () {
  s10c.activeBagSubTab = 'VAULT';
  s10c.bagCollapsed = false;
@@ -2000,6 +2332,72 @@
  };
  markLockedAndClassRows(document.getElementById('gd-equipped-slots'), false);
  markLockedAndClassRows(bagList, true);
+
+ /* STEP 14B GUARANTEE: If Carry Bag is expanded (s10c.activeBagSubTab === 'BAG' && !s10c.bagCollapsed)
+  * and visible rows inside #gd-bag-list don't match activeClassBagItems.length, render authoritative rows directly! */
+ if (bagList && s10c.activeBagSubTab === 'BAG' && !s10c.bagCollapsed) {
+   bagList.style.setProperty('display', 'flex', 'important');
+   var visRows = Array.prototype.filter.call(bagList.children || [], function (ch) {
+     return ch && ch.style && ch.style.display !== 'none';
+   });
+   if (activeClassBagItems.length === 0) {
+     if (!bagList.querySelector('.v14-empty-bag-note')) {
+       bagList.innerHTML = '<div class="v14-empty-bag-note" style="font-size:10px;color:#94a3b8;padding:6px 8px;">Carry Bag is empty for ' + esc((ROLE_BADGE_META[cid] && ROLE_BADGE_META[cid].short) || 'this class') + '. Defeat monsters, unseal chests, or excavate a Weapon Relic Lead!</div>';
+     }
+   } else if (visRows.length !== activeClassBagItems.length || bagList.querySelector('.v14-empty-bag-note')) {
+     var rarColors = { COMMON_IRON: '#34d399', RARE_BLUE: '#60a5fa', EPIC_PURPLE: '#c084fc', LEGENDARY_GOLD: '#facc15' };
+     var TU = root.LFGTomeUi11C;
+     bagList.innerHTML = activeClassBagItems.map(function (it) {
+       var iid = it.itemId || it.id || '';
+       var isW = !!(it.weaponId || it.kind === 'WEAPON' || String(it.slot || '').toUpperCase() === 'WEAPON');
+       var kindLbl = isW ? 'WEAPON' : ('ARMOR - ' + String(it.slot || 'CHEST').toUpperCase());
+       var rCol = rarColors[it.rarity] || '#94a3b8';
+       var artUrl = (TU && TU.getDistinctGearArtworkDataUrl) ? TU.getDistinctGearArtworkDataUrl(it) : '';
+       return '<div class="slot-row v11c-has-art' + (it.locked ? ' v13-item-locked' : '') + '" data-inspectbag="' + esc(iid) + '" style="border-left:3.5px solid ' + rCol + ';cursor:pointer;flex-wrap:wrap;">' +
+         '<div style="display:flex;align-items:center;min-width:0;flex:1;">' +
+           (artUrl ? ('<img class="v11c-gear-art-thumb" src="' + artUrl + '" alt="" />') : '') +
+           '<div style="min-width:0;">' +
+             '<div><span class="v12c-item-kind-pill ' + (isW ? 'wpn' : 'arm') + '">' + esc(kindLbl) + '</span>' +
+             '<strong style="color:' + rCol + ';font-size:10.8px;">' + esc(scrubRawInstanceCodes(it.itemName || it.name || 'Relic')) + '</strong>' +
+             (it.locked ? '<span class="v13-lock-badge-red">&#128274; LOCKED</span>' : '') + '</div>' +
+             '<div style="font-size:9px;color:#cbd5e1;">' + esc(formatItemEffectiveLevelLabel(it)) + ' &bull; +' + (it.atk || it.atkBonus || 0) + ' Pwr / +' + (it.def || it.defBonus || 0) + ' Arm</div>' +
+           '</div>' +
+         '</div>' +
+         '<div style="display:flex;gap:4px;align-items:center;">' +
+           '<button type="button" class="btn primary" data-v14quickeq="' + esc(iid) + '" style="padding:3px 8px;font-size:9.4px;">Equip</button>' +
+           '<button type="button" class="btn" data-v14quicklock="' + esc(iid) + '" style="padding:3px 7px;font-size:9.2px;' + (it.locked ? 'background:#991b1b;border-color:#fca5a5;color:#fff;' : '') + '">' + (it.locked ? 'Unlock' : 'Lock') + '</button>' +
+         '</div>' +
+       '</div>';
+     }).join('');
+
+     bagList.querySelectorAll('[data-v14quicklock]').forEach(function (lb) {
+       lb.addEventListener('click', function (ev) {
+         ev.stopImmediatePropagation();
+         ev.preventDefault();
+         var lid = lb.getAttribute('data-v14quicklock');
+         var target = (p.inventory || []).find(function (x) { return x && (x.itemId === lid || x.id === lid); });
+         if (target) {
+           target.locked = !target.locked;
+           ss.save();
+           s10c.armoryDirty = true;
+           enhanceArmoryInspectorStatsAndPlainEnglish();
+         }
+       }, true);
+     });
+     bagList.querySelectorAll('[data-v14quickeq]').forEach(function (eb) {
+       eb.addEventListener('click', function (ev) {
+         ev.stopImmediatePropagation();
+         ev.preventDefault();
+         var eid = eb.getAttribute('data-v14quickeq');
+         s10c.lastInspectedItemId = eid;
+         s10c.inspectorClosed = false;
+         enhanceArmoryInspectorStatsAndPlainEnglish();
+         var eqBtn = document.getElementById('v13-insp-equip-btn');
+         if (eqBtn) eqBtn.click();
+       }, true);
+     });
+   }
+ }
 
  /* 6D. Always-Live Inspector Card (#gd-inspector-card):
  *     - Collapses cleanly when `[X Stop Inspecting]` is tapped (`s10c.inspectorClosed`)
@@ -2236,15 +2634,62 @@ function bootStep10cGearSets52() {
  root.LFGHybridEso.openRelicCodexModal = render52SetRelicCodexModal;
  }
 
+ var OS = root.LFGOverlandSim;
+ if (OS && typeof OS.onMonsterKill === 'function' && !OS.__v14PotionDropsHooked) {
+ OS.__v14PotionDropsHooked = true;
+ OS.onMonsterKill(function (deadEnemy) {
+ var ssNow = resolveSaveStore();
+ if (!ssNow || !ssNow.profile || !deadEnemy) return;
+ var chance = deadEnemy.isBoss ? 0.70 : 0.10;
+ if (Math.random() < chance) {
+ var dropped = grantCollectiblePotionDrop(ssNow, ssNow.profile.activeClassId, deadEnemy.isBoss ? 'FIELD_BOSS' : 'OVERLAND');
+ if (dropped) {
+ syncHudPotionQuickslotButton();
+ showToast('Looted +1 ' + dropped.name + ' (x' + (ssNow.profile.potionCounts[dropped.potId] || 1) + ')!');
+ }
+ }
+ });
+ }
+
  if (typeof document !== 'undefined') {
+ /* Support [Q] / [V] keyboard shortcut for Collectible Class Potion */
+ root.addEventListener('keydown', function (ev) {
+ if (!ev || !ev.key || ev.repeat) return;
+ if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'SELECT')) return;
+ var k = ev.key.toLowerCase();
+ if (k === 'v') {
+ var wNow = resolveWorld();
+ if (wNow && !wNow.pausedByStartMenu) {
+ ev.stopImmediatePropagation();
+ consumeActiveClassPotion(wNow, resolveSaveStore());
+ }
+ }
+ }, true);
+
  document.addEventListener('click', function (ev) {
  var t = ev.target;
  if (!t || !t.closest) return;
+ if (t.closest('#armory-open-btn')) {
+ s10c.armoryDirty = true;
+ /* Synchronous pre-open pass eliminates 220ms Gear Drawer reparenting pop-in! */
+ setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 0);
+ setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 35);
+ return;
+ }
+ /* Prevent native Lock button clicks inside bag/equipped rows from bubbling into [data-inspectbag] race! */
+ var nativeLockBtn = t.closest('[data-lockid], [data-togglelock], button[title*="Lock"], button[title*="lock"]');
+ if (nativeLockBtn && t.closest('#gear-drawer') && nativeLockBtn.id !== 'v13-insp-lock-toggle-btn') {
+ ev.stopPropagation();
+ s10c.armoryDirty = true;
+ setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 20);
+ return;
+ }
  var inspRow = t.closest('[data-inspectbag], [data-inspectid]');
  if (inspRow) {
  s10c.lastInspectedItemId = inspRow.getAttribute('data-inspectbag') || inspRow.getAttribute('data-inspectid') || '';
  s10c.inspectorClosed = false;
- setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 25);
+ s10c.armoryDirty = true;
+ setTimeout(enhanceArmoryInspectorStatsAndPlainEnglish, 16);
  }
  if (t.closest('#v100-card-open-codex, #v100-gear-codex-quickcard, #v100-gd-open-codex-btn, [data-tomechap="CODEX"], #v100-hub-codex-tile')) {
  setTimeout(render52SetRelicCodexModal, 20);
@@ -2261,8 +2706,9 @@ function bootStep10cGearSets52() {
  GWM.prototype.renderFrame = function () {
  var out = prevRf.apply(this, arguments);
  var now = Date.now();
- if (now - lastCheck >= 220) {
+ if (now - lastCheck >= 250) {
  lastCheck = now;
+ syncHudPotionQuickslotButton();
  if (!s10c.__entrancesScrubbedOnce) {
  s10c.__entrancesScrubbedOnce = true;
  scrubOpenWorldEntranceNames();
@@ -2299,7 +2745,12 @@ function bootStep10cGearSets52() {
  }
 
  root.LFGGearSets52 = {
- version: '1.3.0-STEP13',
+ version: '1.4.0-STEP14',
+ COLLECTIBLE_POTIONS_CATALOG: COLLECTIBLE_POTIONS_CATALOG,
+ getAllowedPotionsForClass: getAllowedPotionsForClass,
+ consumeActiveClassPotion: consumeActiveClassPotion,
+ grantCollectiblePotionDrop: grantCollectiblePotionDrop,
+ syncHudPotionQuickslotButton: syncHudPotionQuickslotButton,
  ALL_52_ROLE_SETS: ALL_52_ROLE_SETS,
  SETS_52_MAP: SETS_52_MAP,
  CLEAN_PLACE_NAMES: CLEAN_PLACE_NAMES,

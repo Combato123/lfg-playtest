@@ -8,7 +8,7 @@
  * so repeat loads on Mobile & PC run with zero network stutter!
  * Pure 7-bit ASCII.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v228';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v230';
 var CORE_PRECACHE = [
  './',
  './index.html',

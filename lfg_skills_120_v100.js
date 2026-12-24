@@ -1187,13 +1187,13 @@
  sk.threatMult = Math.max(4.2, Number(sk.threatMult) || 4.2);
  sk.postureBreak = Math.max(20, Number(sk.postureBreak) || 20);
  if (String(sk.desc || '').toLowerCase().indexOf('taunt') === -1) {
- sk.desc = '[Lv.1 Opening Taunt] Taunts target & nearby foes for 15s (4.2x Aggro). ' + (sk.desc || '');
+ sk.desc = '[Lv.1 Opening Taunt] Taunts target & nearby foes for 6s (4.2x Aggro; Active Block refreshes +2.5s). ' + (sk.desc || '');
  }
  } else if (stdIdx === 1 || stdIdx === 3 || stdIdx === 5) {
  sk.__v11bHardTaunt = true;
  sk.threatMult = Math.max(3.6, Number(sk.threatMult) || 3.6);
  if (String(sk.desc || '').toLowerCase().indexOf('taunt') === -1) {
- sk.desc = (sk.desc || '') + ' Forces 15s Taunt & 3.6x Tank Aggro.';
+ sk.desc = (sk.desc || '') + ' Forces 6s Taunt & 3.6x Tank Aggro (Block refreshes +2.5s).';
  }
  } else {
  sk.threatMult = Math.max(2.2, Number(sk.threatMult) || 2.2);
@@ -1368,7 +1368,7 @@ function normalizeAndEnrichSkillGeometryAndDescription(sk, cid, lineIdx) {
  : ('Call down searing First-Bell sunlight up to ' + rangeM.toFixed(1) + 'm (' + radiusM.toFixed(1) + 'm impact radius), dealing Holy damage to enemies and splashing Atonement healing to your squad.');
  } else if (isTank) {
  rawText = deliveryMode === 'SELF_SLAM'
- ? ('Slam the earth to unleash a ' + radiusM.toFixed(1) + 'm iron shockwave around you, damaging and staggering all enemies inside while generating high Tank threat' + (sk.__v11bHardTaunt ? ' and Taunting for 15s.' : '.'))
+ ? ('Slam the earth to unleash a ' + radiusM.toFixed(1) + 'm iron shockwave around you, damaging and staggering all enemies inside while generating high Tank threat' + (sk.__v11bHardTaunt ? ' and Taunting for 5s.' : '.'))
  : (deliveryMode === 'GAP_CLOSER'
  ? ('Charge up to ' + rangeM.toFixed(1) + 'm into your foe and crash down in a ' + radiusM.toFixed(1) + 'm shield impact, dealing physical damage, Posture stagger, and high Tank threat.')
  : ('Deliver a heavy ' + rangeM.toFixed(1) + 'm fortified strike (' + radiusM.toFixed(1) + 'm cleave), fracturing enemy Posture and reinforcing your frontline guard.'));
@@ -1944,6 +1944,9 @@ function executeV9cWeaponSkillInWorld(world, hero, sk, opts) {
  if (weaveActive) {
  hero.__v086WeaveWindow = 0;
  hero.__v086WeaveSurgeSec = 0.85;
+ if (hero.isLocal && world.callbacks && world.callbacks.onFct) {
+ world.callbacks.onFct({ x: hero.x, y: 1.72, z: hero.z, text: 'WEAVE +15% (+4)', color: '#fde047', kind: 'SYSTEM', sourceId: hero.id });
+ }
  }
 
  if (!sk.isUltimate) {
@@ -2560,8 +2563,9 @@ function installFreeMixDualBarEngineHooks() {
 
  var applyAuthoritativeTankTauntToEnemy = function (enemy, tankHero, threatBoost, durSec) {
  if (!enemy || enemy.hp <= 0 || !tankHero) return;
+ var dSec = Math.max(1.5, Number(durSec) || 6.0);
  var hid = tankHero.id || 'local_hero';
- var baseAdd = Math.max(320, Math.round((Number(tankHero.atk) || 55) * (threatBoost || 4.0) * 6.5));
+ var baseAdd = Math.max(260, Math.round((Number(tankHero.atk) || 55) * (threatBoost || 3.8) * 5.2));
  if (!enemy.threat || typeof enemy.threat !== 'object') enemy.threat = {};
  if (!enemy.threatTable || typeof enemy.threatTable !== 'object') enemy.threatTable = {};
  enemy.threat[hid] = (Number(enemy.threat[hid]) || 0) + baseAdd;
@@ -2569,16 +2573,16 @@ function installFreeMixDualBarEngineHooks() {
  enemy.aggroTargetId = hid;
  enemy.targetHeroId = hid;
  enemy.__v11bTauntedById = hid;
- enemy.__v11bTauntedUntilMs = Date.now() + Math.round((durSec || 15) * 1000);
+ enemy.__v11bTauntedUntilMs = Date.now() + Math.round(dSec * 1000);
  if (enemy.abnormalStatuses && typeof enemy.abnormalStatuses === 'object') {
- enemy.abnormalStatuses.TAUNTED = { code: 'TAUNTED', stacks: 1, remaining: durSec || 15, sourceId: hid };
+ enemy.abnormalStatuses.TAUNTED = { code: 'TAUNTED', stacks: 1, remaining: dSec, sourceId: hid };
  }
  if (Array.isArray(enemy.statuses)) {
  var ex = enemy.statuses.find(function (s) { return s && (s.code === 'TAUNTED' || s.id === 'TAUNTED'); });
- if (ex) { ex.remaining = durSec || 15; ex.sourceId = hid; }
- else { enemy.statuses.push({ code: 'TAUNTED', id: 'TAUNTED', remaining: durSec || 15, sourceId: hid }); }
+ if (ex) { ex.remaining = dSec; ex.sourceId = hid; }
+ else { enemy.statuses.push({ code: 'TAUNTED', id: 'TAUNTED', remaining: dSec, sourceId: hid }); }
  } else if (enemy.statuses && typeof enemy.statuses === 'object') {
- enemy.statuses.TAUNTED = { code: 'TAUNTED', remaining: durSec || 15, sourceId: hid };
+ enemy.statuses.TAUNTED = { code: 'TAUNTED', remaining: dSec, sourceId: hid };
  }
  };
 
@@ -2602,7 +2606,21 @@ function installFreeMixDualBarEngineHooks() {
  }
  if (h && h.classId === 'ironclad_vanguard' && Array.isArray(this.enemies)) {
  var hid = h.id || 'local_hero';
- var swingThreat = Math.max(95, Math.round((Number(h.atk) || 50) * 2.5));
+ var riposteReady = (Number(h.__v14RiposteUntilMs) || 0) > Date.now();
+ if (riposteReady) {
+ h.__v14RiposteUntilMs = 0;
+ h.resource = Math.min(h.maxResource || 100, (Number(h.resource) || 0) + 8);
+ var rTgt = this.enemies.find(function (e) { return e && e.hp > 0 && Math.hypot((e.x || 0) - (h.x || 0), (e.z || 0) - (h.z || 0)) <= 4.8; });
+ if (rTgt) {
+ var rDmg = Math.max(18, Math.round((Number(h.atk) || 52) * 0.65));
+ rTgt.hp = Math.max(0, rTgt.hp - rDmg);
+ if (typeof rTgt.posture === 'number') rTgt.posture = Math.min(rTgt.maxPosture || 100, rTgt.posture + 16);
+ if (this.callbacks && this.callbacks.onFct) {
+ this.callbacks.onFct({ x: rTgt.x, y: 1.15, z: rTgt.z, text: rDmg + '!', color: '#fde047', kind: 'PLAYER_CRIT', sourceId: hid });
+ }
+ }
+ }
+ var swingThreat = Math.max(85, Math.round((Number(h.atk) || 50) * (riposteReady ? 3.4 : 2.1)));
  for (var i = 0; i < this.enemies.length; i++) {
  var en = this.enemies[i];
  if (!en || en.hp <= 0) continue;
@@ -2615,6 +2633,39 @@ function installFreeMixDualBarEngineHooks() {
  }
  }
  return outP;
+ };
+ }
+
+ /* STEP 14B: Active Tank Block / Fury-Block Aggro Bridge (+2.5s Taunt Refresh, +22 Posture & Shield Riposte!) */
+ if (typeof CWP.performDefensiveAction === 'function' && !CWP.__v14TankBlockBridgeHooked) {
+ CWP.__v14TankBlockBridgeHooked = true;
+ var prevDefAct = CWP.performDefensiveAction;
+ CWP.performDefensiveAction = function (heroArg) {
+ var h = heroArg || (this.getLocalHero ? this.getLocalHero() : null);
+ var outD = prevDefAct.apply(this, arguments);
+ if (h && h.classId === 'ironclad_vanguard' && this.inCombat && Array.isArray(this.enemies)) {
+ var nowB = Date.now();
+ if (nowB - (Number(h.__v14LastBlockBridgeMs) || 0) >= 1400) {
+ h.__v14LastBlockBridgeMs = nowB;
+ h.__v14RiposteUntilMs = nowB + 3600;
+ var refreshedAny = false;
+ for (var bi = 0; bi < this.enemies.length; bi++) {
+ var be = this.enemies[bi];
+ if (!be || be.hp <= 0) continue;
+ if (Math.hypot((be.x || 0) - (h.x || 0), (be.z || 0) - (h.z || 0)) <= 5.6) {
+ var remMs = Math.max(0, (Number(be.__v11bTauntedUntilMs) || 0) - nowB);
+ var nextSec = Math.min(6.5, (remMs / 1000) + 2.5);
+ applyAuthoritativeTankTauntToEnemy(be, h, 3.2, nextSec);
+ if (typeof be.posture === 'number') be.posture = Math.min(be.maxPosture || 100, be.posture + 20);
+ refreshedAny = true;
+ }
+ }
+ if (refreshedAny && this.callbacks && this.callbacks.onFct) {
+ this.callbacks.onFct({ x: h.x, y: 1.75, z: h.z, text: 'GUARD TAUNT +2.5s!', color: '#7dd3fc', kind: 'SYSTEM', sourceId: h.id });
+ }
+ }
+ }
+ return outD;
  };
  }
 
@@ -2685,7 +2736,7 @@ function installFreeMixDualBarEngineHooks() {
  if (!te || te.hp <= 0) continue;
  var dTe = Math.hypot((te.x || 0) - (h.x || 0), (te.z || 0) - (h.z || 0));
  if (te.id === lockedId || dTe <= tauntRad) {
- applyAuthoritativeTankTauntToEnemy(te, h, Number(baseSk.threatMult) || 4.0, 15);
+ var isAoeT = (baseSk.deliveryMode === 'SELF_SLAM' || /pull|vacuum|warcry|ring/i.test(String(baseSk.skillId || '') + ' ' + String(baseSk.displayName || ''))); applyAuthoritativeTankTauntToEnemy(te, h, Number(baseSk.threatMult) || 3.8, isAoeT ? 5.0 : 6.0);
  }
  }
  }
@@ -2723,7 +2774,17 @@ function injectStep9cStyles() {
  ' display: flex; gap: 6px; flex-wrap: wrap; align-items: center;',
  ' padding: 2px 7px; border-radius: 6px; font-size: 8.8px; font-weight: 800;',
  ' background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(125, 211, 252, 0.28); color: #bae6fd;',
- '}'
+ '}',
+ /* STEP 14B: Explicit "+15% WEAVE" Micro-Badge on Yellow Skill Proc Highlight! */
+ '.skill-btn.v100-weave-ready { position: relative !important; }',
+ '.skill-btn.v100-weave-ready::after {',
+ ' content: "+15% WEAVE"; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);',
+ ' background: linear-gradient(135deg, #78350f, #ca8a04); border: 1px solid #fef08a; color: #fffbeb;',
+ ' font-size: 7px; font-weight: 900; letter-spacing: 0.25px; padding: 0 4px; border-radius: 4px;',
+ ' white-space: nowrap; pointer-events: none; z-index: 12; box-shadow: 0 2px 5px rgba(0,0,0,0.92);',
+ '}',
+ 'body.v14-hide-weave-glow .skill-btn.v100-weave-ready { box-shadow: none !important; border-color: rgba(212,175,55,0.55) !important; }',
+ 'body.v14-hide-weave-glow .skill-btn.v100-weave-ready::after { display: none !important; }'
  ].join('\n');
  document.head.appendChild(st);
 }
@@ -2807,7 +2868,11 @@ function syncFreeMixBarSwapHudButton() {
  if (skCont && w.getBarSkillIds) {
  var barIds = w.getBarSkillIds(hero, hero.activeBar) || [];
  var btns = skCont.querySelectorAll('.skill-btn');
- var inWeave = (Number(hero.__v086WeaveWindow) || 0) > 0.02;
+ var weaveOff = !!(ss.profile.settings && ss.profile.settings.weaveHighlightOff);
+ if (typeof document !== 'undefined' && document.body) {
+ document.body.classList.toggle('v14-hide-weave-glow', weaveOff);
+ }
+ var inWeave = !weaveOff && ((Number(hero.__v086WeaveWindow) || 0) > 0.02);
  for (var bi = 0; bi < btns.length; bi++) {
  var bEl = btns[bi];
  var sidSlot = barIds[bi];
@@ -2856,8 +2921,8 @@ function inferSkillArchetypeBadge(sk, isClassSkill) {
  var isClericOff = !!(isCleric && (sk.isClericOffensive || Number(sk.powerMult) > 0.05));
  var hasTaunt = (!!sk.__v11bHardTaunt || /taunt|roar|warcry/.test(txt) || Number(sk.threatMult) >= 2.8);
  var hasPull = (/pull|grapple|chain|vacuum|reel/.test(txt));
- if (hasTaunt && hasPull) return 'AOE PULL + TAUNT 15S';
- if (hasTaunt) return 'TAUNT 15S & HIGH AGGRO';
+ if (hasTaunt && hasPull) return 'AOE PULL + TAUNT 5S';
+ if (hasTaunt) return 'TAUNT 6S & HIGH AGGRO';
  if (sk.isUltimate) {
  if (isCleric) return 'ULTIMATE: PARTY SANCTUARY';
  if (sk.classId === 'ironclad_vanguard' || sk.weaponId === 'sword_shield' || sk.weaponId === 'defense_iron_rod') return 'ULTIMATE: AEGIS + TAUNT';
@@ -2893,7 +2958,7 @@ function buildMechanicTagsHtml(sk) {
  var hasPull = (/pull|vacuum|grapple|chain|reel/.test(d));
 
  if (hasTaunt) {
- tags.push({ txt: 'TAUNT 15s', bg: 'rgba(153,27,27,0.88)', bd: '#f87171', col: '#fef2f2' });
+ tags.push({ txt: hasPull ? 'TAUNT 5s' : 'TAUNT 6s', bg: 'rgba(153,27,27,0.88)', bd: '#f87171', col: '#fef2f2' });
  } else if (isTankLine && (Number(sk.threatMult) >= 1.8 || sk.isUltimate)) {
  tags.push({ txt: 'HIGH AGGRO (' + (Number(sk.threatMult) || 2.5).toFixed(1) + 'x)', bg: 'rgba(124,45,18,0.85)', bd: '#fb923c', col: '#ffedd5' });
  }
@@ -3132,6 +3197,9 @@ function renderFull20SkillAbilityTome() {
  else if (pKey === 'VERDANT_LIFE') styleFilter = 'hue-rotate(-32deg) saturate(1.30)';
  }
 
+ var listMemoKey = [cid, heroLv, eqWpnId, actBar, s9cState.tomeCategoryFilter, styleFilter, !!w.inCombat, cp.unspentSkillPoints || 0, bar1Arr.join(','), bar2Arr.join(','), Object.keys(cp.unlockedSkills || {}).length, JSON.stringify(cp.selectedMorphs || {}), JSON.stringify(cp.abilityRanks || {})].join('|');
+ if (listBox.dataset.v14MemoKey === listMemoKey && listBox.children.length > 0) return;
+ listBox.dataset.v14MemoKey = listMemoKey;
  listBox.innerHTML = filtered.map(function (sid) {
  var baseSk = Eng.SKILL_MAP.get(sid);
  if (!baseSk) return '';
@@ -3311,9 +3379,58 @@ function bootStep9cSkills120() {
  }
 
  if (typeof document !== 'undefined') {
+ /* Block hidden legacy #ab-skill-list & #ab-bar-slots-box innerHTML writes so opening Skills Tome NEVER stalls! */
+ ['ab-skill-list', 'ab-bar-slots-box'].forEach(function (hid) {
+ var hEl = document.getElementById(hid);
+ if (hEl && !hEl.__v14NoopGuarded) {
+ hEl.__v14NoopGuarded = true;
+ try {
+ var pd = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+ if (pd && pd.set && pd.get) {
+ pd.set.call(hEl, '');
+ Object.defineProperty(hEl, 'innerHTML', {
+ configurable: true,
+ get: function () { return ''; },
+ set: function () { /* Superseded by #v100-ab-skill-list-120 */ }
+ });
+ }
+ } catch (_) {}
+ }
+ });
+ /* Mount Weave Highlight ON/OFF toggle in Settings -> Audio & HUD */
+ var avPane = document.getElementById('set-pane-av');
+ if (avPane && !document.getElementById('v14-weave-glow-toggle-row')) {
+ var wRow = document.createElement('div');
+ wRow.id = 'v14-weave-glow-toggle-row';
+ wRow.className = 'slot-row';
+ wRow.innerHTML = '<span>Skill Weave (+15% Power) Gold Timing Tag</span><button type="button" id="v14-weave-glow-btn" class="btn primary">ON (+15% WEAVE)</button>';
+ avPane.appendChild(wRow);
+ var wBtn = document.getElementById('v14-weave-glow-btn');
+ var syncWBtn = function () {
+ var ssNow = resolveSaveStore();
+ var off = !!(ssNow && ssNow.profile && ssNow.profile.settings && ssNow.profile.settings.weaveHighlightOff);
+ wBtn.textContent = off ? 'OFF (HIDDEN)' : 'ON (+15% WEAVE)';
+ wBtn.classList.toggle('primary', !off);
+ };
+ wBtn.addEventListener('click', function () {
+ var ssNow = resolveSaveStore();
+ if (!ssNow || !ssNow.profile) return;
+ if (!ssNow.profile.settings) ssNow.profile.settings = {};
+ ssNow.profile.settings.weaveHighlightOff = !ssNow.profile.settings.weaveHighlightOff;
+ ssNow.save();
+ syncWBtn();
+ });
+ setTimeout(syncWBtn, 120);
+ }
+ var tomeRafPending = false;
  var openTomeHooks = function () {
- setTimeout(renderFull20SkillAbilityTome, 20);
- setTimeout(renderFull20SkillAbilityTome, 110);
+ if (tomeRafPending) return;
+ tomeRafPending = true;
+ var run = root.requestAnimationFrame || function (fn) { setTimeout(fn, 16); };
+ run(function () {
+ tomeRafPending = false;
+ renderFull20SkillAbilityTome();
+ });
  };
  var skBtn = document.getElementById('skills-open-btn');
  if (skBtn) skBtn.addEventListener('click', openTomeHooks);
@@ -3341,7 +3458,7 @@ function bootStep9cSkills120() {
 }
 
 root.LFGSkills120 = {
- version: '1.3.0-STEP13',
+ version: '1.4.0-STEP14',
  NEW_WEAPON_SKILLS_V9C: NEW_WEAPON_SKILLS_V9C,
  STANDARD_LADDER_LVS: STANDARD_LADDER_LVS,
  ULTIMATE_LADDER_LVS: ULTIMATE_LADDER_LVS,

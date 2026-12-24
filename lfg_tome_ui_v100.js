@@ -206,7 +206,7 @@
  ' flex: 1 1 auto !important; overflow-y: auto !important;',
  '}',
  '#v12c-loot-drag-handle {',
- ' width: 100%; height: 15px; flex-shrink: 0; cursor: ns-resize; touch-action: none;',
+ ' width: 100%; height: 26px; flex-shrink: 0; cursor: ns-resize; touch-action: none;',
  ' display: flex; align-items: center; justify-content: center; gap: 4px;',
  ' background: linear-gradient(180deg, rgba(20, 18, 38, 0.85), rgba(38, 31, 62, 0.96));',
  ' border-top: 1px solid rgba(212, 175, 55, 0.42); color: #fde68a; font-size: 8.2px; font-weight: 800;',
@@ -222,12 +222,21 @@
  '.v12c-item-kind-pill.wpn { background: rgba(146, 64, 14, 0.88); border: 1px solid #fbbf24; color: #fef3c7; }',
  '.v12c-item-kind-pill.arm { background: rgba(30, 58, 138, 0.85); border: 1px solid #60a5fa; color: #dbeafe; }',
 
- /* STEP 12C: Un-squished World Map Header & Compact Teammate 3D Overhead Bars */
+ /* STEP 14B: Clean 2-Row World Map Header (Row 1: Full-Width Title + Back/Close; Row 2: 6-City Pills + Key) */
  '#v086-world-map-modal .modal-card > div:first-child {',
  ' display: flex !important; flex-wrap: wrap !important; align-items: center !important;',
- ' justify-content: space-between !important; gap: 6px 10px !important; line-height: 1.28 !important;',
+ ' justify-content: space-between !important; gap: 6px 8px !important; line-height: 1.28 !important;',
  '}',
- '#v086-map-title { font-size: 12.2px !important; flex: 1 1 240px !important; min-width: 0 !important; }',
+ '#v086-world-map-modal #v086-map-title {',
+ ' font-size: 13px !important; font-weight: 900 !important; color: #fde047 !important;',
+ ' flex: 1 1 calc(100% - 175px) !important; min-width: 210px !important; order: 1 !important;',
+ ' white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;',
+ '}',
+ '#v086-world-map-modal .v12c-tome-back-btn { order: 2 !important; margin-left: auto !important; }',
+ '#v086-world-map-modal #v086-map-close-btn, #v086-world-map-modal [data-closemodal] { order: 3 !important; }',
+ '#v086-world-map-modal .modal-card > div:first-child > *:not(#v086-map-title):not(.v12c-tome-back-btn):not(#v086-map-close-btn):not([data-closemodal]) {',
+ ' order: 4 !important;',
+ '}',
  '#v100-ally-emblem-oh-layer .ally-name, #v100-ally-emblem-oh-layer .v100-ally-oh-name { display: none !important; }'
  ].join('\n');
  document.head.appendChild(st);
@@ -247,6 +256,7 @@
  SETS: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#c084fc" stroke-width="1.9"><path d="M12 2.8L5 5.6v5.8c0 4.6 3 8.1 7 9.4 4-1.3 7-4.8 7-9.4V5.6L12 2.8z"/><circle cx="12" cy="11.5" r="2.6"/></svg>',
  BESTIARY: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fb923c" stroke-width="1.9"><path d="M4.5 4.5h6.5a2.5 2.5 0 0 1 2.5 2.5v13a2 2 0 0 0-2-2H4.5v-13.5z"/><path d="M19.5 4.5H13a2.5 2.5 0 0 0-2.5 2.5v13a2 2 0 0 1 2-2h7v-13.5z"/></svg>',
  COOP: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#7dd3fc" stroke-width="1.9"><circle cx="8.5" cy="8" r="3.1"/><circle cx="16.2" cy="9" r="2.5"/><path d="M3 19c0-3 2.5-5.2 5.5-5.2S14 16 14 19"/></svg>',
+ SPAR: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#facc15" stroke-width="1.9"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/></svg>',
  SETTINGS: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#cbd5e1" stroke-width="1.9"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4"/></svg>'
  };
 
@@ -311,11 +321,24 @@
  drawer.insertBefore(topMountBtn, grid);
  }
 
- /* Hide legacy #mount-whistle-btn inside grid so Mount isn't duplicated */
- ['v100-hub-mount-tile', 'mount-whistle-btn', 'v086-menu-map-tile'].forEach(function (mid) {
+ /* STEP 14B: Physically .remove() any duplicate Mount [H] or legacy Map clone inside .v085-hub-grid! */
+ ['v100-hub-mount-tile', 'v086-menu-map-tile'].forEach(function (mid) {
  var mEl = document.getElementById(mid);
- if (mEl) mEl.style.setProperty('display', 'none', 'important');
+ if (mEl && mEl.parentNode) mEl.parentNode.removeChild(mEl);
  });
+ var allGridBtns = grid.querySelectorAll('button');
+ for (var gbi = allGridBtns.length - 1; gbi >= 0; gbi--) {
+ var gb = allGridBtns[gbi];
+ var gTxt = String(gb.textContent || '').trim();
+ if (gb.id === 'mount-whistle-btn' || /^mount(\s*\[h\])?$/i.test(gTxt) || gTxt.indexOf('Mount [H]') >= 0) {
+ if (gb.id === 'mount-whistle-btn' && document.body) {
+ gb.style.setProperty('display', 'none', 'important');
+ document.body.appendChild(gb); /* Move out of .v085-hub-grid permanently! */
+ } else if (gb.parentNode) {
+ gb.parentNode.removeChild(gb);
+ }
+ }
+ }
 
  var w = resolveWorld();
  var lh = w && w.getLocalHero ? w.getLocalHero() : null;
@@ -353,6 +376,7 @@
  { id: 'furn-edit-toggle-btn', ico: TOME_ICONS.DECOR, lbl: 'Estate Decor' },
  { id: 'v100-hub-codex-tile', ico: TOME_ICONS.SETS, lbl: 'Set Collection' },
  { id: 'bestiary-open-btn', ico: TOME_ICONS.BESTIARY, lbl: 'Monster Bestiary' },
+ { id: 'spar-duel-btn', ico: TOME_ICONS.SPAR, lbl: 'Sparring Trial' },
  { id: 'lobby-open-btn', ico: TOME_ICONS.COOP, lbl: 'Co-Op & Chat' },
  { id: 'settings-open-btn', ico: TOME_ICONS.SETTINGS, lbl: 'Settings' }
  ];
@@ -393,7 +417,7 @@
  ['estate-modal', 'Estates -- 18 Regional City Apartments, Townhouses & Manors'],
  ['v100-lfg-queue-modal', 'Dungeons & Weekly Grand Trials'],
  ['v100-relic-codex-modal','Set Collection -- 52 Six Lands Sets & Shard Reconstruction'],
- ['bestiary-modal', 'Monster Bestiary -- Six Lands Creatures, Bosses & +3% Mastery'],
+ ['bestiary-modal', 'Monster Bestiary -- Progressive +1% / +2% / +3% Mastery & Trophies'],
  ['lobby-modal', 'Co-Op & Party Chat'],
  ['settings-modal', 'Settings']
  ];
@@ -619,20 +643,32 @@
  return s11c.bestiaryRegionFilter === 'ALL' || m.reg === s11c.bestiaryRegionFilter;
  });
 
+ var getTierLadder = function (tier) {
+ if (tier === 'Grand Trial') return [1, 3, 5];
+ if (tier === 'Dungeon Boss') return [3, 6, 10];
+ if (tier === 'Field Boss') return [5, 10, 15];
+ return [15, 30, 50]; /* Overland Pack */
+ };
  listEl.innerHTML = entries.map(function (m) {
  var kills = Number(killMap[m.id] || killMap[m.name] || 0);
- var mastered = kills >= 5;
+ var lad = getTierLadder(m.tier);
+ var bonusPct = kills >= lad[2] ? 3 : (kills >= lad[1] ? 2 : (kills >= lad[0] ? 1 : 0));
+ var mastered = bonusPct >= 3;
+ var nextGoal = kills < lad[0] ? lad[0] : (kills < lad[1] ? lad[1] : lad[2]);
+ var barPct = Math.min(100, Math.round((kills / Math.max(1, lad[2])) * 100));
  var tierCol = m.tier === 'Grand Trial' ? '#facc15' : (m.tier === 'Dungeon Boss' ? '#c084fc' : (m.tier === 'Field Boss' ? '#f87171' : '#38bdf8'));
  return '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:4px;border-left:3.5px solid ' + tierCol + ';">' +
  '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
  '<strong style="color:#fef08a;font-size:11.2px;">' + esc(m.name) + '</strong>' +
  '<span class="pill" style="font-size:8.6px;color:' + tierCol + ';border-color:' + tierCol + '66;">' + esc(m.tier) + ' &bull; Lv.' + esc(m.lv) + '</span>' +
  '</div>' +
- '<div style="font-size:9.2px;color:#93c5fd;font-weight:800;">Region: ' + esc(m.regName) + '</div>' +
+ '<div style="font-size:9.2px;color:#93c5fd;font-weight:800;">Region: ' + esc(m.regName) + ' &bull; Milestones: ' + lad[0] + ' (+1%) / ' + lad[1] + ' (+2%) / ' + lad[2] + ' (+3% &amp; Trophy)</div>' +
  '<div style="font-size:9.6px;color:#cbd5e1;line-height:1.34;">' + esc(m.lore) + '</div>' +
- '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;font-size:9px;">' +
- '<span style="color:' + (mastered ? '#4ade80' : '#94a3b8') + ';font-weight:800;">Defeated: ' + kills + ' / 5</span>' +
- '<span style="color:' + (mastered ? '#fde047' : '#64748b') + ';font-weight:800;">' + (mastered ? '&#10003; +3% Mastery Active' : '5 Kills = +3% Mastery') + '</span>' +
+ '<div style="width:100%;height:5px;background:rgba(15,23,42,0.9);border-radius:3px;overflow:hidden;margin-top:1px;">' +
+ '<div style="width:' + barPct + '%;height:100%;background:' + (mastered ? '#4ade80' : tierCol) + ';"></div></div>' +
+ '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1px;font-size:9px;">' +
+ '<span style="color:' + (bonusPct > 0 ? '#4ade80' : '#94a3b8') + ';font-weight:800;">Defeated: ' + kills + ' / ' + lad[2] + (mastered ? '' : (' (Next +' + (bonusPct + 1) + '% at ' + nextGoal + ')')) + '</span>' +
+ '<span style="color:' + (bonusPct > 0 ? '#fde047' : '#64748b') + ';font-weight:800;">' + (mastered ? '&#10003; +3% Mastery &amp; Trophy' : (bonusPct > 0 ? ('+' + bonusPct + '% Mastery Active') : (lad[2] + ' Kills = +3% Mastery'))) + '</span>' +
  '</div>' +
  '</div>';
  }).join('');
@@ -1090,9 +1126,75 @@
  }
  }
 
+ /* STEP 14B: Pulsing Golden ACTIVE QUEST Target Ring & Callout Banner on Regional & Continent Map! */
+ var qPos = resolveActiveQuestMapMarker(w, ss, st);
+ if (qPos) {
+   var pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.0075);
+   var qx = qPos.px * cw;
+   var qy = qPos.py * ch;
+   ctx.strokeStyle = '#fde047';
+   ctx.lineWidth = 2.6;
+   ctx.beginPath(); ctx.arc(qx, qy, 12 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
+   ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+   ctx.beginPath(); ctx.arc(qx, qy, 10 + pulse * 4, 0, Math.PI * 2); ctx.fill();
+   ctx.fillStyle = '#fde047';
+   ctx.beginPath(); ctx.arc(qx, qy, 4.5, 0, Math.PI * 2); ctx.fill();
+
+   var tagTxt = 'ACTIVE QUEST: ' + qPos.title.slice(0, 32);
+   ctx.font = 'bold 9.5px sans-serif';
+   var tw = Math.min(cw - 16, Math.max(128, ctx.measureText(tagTxt).width + 18));
+   var txBox = Math.max(8, Math.min(cw - tw - 8, qx - tw * 0.5));
+   var tyBox = (qy > 44) ? (qy - 34) : (qy + 18);
+   ctx.fillStyle = 'rgba(16, 12, 28, 0.95)';
+   ctx.strokeStyle = '#facc15';
+   ctx.lineWidth = 1.8;
+   ctx.fillRect(txBox, tyBox, tw, 20);
+   ctx.strokeRect(txBox, tyBox, tw, 20);
+   ctx.fillStyle = '#fef08a';
+   ctx.textAlign = 'center';
+   ctx.fillText(tagTxt, txBox + tw * 0.5, tyBox + 13.5);
+ }
+
  ctx.restore();
  return out;
  };
+
+ function resolveActiveQuestMapMarker(w, ss, mapState) {
+   if (typeof document === 'undefined') return null;
+   var pill = document.getElementById('focused-quest-pill');
+   var rawTitle = pill ? String(pill.textContent || '').replace(/^Main Quest:\s*/i, '').trim() : '';
+   var QN = root.LFGQuestsNpcs;
+   var qSt = QN && QN.state;
+   var curReg = (w && w.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+   var targetReg = curReg;
+   var wx = 0, wz = 42;
+
+   if (qSt && Array.isArray(qSt.npcs)) {
+     var qNpc = qSt.npcs.find(function (n) { return n && (!n.regionId || n.regionId === curReg) && (n.questMarker === 'TURN_IN' || n.questMarker === 'ACTIVE' || n.hasQuest); }) || qSt.npcs[0];
+     if (qNpc && Number.isFinite(qNpc.x) && Number.isFinite(qNpc.z)) {
+       wx = qNpc.x; wz = qNpc.z;
+       targetReg = qNpc.regionId || curReg;
+     }
+   }
+   if (/bridge|vane|outskirts/i.test(rawTitle)) { wx = 3; wz = 45; }
+   else if (/reliquary|cathedral|rift/i.test(rawTitle)) { wx = 0; wz = -12; }
+   else if (/grotto|cave/i.test(rawTitle)) { wx = -52; wz = -46; }
+   else if (/gargant|warden/i.test(rawTitle)) { wx = -64; wz = -24; }
+
+   if (!rawTitle) rawTitle = 'Current Objective';
+
+   if (mapState && mapState.mapTier === 'CONTINENT') {
+     var cc = CONTINENT_COORDS[targetReg];
+     if (!cc) return null;
+     return { px: cc.x / 1024.0, py: cc.y / 640.0, title: rawTitle };
+   }
+   var viewReg = (mapState && mapState.mapRegionId) || curReg;
+   if (viewReg !== targetReg) return null;
+   /* Regional 260m x 260m world space -> normalized [0..1] canvas coordinates */
+   var px = Math.max(0.08, Math.min(0.92, (wx + 130.0) / 260.0));
+   var py = Math.max(0.10, Math.min(0.90, (wz + 130.0) / 260.0));
+   return { px: px, py: py, title: rawTitle };
+ }
  }
 
  /* ==========================================================================
@@ -1130,6 +1232,14 @@
  showToast('Unsealed ' + chest.label + ': +' + goldAmt + 'g, +2 Bell-Iron, +1 First-Bell Amber, +1 Cinder-Ash (+' + xpAmt + ' XP)!');
  }
  }
+ var GS52 = root.LFGGearSets52;
+ if (GS52 && typeof GS52.grantCollectiblePotionDrop === 'function') {
+   var potRoll = Math.random();
+   if (chest.isGilded ? (potRoll < 0.65) : (potRoll < 0.38)) {
+     var pDrop = GS52.grantCollectiblePotionDrop(ss, ss.profile.activeClassId, chest.isGilded ? 'GILDED_CHEST' : 'OVERLAND');
+     if (pDrop && GS52.syncHudPotionQuickslotButton) GS52.syncHudPotionQuickslotButton();
+   }
+ }
  return res;
  };
 
@@ -1159,60 +1269,191 @@
  * 7B. STEP 12C LAUNCH POLISH: [<- BACK] TO TOME NAVIGATION, BOTTOM-DRAGGABLE
  * CHRONICLE & LOOT LOG, COMPASS "CAVE" SCRUB & OFFLINE PWA INSTALLER
  * ========================================================================== */
+ /* STEP 14B: Unified Modal Stack & Multi-Step Breadcrumb [<- Back] Window Manager (Zero Ghost-Stacking!) */
+ var navHistoryStack = [];
+
+ function openNavLayerById(layerId) {
+   if (!layerId || typeof document === 'undefined') return;
+   var el = document.getElementById(layerId);
+   if (!el) return;
+   if (layerId === 'hud-menu-drawer') {
+     syncUnifiedAdventurersTomeDrawer();
+     el.classList.add('open');
+   } else if (layerId === 'gear-drawer') {
+     el.classList.add('open');
+   } else {
+     el.classList.add('active');
+   }
+ }
+
+ function closeAllActiveModalsExcept(keepId) {
+   if (typeof document === 'undefined') return;
+   var openModals = document.querySelectorAll('.modal-backdrop.active');
+   for (var i = 0; i < openModals.length; i++) {
+     if (openModals[i].id && openModals[i].id !== keepId) {
+       openModals[i].classList.remove('active');
+     }
+   }
+ }
+
+ function pushModalTransition(fromId, toId) {
+   if (fromId && navHistoryStack[navHistoryStack.length - 1] !== fromId) {
+     navHistoryStack.push(fromId);
+   }
+   if (typeof document !== 'undefined' && fromId) {
+     var fEl = document.getElementById(fromId);
+     if (fEl) fEl.classList.remove('active', 'open');
+   }
+   if (toId) {
+     closeAllActiveModalsExcept(toId);
+     openNavLayerById(toId);
+   }
+   setTimeout(syncTomeBackButtonsOnActiveModals, 18);
+ }
+
+ function popModalBackStep(currentModalEl) {
+   /* Special Case: World Map zoomed into REGION from CONTINENT -> step back out to CONTINENT first! */
+   var VC = root.LFGVfxCompass;
+   if (currentModalEl && currentModalEl.id === 'v086-world-map-modal' && VC && VC.state && VC.state.mapTier === 'REGION' && s11c.mapCanBackToContinent) {
+     VC.state.mapTier = 'CONTINENT';
+     s11c.mapCanBackToContinent = false;
+     if (typeof VC.renderCartographicMapFrame === 'function') VC.renderCartographicMapFrame();
+     syncTomeBackButtonsOnActiveModals();
+     return true;
+   }
+   if (currentModalEl) {
+     currentModalEl.classList.remove('active', 'open');
+   }
+   while (navHistoryStack.length > 0) {
+     var prevId = navHistoryStack.pop();
+     if (prevId && (!currentModalEl || prevId !== currentModalEl.id) && document.getElementById(prevId)) {
+       closeAllActiveModalsExcept(prevId);
+       openNavLayerById(prevId);
+       setTimeout(syncTomeBackButtonsOnActiveModals, 18);
+       return true;
+     }
+   }
+   return false;
+ }
+
+ root.LFGModalStack = {
+   stack: navHistoryStack,
+   pushTransition: pushModalTransition,
+   popBack: popModalBackStep,
+   clear: function () { navHistoryStack.length = 0; },
+   handleSystemBack: function () {
+     if (typeof document === 'undefined') return false;
+     var openModals = document.querySelectorAll('.modal-backdrop.active');
+     if (openModals.length > 0) {
+       var topM = openModals[openModals.length - 1];
+       if (!popModalBackStep(topM)) topM.classList.remove('active');
+       return true;
+     }
+     return false;
+   }
+ };
+
  function installTomeBackNavigationButtons() {
- if (typeof document === 'undefined') return;
- if (!document.__v12cTomeOriginTracked) {
- document.__v12cTomeOriginTracked = true;
- document.addEventListener('click', function (ev) {
- var t = ev.target;
- if (!t || !t.closest) return;
- if (t.closest('#hud-menu-drawer .v085-hub-tile')) {
- s11c.openedFromTome = true;
- setTimeout(syncTomeBackButtonsOnActiveModals, 25);
- } else if (t.closest('#armory-open-btn, #skills-open-btn, #pg-open-settings-btn, #pg-open-emporium-btn, #v100-minimap-canvas, #compass-ribbon')) {
- s11c.openedFromTome = false;
- setTimeout(syncTomeBackButtonsOnActiveModals, 25);
- }
- }, true);
- }
- syncTomeBackButtonsOnActiveModals();
+   if (typeof document === 'undefined') return;
+   if (!document.__v14ModalStackTracked) {
+     document.__v14ModalStackTracked = true;
+
+     document.addEventListener('click', function (ev) {
+       var t = ev.target;
+       if (!t || !t.closest) return;
+
+       /* 1. [X Close] clears the whole breadcrumb stack straight back to gameplay */
+       var isClose = t.closest('[data-closemodal], #v086-map-close-btn, #v100-qj-close-btn, #v090-qm-close-btn, #v100-qm-close, #v100-codex-close, #gd-close-btn, .v100-red-close-btn');
+       if (isClose && !t.closest('.v12c-tome-back-btn') && !t.closest('#v13-insp-close-btn')) {
+         navHistoryStack.length = 0;
+         s11c.mapCanBackToContinent = false;
+         return;
+       }
+
+       /* 2. Track Continent -> Region zoom inside World Map so [<- Back] steps Region -> Continent! */
+       if (t.closest('#v086-world-map-modal')) {
+         var VC = root.LFGVfxCompass;
+         if (VC && VC.state && VC.state.mapTier === 'CONTINENT') {
+           setTimeout(function () {
+             if (VC.state.mapTier === 'REGION') {
+               s11c.mapCanBackToContinent = true;
+               syncTomeBackButtonsOnActiveModals();
+             }
+           }, 30);
+         }
+       }
+
+       /* 3. Track Tome -> Modal, Gear Drawer -> Set Book, Settings -> Map, Quest Journal -> Map transitions */
+       if (t.closest('#hud-menu-drawer .v085-hub-tile')) {
+         navHistoryStack.length = 0;
+         navHistoryStack.push('hud-menu-drawer');
+         s11c.mapCanBackToContinent = false;
+         setTimeout(function () {
+           /* Guarantee only ONE modal is active (zero ghost-stacking!) */
+           var act = document.querySelectorAll('.modal-backdrop.active');
+           for (var i = 0; i < act.length - 1; i++) act[i].classList.remove('active');
+           syncTomeBackButtonsOnActiveModals();
+         }, 25);
+       } else if (t.closest('#v13-prominent-setbook-banner, #v100-card-open-codex, #v100-gear-codex-quickcard')) {
+         var gd = document.getElementById('gear-drawer');
+         if (gd && gd.classList.contains('open')) {
+           gd.classList.remove('open');
+           navHistoryStack.push('gear-drawer');
+         }
+         setTimeout(syncTomeBackButtonsOnActiveModals, 25);
+       } else if (t.closest('#v11c-open-world-map-from-set')) {
+         navHistoryStack.push('settings-modal');
+         setTimeout(syncTomeBackButtonsOnActiveModals, 25);
+       } else if (t.closest('#focused-quest-pill') || (t.closest('#v100-quest-journal-modal') && /map|locate/i.test(t.textContent || ''))) {
+         var qm = document.getElementById('v100-quest-journal-modal');
+         if (qm && qm.classList.contains('active')) {
+           qm.classList.remove('active');
+           navHistoryStack.push('v100-quest-journal-modal');
+         }
+         setTimeout(syncTomeBackButtonsOnActiveModals, 35);
+       } else if (t.closest('#armory-open-btn, #skills-open-btn, #pg-open-settings-btn, #pg-open-emporium-btn, #v100-minimap-canvas, #compass-ribbon')) {
+         navHistoryStack.length = 0;
+         s11c.mapCanBackToContinent = false;
+         setTimeout(syncTomeBackButtonsOnActiveModals, 25);
+       }
+     }, true);
+   }
+   syncTomeBackButtonsOnActiveModals();
  }
 
  function syncTomeBackButtonsOnActiveModals() {
- if (typeof document === 'undefined') return;
- var modalIds = [
- 'v086-world-map-modal', 'v100-quest-journal-modal', 'v090-quest-modal', 'v100-lfg-queue-modal',
- 'emporium-modal', 'estate-modal', 'v100-relic-codex-modal',
- 'bestiary-modal', 'lobby-modal', 'settings-modal'
- ];
- for (var i = 0; i < modalIds.length; i++) {
- var mEl = document.getElementById(modalIds[i]);
- if (!mEl) continue;
- var closeBtn = mEl.querySelector('[data-closemodal], #v086-map-close-btn, #v100-qj-close-btn, #v090-qm-close-btn, #v100-qm-close, #v100-codex-close, .v100-red-close-btn');
- if (!closeBtn || !closeBtn.parentNode) continue;
+   if (typeof document === 'undefined') return;
+   var modalIds = [
+     'v086-world-map-modal', 'v100-quest-journal-modal', 'v090-quest-modal', 'v100-lfg-queue-modal',
+     'emporium-modal', 'estate-modal', 'v100-relic-codex-modal',
+     'bestiary-modal', 'lobby-modal', 'settings-modal', 'skills-modal'
+   ];
+   var VC = root.LFGVfxCompass;
+   for (var i = 0; i < modalIds.length; i++) {
+     var mEl = document.getElementById(modalIds[i]);
+     if (!mEl) continue;
+     var closeBtn = mEl.querySelector('[data-closemodal], #v086-map-close-btn, #v100-qj-close-btn, #v090-qm-close-btn, #v100-qm-close, #v100-codex-close, .v100-red-close-btn');
+     if (!closeBtn || !closeBtn.parentNode) continue;
 
- var backBtn = mEl.querySelector('.v12c-tome-back-btn');
- if (!backBtn) {
- backBtn = document.createElement('button');
- backBtn.type = 'button';
- backBtn.className = 'btn v12c-tome-back-btn';
- backBtn.innerHTML = '&#8592; Back';
- backBtn.title = 'Return to Adventurer\'s Tome';
- (function (modalRef) {
- backBtn.addEventListener('click', function (ev) {
- ev.stopPropagation();
- modalRef.classList.remove('active');
- var dr = document.getElementById('hud-menu-drawer');
- if (dr) {
- syncUnifiedAdventurersTomeDrawer();
- dr.classList.add('open');
- }
- });
- })(mEl);
- closeBtn.parentNode.insertBefore(backBtn, closeBtn);
- }
- backBtn.style.display = s11c.openedFromTome ? 'inline-flex' : 'none';
- }
+     var backBtn = mEl.querySelector('.v12c-tome-back-btn');
+     if (!backBtn) {
+       backBtn = document.createElement('button');
+       backBtn.type = 'button';
+       backBtn.className = 'btn v12c-tome-back-btn';
+       backBtn.innerHTML = '&#8592; Back';
+       (function (modalRef) {
+         backBtn.addEventListener('click', function (ev) {
+           ev.stopPropagation();
+           popModalBackStep(modalRef);
+         });
+       })(mEl);
+       closeBtn.parentNode.insertBefore(backBtn, closeBtn);
+     }
+     var canStepOutMap = (mEl.id === 'v086-world-map-modal' && VC && VC.state && VC.state.mapTier === 'REGION' && s11c.mapCanBackToContinent);
+     var showBack = canStepOutMap || (navHistoryStack.length > 0 && navHistoryStack[navHistoryStack.length - 1] !== mEl.id);
+     backBtn.innerHTML = canStepOutMap ? '&#8592; Continent' : '&#8592; Back';
+     backBtn.style.display = showBack ? 'inline-flex' : 'none';
+   }
  }
 
  function installBottomDraggableLootLogAndRarityHighlights() {
@@ -1220,10 +1461,35 @@
  var ticker = document.getElementById('v100-loot-ticker');
  if (!ticker) return;
 
+ /* STEP 14B: Start minimized by default directly beneath the Top-Center Compass! */
+ if (!ticker.__v14DefaultMinimizedOnce) {
+   ticker.__v14DefaultMinimizedOnce = true;
+   ticker.classList.add('collapsed');
+   var inner0 = document.getElementById('v100-ticker-list');
+   if (inner0) inner0.style.display = 'none';
+   var hdr0 = ticker.firstElementChild;
+   if (hdr0 && hdr0.id !== 'v100-ticker-list' && hdr0.id !== 'v12c-loot-drag-handle') {
+     hdr0.style.cursor = 'pointer';
+     hdr0.title = 'Tap to Expand / Minimize Loot & Kill Log';
+     if (!hdr0.__v14ToggleBound) {
+       hdr0.__v14ToggleBound = true;
+       hdr0.addEventListener('click', function (ev) {
+         ev.stopPropagation();
+         var nowCol = ticker.classList.toggle('collapsed');
+         var lst = document.getElementById('v100-ticker-list');
+         if (lst) lst.style.display = nowCol ? 'none' : 'block';
+       });
+     }
+   }
+ } else {
+   var lstSync = document.getElementById('v100-ticker-list');
+   if (lstSync) lstSync.style.display = ticker.classList.contains('collapsed') ? 'none' : 'block';
+ }
+
  if (!s11c.lootLogHeightPx) {
  var savedH = 0;
  try { savedH = Number(root.localStorage && root.localStorage.getItem('lfg_v12c_loot_h')) || 0; } catch (_) {}
- s11c.lootLogHeightPx = (savedH >= 64 && savedH <= 280) ? savedH : 112;
+ s11c.lootLogHeightPx = (savedH >= 72 && savedH <= 280) ? savedH : 124;
  }
 
  var handle = document.getElementById('v12c-loot-drag-handle');
@@ -1237,7 +1503,7 @@
  handle.innerHTML = '<span>&#9776; Drag Down / Up to Resize Log</span>';
  ticker.appendChild(handle);
 
- handle.style.cssText += ';height:20px !important;pointer-events:auto !important;z-index:14 !important;';
+ handle.style.cssText += ';height:26px !important;pointer-events:auto !important;touch-action:none !important;z-index:20 !important;';
  ticker.style.setProperty('pointer-events', 'auto', 'important');
  var dragActive = false;
  var startY = 0;
@@ -1400,7 +1666,7 @@
  var host = String(root.location.hostname || '');
  if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
  try {
- root.navigator.serviceWorker.register('./lfg_sw.js?v=228').catch(function () {});
+ root.navigator.serviceWorker.register('./lfg_sw.js?v=230').catch(function () {});
  } catch (_) {}
  }
  }
@@ -1634,7 +1900,7 @@
  }
 
  root.LFGTomeUi11C = {
- version: '1.3.0-STEP13',
+ version: '1.4.0-STEP14',
  FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
  REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
  state: s11c,

@@ -259,18 +259,22 @@
  '#right-vertical-skill-rail, #skill-buttons-container { pointer-events: none !important; }',
  '#right-vertical-skill-rail .skill-btn, #right-vertical-skill-rail #bar-swap-btn { pointer-events: auto !important; }',
 
- /* 1F. STEP 13: Non-Bouncing Top-Anchored Left Rail & Unlocked Draggable Loot Log! */
+ /* 1F. STEP 14B: Selfie-Cutout Safe Left Party Rail & Top-Center Under-Compass Loot Log! */
  'body #party-frames-wrap {',
  ' top: calc(8px + env(safe-area-inset-top, 0px)) !important;',
- ' left: calc(10px + env(safe-area-inset-left, 0px)) !important;',
+ ' left: max(18px, calc(12px + env(safe-area-inset-left, 0px))) !important;',
  ' width: min(156px, 24vw) !important; transform: none !important;',
  '}',
- 'body:not(.desktop-mmo-hud) #v100-loot-ticker {',
- ' top: calc(8px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important;',
- ' left: calc(172px + env(safe-area-inset-left, 0px)) !important;',
- ' width: min(184px, 26vw) !important;',
- ' max-height: var(--v12c-loot-h, 104px) !important;',
- ' transition: none !important;',
+ 'body #v100-loot-ticker {',
+ ' position: fixed !important;',
+ ' top: calc(64px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important;',
+ ' left: 50% !important; right: auto !important; transform: translateX(-50%) !important;',
+ ' width: min(296px, 42vw) !important;',
+ ' max-height: var(--v12c-loot-h, 118px) !important;',
+ ' z-index: 9 !important; transition: none !important;',
+ '}',
+ 'body #v100-loot-ticker.collapsed {',
+ ' width: auto !important; min-width: 158px !important; max-height: 26px !important; overflow: hidden !important;',
  '}',
  'body #v086-weave-badge { display: none !important; }',
  /* 1G. Creative Dark-Medieval Gilded Main Quest Plaque (#focused-quest-pill) */
@@ -315,7 +319,7 @@
 
  /* 1K. Foldable & Notch Safe-Area Insets (iPhone Duo, Galaxy Z Fold 8, Z TriFold, iOS Dynamic Island) */
  '#top-right-utils { top: calc(7px + env(safe-area-inset-top, 0px)) !important; right: calc(12px + env(safe-area-inset-right, 0px)) !important; }',
- '#joystick-zone { left: calc(14px + env(safe-area-inset-left, 0px)) !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; }',
+ '#joystick-zone { left: max(20px, calc(14px + env(safe-area-inset-left, 0px))) !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; }',
  /* STEP 13: Clean Full-Fit Right Vertical Skill Rail (5 Skills + [BAR 1/2] Swap Button Always Visible!) */
  'body:not(.desktop-mmo-hud) #v11b-subzone-location-plate {',
  ' top: calc(37px + env(safe-area-inset-top, 0px)) !important; right: calc(70px + env(safe-area-inset-right, 0px)) !important;',
@@ -484,23 +488,32 @@
  return strip;
  }
 
- function isEnemyActivelyTaunted(entity) {
- if (!entity) return false;
- if ((entity.__v11bTauntedUntilMs || 0) > Date.now()) return true;
+ function getEnemyTauntRemainingSec(entity) {
+ if (!entity) return 0;
+ var remMs = (Number(entity.__v11bTauntedUntilMs) || 0) - Date.now();
+ if (remMs > 0) return remMs / 1000;
  var st = entity.statuses || entity.abnormalStatuses;
- if (!st) return false;
+ if (!st) return 0;
  if (Array.isArray(st)) {
- return st.some(function (x) { return x && String(x.code || x.id || x).toUpperCase() === 'TAUNTED' && (x.remaining === undefined || x.remaining > 0); });
+ var found = st.find(function (x) { return x && String(x.code || x.id || x).toUpperCase() === 'TAUNTED' && (x.remaining === undefined || x.remaining > 0); });
+ return found ? Math.max(0.5, Number(found.remaining) || 1) : 0;
  }
  var tObj = st.TAUNTED || st.taunted;
- return !!(tObj && (tObj.remaining === undefined || tObj.remaining > 0));
+ return (tObj && (tObj.remaining === undefined || tObj.remaining > 0)) ? Math.max(0.5, Number(tObj.remaining) || 1) : 0;
+ }
+
+ function isEnemyActivelyTaunted(entity) {
+ return getEnemyTauntRemainingSec(entity) > 0;
  }
 
  function formatStatusBadgesCompact(entity) {
  if (!entity) return '';
  var badges = [];
- if (isEnemyActivelyTaunted(entity)) {
- badges.push('<span style="color:#fca5a5;background:rgba(153,27,27,0.92);border:1px solid #f87171;border-radius:4px;padding:0 4px;">[TAUNTED]</span>');
+ var tauntRem = getEnemyTauntRemainingSec(entity);
+ if (tauntRem > 0) {
+ var secCeil = Math.max(1, Math.ceil(tauntRem));
+ var fading = tauntRem < 1.8;
+ badges.push('<span style="color:' + (fading ? '#fef08a' : '#fca5a5') + ';background:' + (fading ? 'rgba(146,64,14,0.96)' : 'rgba(153,27,27,0.92)') + ';border:1px solid ' + (fading ? '#fde047' : '#f87171') + ';border-radius:4px;padding:0 4px;">[' + (fading ? ('TAUNT ' + secCeil + 's!') : ('TAUNTED ' + secCeil + 's')) + ']</span>');
  }
  if ((entity.__v100ExposedTimer || 0) > 0 || (entity.toppledTimer || 0) > 0) {
  badges.push('<span style="color:#fde047;">[EXPOSED]</span>');
@@ -1052,15 +1065,17 @@
  ? wPlate.enemies.find(function (x) { return x && x.id === pl.dataset.eid; })
  : null;
  var tBadge = pl.querySelector('.v11b-plate-taunt');
- var tauntedNow = isEnemyActivelyTaunted(enObj);
- if (tauntedNow) {
+ var tRemPlate = getEnemyTauntRemainingSec(enObj);
+ if (tRemPlate > 0) {
  if (!tBadge) {
  tBadge = document.createElement('span');
  tBadge.className = 'v11b-plate-taunt';
  tBadge.style.cssText = 'margin-left:4px;padding:0 4px;border-radius:4px;font-size:8px;font-weight:900;background:rgba(153,27,27,0.95);border:1px solid #f87171;color:#fef2f2;';
- tBadge.textContent = 'TAUNTED';
  pl.appendChild(tBadge);
  }
+ var wantPTxt = (tRemPlate < 1.8 ? 'TAUNT ' : 'TAUNTED ') + Math.max(1, Math.ceil(tRemPlate)) + 's';
+ if (tBadge.textContent !== wantPTxt) tBadge.textContent = wantPTxt;
+ tBadge.style.borderColor = tRemPlate < 1.8 ? '#fde047' : '#f87171';
  tBadge.style.display = 'inline-block';
  } else if (tBadge) {
  tBadge.style.display = 'none';
@@ -1695,7 +1710,8 @@
  }
 
  root.LFGHudCombat10B = {
- version: '1.3.0-STEP13',
+ version: '1.4.0-STEP14',
+ getEnemyTauntRemainingSec: getEnemyTauntRemainingSec,
  UNIFIED_HP_MODES: UNIFIED_HP_MODES,
  UNIFIED_HP_LABELS: UNIFIED_HP_LABELS,
  state: s10b,
