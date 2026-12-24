@@ -1,5 +1,5 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.4.1 STEP 14 LAUNCH PATCH (?v=234):
+ * LOOKING FOR GROUP (LFG) - v1.4.1 STEP 14 LAUNCH PATCH (?v=235):
  * PIXEL 9 PRO 60 FPS GPU & DOM DE-LAG, START MENU UNLOCK & 4-ROLE EMBLEM CARDS,
  * COMPACT 2x2 SQUAD INPUT FIT, FRIENDS ROSTER ANCHOR, SYNCHRONOUS SINGLE-CTX
  * WEBGL GUARD & BOOT 1V1 SPAR SANITIZER
@@ -2184,7 +2184,7 @@
  }
 
  root.LFGPerfSpar11A = {
- version: '1.4.4-STEP14-V234',
+ version: '1.4.5-STEP14-V235',
  state: s11a,
  isMobileOrTouchViewport: isMobileOrTouchViewport,
  shortestAngleDelta: shortestAngleDelta,
@@ -2217,8 +2217,9 @@
  }
 
   /* ==========================================================================
-   * 7. PATCH V234: STRICT MSQ-01 STARTER HORSE GATE, PREGAME HUD ISOLATION,
-   *    DUPLICATE V085 OVERHEAD SUPPRESSION, ALL-LAYER DEADBAND & QUEST SCROLL
+   * 7. PATCH V235: STRICT MSQ-01 HORSE GATE, PARTY HUD ANTI-BOB SPECIFICITY &
+   *    #boss-hud CLASS LOCK, NEGATIVE-TERRAIN-Y DOUBLE-BOB FIX, IDLE COMPANION
+   *    CLIP/HIP/WORLD LOCK, POST-RENDER ALLY BAR RE-PROJECTION & DOM PURGE
    * ========================================================================== */
   function isStarterHorseEarnedV234(ssArg) {
     var ss = ssArg || resolveSaveStore();
@@ -2253,8 +2254,134 @@
     }
   }
 
-  function stabilizeAllOverheadLayersV234() {
+  function purgeLegacyMountAndBossHudJitterV235() {
     if (typeof document === 'undefined') return;
+    /* 1. Permanently remove #mount-whistle-btn & #v085-hub-zone-btn so 80ms/95ms legacy loops never touch Tome */
+    var mBtn = document.getElementById('mount-whistle-btn');
+    if (mBtn) {
+      mBtn.removeAttribute('id');
+      mBtn.style.setProperty('display', 'none', 'important');
+      if (mBtn.parentNode) mBtn.parentNode.removeChild(mBtn);
+    }
+    var zBtn = document.getElementById('v085-hub-zone-btn');
+    if (zBtn) {
+      zBtn.removeAttribute('id');
+      zBtn.style.setProperty('display', 'none', 'important');
+      if (zBtn.parentNode) zBtn.parentNode.removeChild(zBtn);
+    }
+    /* 2. Stop retired #boss-hud .active <-> body.v086-boss-hud-up 50ms/75ms toggle war from sliding #party-frames-wrap up & down! */
+    var bossHud = document.getElementById('boss-hud');
+    if (bossHud) {
+      if (bossHud.classList.contains('active')) bossHud.classList.remove('active');
+      if (!bossHud.__v235ActiveClassBlocked && bossHud.classList) {
+        bossHud.__v235ActiveClassBlocked = true;
+        var origAdd = bossHud.classList.add;
+        bossHud.classList.add = function () {
+          for (var i = 0; i < arguments.length; i++) {
+            if (arguments[i] !== 'active') origAdd.call(this, arguments[i]);
+          }
+        };
+      }
+    }
+    if (document.body && document.body.classList) {
+      if (document.body.classList.contains('v086-boss-hud-up')) document.body.classList.remove('v086-boss-hud-up');
+      if (document.body.classList.contains('v100-boss-active')) document.body.classList.remove('v100-boss-active');
+    }
+  }
+
+  function sanitizePreOpenWorldTerrainOffsetsV235(scene) {
+    var w = resolveWorld();
+    if (!scene || !scene.children || !w || w.zone !== 'CAMP' || isStartMenuOpenSafe()) return;
+    for (var i = 0; i < scene.children.length; i++) {
+      var top = scene.children[i];
+      if (!top) continue;
+      var list = (top.userData && top.userData.__v090AppliedTerrainY !== undefined) ? [top] : (top.children || []);
+      for (var k = 0; k < list.length; k++) {
+        var sm = list[k];
+        if (!sm || !sm.userData || !sm.userData.__v090AppliedTerrainY) continue;
+        var prevTy = Number(sm.userData.__v090AppliedTerrainY) || 0;
+        var isResetBySync = !!(
+          sm.userData.classId &&
+          sm.userData.unitType !== 'NPC' &&
+          (Math.abs(sm.position.y) < 0.0005 || Math.abs(sm.position.y - 0.68) < 0.005)
+        );
+        if (isResetBySync) {
+          /* syncAndRender already reset position.y to 0 (or 0.68); clear stale terrain delta so negative surfY never double-bobs! */
+          sm.userData.__v090AppliedTerrainY = 0;
+        } else {
+          /* Static NPC rigs not reset by syncAndRender: undo exact signed terrain offset without Math.max(0, ...) clamp */
+          sm.position.y = sm.position.y - prevTy;
+          if (Math.abs(sm.position.y) < 0.001) sm.position.y = 0;
+          sm.userData.__v090AppliedTerrainY = 0;
+        }
+      }
+    }
+  }
+
+  function reprojectAndStabilizePostRenderOverheadsV235(scene, camera) {
+    if (typeof document === 'undefined' || isStartMenuOpenSafe()) return;
+    var T = root.THREE;
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+
+    /* 1. Re-project #v100-ally-emblem-oh-layer AFTER terrain & camera elevation are finalized */
+    var allyLayer = document.getElementById('v100-ally-emblem-oh-layer');
+    if (allyLayer && allyLayer.children && T && camera && scene && w && Array.isArray(w.party)) {
+      var st = (ss && ss.profile && ss.profile.settings) || {};
+      var allyOhMode = st.vf6AllyOverheadMode || 'BAR_PCT';
+      if (allyOhMode !== 'OFF') {
+        camera.updateMatrixWorld();
+        var meshById = {};
+        for (var si = 0; si < scene.children.length; si++) {
+          var sTop = scene.children[si];
+          var sKids = (sTop && sTop.userData && sTop.userData.entityId) ? [sTop] : ((sTop && sTop.children) || []);
+          for (var sk = 0; sk < sKids.length; sk++) {
+            var ch = sKids[sk];
+            if (ch && ch.visible && ch.userData && ch.userData.entityId && ch.userData.classId) {
+              meshById[ch.userData.entityId] = ch;
+            }
+          }
+        }
+        var lh = w.getLocalHero ? w.getLocalHero() : null;
+        var lhIdle = !w.inCombat && lh && Math.hypot(Number(lh.vx) || 0, Number(lh.vz) || 0) < 0.15 && Math.hypot(Number(lh.moveX) || 0, Number(lh.moveZ) || 0) < 0.05;
+        var deadbandPx = lhIdle ? 3.5 : 2.2;
+        var OW = root.LFGOpenWorld;
+        var regId = w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+        var vProj = s11a.__v235ProjVec || (s11a.__v235ProjVec = new T.Vector3());
+
+        for (var bi = 0; bi < allyLayer.children.length; bi++) {
+          var barEl = allyLayer.children[bi];
+          if (!barEl || barEl.style.display === 'none' || !barEl.dataset.pid) continue;
+          var pid = barEl.dataset.pid;
+          var ally = null;
+          for (var pi = 0; pi < w.party.length; pi++) {
+            if (w.party[pi] && w.party[pi].id === pid) { ally = w.party[pi]; break; }
+          }
+          if (!ally) continue;
+          var rMesh = meshById[pid];
+          var ax = rMesh ? rMesh.position.x : (ally._renderX !== undefined ? ally._renderX : (ally.x || 0));
+          var az = rMesh ? rMesh.position.z : (ally._renderZ !== undefined ? ally._renderZ : (ally.z || 0));
+          var ay = rMesh ? rMesh.position.y : ((OW && w.zone === 'CAMP' && OW.getWalkableSurfaceHeight) ? OW.getWalkableSurfaceHeight(regId, ax, az) : 0);
+
+          vProj.set(ax, ay + 2.12, az).project(camera);
+          if (vProj.z < -1.0 || vProj.z > 1.0) continue;
+          var sx = (vProj.x * 0.5 + 0.5) * (root.innerWidth || 800);
+          var sy = (-vProj.y * 0.5 + 0.5) * (root.innerHeight || 450);
+          var px = Number(barEl.dataset.v235Qx), py = Number(barEl.dataset.v235Qy);
+          if (Number.isFinite(px) && Number.isFinite(py) && Math.hypot(sx - px, sy - py) < deadbandPx) {
+            sx = px; sy = py;
+          } else {
+            sx = Math.round(sx); sy = Math.round(sy);
+            barEl.dataset.v235Qx = String(sx);
+            barEl.dataset.v235Qy = String(sy);
+          }
+          var wantTf = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) translate(-50%,-100%)';
+          if (barEl.style.transform !== wantTf) barEl.style.transform = wantTf;
+        }
+      }
+    }
+
+    /* 2. Deadband NPC & Enemy overhead layers */
     var layerIds = ['v090-npc-overhead-layer', 'v100-enemy-plates-root'];
     for (var li = 0; li < layerIds.length; li++) {
       var layer = document.getElementById(layerIds[li]);
@@ -2266,19 +2393,169 @@
         var m = tf.match(/translate3d\(\s*([-\d.]+)px,\s*([-\d.]+)px/);
         if (m) {
           var nx = parseFloat(m[1]), ny = parseFloat(m[2]);
-          var px = Number(b.dataset.v234Qx), py = Number(b.dataset.v234Qy);
-          if (Number.isFinite(px) && Number.isFinite(py) && Math.hypot(nx - px, ny - py) < 2.2) {
+          var qx = Number(b.dataset.v234Qx), qy = Number(b.dataset.v234Qy);
+          if (Number.isFinite(qx) && Number.isFinite(qy) && Math.hypot(nx - qx, ny - qy) < 2.2) {
             var tail = tf.indexOf('translate(-50%') >= 0 ? ' translate(-50%,-100%)' : '';
-            var lockedTf = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)' + tail;
+            var lockedTf = 'translate3d(' + qx.toFixed(1) + 'px,' + qy.toFixed(1) + 'px,0)' + tail;
             if (b.style.transform !== lockedTf) b.style.transform = lockedTf;
           } else {
-            var rx = Math.round(nx), ry = Math.round(ny);
-            b.dataset.v234Qx = String(rx);
-            b.dataset.v234Qy = String(ry);
+            b.dataset.v234Qx = String(Math.round(nx));
+            b.dataset.v234Qy = String(Math.round(ny));
           }
         }
       }
     }
+  }
+
+  function installCompanionIdleAntiBobAndRendererHooksV235() {
+    var Models = root.LFGModels;
+    if (Models && typeof Models.animateHero === 'function' && !Models.__v235CompanionAntiBobWrapped) {
+      Models.__v235CompanionAntiBobWrapped = true;
+      var prevAnimHeroV235 = Models.animateHero;
+      Models.animateHero = function (mesh, hero, clockTime, dt) {
+        var w = resolveWorld();
+        var ud = mesh && mesh.userData;
+        var isCompanion = !!(w && hero && !hero.isLocal && Array.isArray(w.party) && w.party.indexOf(hero) !== -1);
+        var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+        var lhStill = !!(lh && Math.hypot(Number(lh.vx) || 0, Number(lh.vz) || 0) < 0.16 && Math.hypot(Number(lh.moveX) || 0, Number(lh.moveZ) || 0) < 0.05);
+
+        /* Replace Xbot clip #0 ("agree" nodding/bobbing clip) with true "idle" clip whenever available */
+        if (ud && ud.actions && ud.actions.idle && ud.mixer && !ud.__v235IdleClipChecked) {
+          ud.__v235IdleClipChecked = true;
+          var curClip = ud.actions.idle.getClip ? ud.actions.idle.getClip() : ud.actions.idle._clip;
+          if (curClip && /agree/i.test(curClip.name || '')) {
+            var P2 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state;
+            var tpl = P2 && P2.templates && (P2.templates[ud.__v100HeroTplKey] || P2.templates.CDN_XBOT);
+            var clips = (tpl && tpl.animations) || [];
+            for (var ci = 0; ci < clips.length; ci++) {
+              if (clips[ci] && /^idle$/i.test(String(clips[ci].name || '').trim())) {
+                ud.actions.idle.stop();
+                ud.actions.idle = ud.mixer.clipAction(clips[ci]);
+                ud.actions.idle.enabled = true;
+                ud.actions.idle.setEffectiveWeight(1.0);
+                ud.actions.idle.play();
+                ud.mixer.update(0.001);
+                break;
+              }
+            }
+          }
+        }
+
+        if (isCompanion && !w.inCombat && lhStill && ud) {
+          hero.vx = 0;
+          hero.vz = 0;
+          ud.__smoothSpd = 0;
+          ud.locoWeight = 0;
+          ud.__prevWorldX = hero._renderX !== undefined ? hero._renderX : hero.x;
+          ud.__prevWorldZ = hero._renderZ !== undefined ? hero._renderZ : hero.z;
+        }
+
+        var res = prevAnimHeroV235.apply(this, arguments);
+
+        /* Lock vertical Hips / Pelvis Y bounce on stationary OOC AI party teammates */
+        if (isCompanion && !w.inCombat && lhStill && ud) {
+          var hips = (ud.boneMap && ud.boneMap.hips) || (ud.joints && ud.joints.pelvis) || null;
+          if (hips && hips.position) {
+            if (!Number.isFinite(ud.__v235RestHipsY)) {
+              ud.__v235RestHipsY = hips.position.y;
+            } else {
+              hips.position.y = ud.__v235RestHipsY;
+            }
+          }
+          if (ud.modelWrap && ud.modelWrap.position && !hero.activeMountId) {
+            ud.modelWrap.position.y = 0;
+          }
+        }
+        return res;
+      };
+    }
+
+    var WorldMod = root.LFGWorld;
+    var GWM = WorldMod && (WorldMod.GothicWorldManager || WorldMod.WorldSceneManager);
+    if (GWM && GWM.prototype && !GWM.prototype.__v235TerrainAndOverheadHooked) {
+      GWM.prototype.__v235TerrainAndOverheadHooked = true;
+      var prevRf235 = GWM.prototype.renderFrame;
+      GWM.prototype.renderFrame = function (scene, camera) {
+        purgeLegacyMountAndBossHudJitterV235();
+        sanitizePreOpenWorldTerrainOffsetsV235(scene);
+        var out = prevRf235.apply(this, arguments);
+        reprojectAndStabilizePostRenderOverheadsV235(scene, camera);
+        return out;
+      };
+    }
+
+    /* Gate CombatWorld.prototype.whistleOverlandMount so [H] & gamepad D-Up also respect MSQ-01 */
+    var Eng = root.LFGEngine;
+    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+    if (CWP && typeof CWP.whistleOverlandMount === 'function' && !CWP.__v235WhistleGated) {
+      CWP.__v235WhistleGated = true;
+      var origWhistle = CWP.whistleOverlandMount;
+      CWP.whistleOverlandMount = function () {
+        var ss = this.saveStore || resolveSaveStore();
+        if (!isStarterHorseEarnedV234(ss)) {
+          stripPrematureStarterHorseV234(ss, this);
+          showToast('Complete "Road to Ashenhold" with Watch-Captain Vane to earn your Outrider Riding Horse!');
+          return false;
+        }
+        return origWhistle.apply(this, arguments);
+      };
+    }
+
+    /* Unconditional stationary companion settle after 200ms of local hero standing still OOC */
+    setTimeout(function () {
+      var CWP2 = root.LFGEngine && root.LFGEngine.CombatWorld && root.LFGEngine.CombatWorld.prototype;
+      if (!CWP2 || CWP2.__v235UnconditionalSettleWrapped) return;
+      CWP2.__v235UnconditionalSettleWrapped = true;
+      var prevStep235 = CWP2.step || CWP2.stepTick;
+      if (typeof prevStep235 !== 'function') return;
+      var step235 = function (dt) {
+        var r = prevStep235.apply(this, arguments);
+        if (!this.inCombat && !this.pausedByStartMenu && Array.isArray(this.party)) {
+          var lh = this.getLocalHero ? this.getLocalHero() : null;
+          if (!lh) return r;
+          var moving = (Math.hypot(Number(lh.vx) || 0, Number(lh.vz) || 0) > 0.18 || Math.hypot(Number(lh.moveX) || 0, Number(lh.moveZ) || 0) > 0.06);
+          if (moving) {
+            this.__v235IdleSinceMs = 0;
+          } else {
+            if (!this.__v235IdleSinceMs) this.__v235IdleSinceMs = Date.now();
+            if (Date.now() - this.__v235IdleSinceMs >= 200) {
+              var P1 = root.LFGPhase1Master && root.LFGPhase1Master.state;
+              for (var i = 0; i < this.party.length; i++) {
+                var m = this.party[i];
+                if (!m || m.isLocal || m.hp <= 0) continue;
+                if (!Number.isFinite(m.__v235LockX)) {
+                  m.__v235LockX = m.x;
+                  m.__v235LockZ = m.z;
+                  m.__v235LockYaw = Number.isFinite(lh.yaw) ? lh.yaw : (m.yaw || 0);
+                }
+                m.x = m.__v235LockX; m.z = m.__v235LockZ;
+                m.prevX = m.__v235LockX; m.prevZ = m.__v235LockZ;
+                m._renderX = m.__v235LockX; m._renderZ = m.__v235LockZ;
+                m.vx = 0; m.vz = 0;
+                m.yaw = m.__v235LockYaw; m.prevYaw = m.__v235LockYaw;
+                if (P1 && P1.compSmooth && P1.compSmooth[m.id]) {
+                  P1.compSmooth[m.id].x = m.__v235LockX;
+                  P1.compSmooth[m.id].z = m.__v235LockZ;
+                  P1.compSmooth[m.id].vx = 0;
+                  P1.compSmooth[m.id].vz = 0;
+                  P1.compSmooth[m.id].yaw = m.__v235LockYaw;
+                }
+              }
+              return r;
+            }
+          }
+          for (var j = 0; j < this.party.length; j++) {
+            if (this.party[j] && !this.party[j].isLocal) {
+              this.party[j].__v235LockX = NaN;
+              this.party[j].__v235LockZ = NaN;
+            }
+          }
+        }
+        return r;
+      };
+      if (CWP2.step) CWP2.step = step235;
+      else CWP2.stepTick = step235;
+    }, 240);
   }
 
   function installPatchV234PerfAndHorseFixes() {
@@ -2301,7 +2578,23 @@
         'body.v234-pregame-active #tutorial-popup-card {',
         '  display: none !important; pointer-events: none !important;',
         '}',
-        'html body #v085-pooled-overhead-layer { display: none !important; pointer-events: none !important; }',
+        'html body #v085-pooled-overhead-layer,',
+        'html body #boss-hud,',
+        'html body #mount-whistle-btn,',
+        'html body #v085-hub-zone-btn,',
+        'html body #hud-menu-drawer .v085-hub-grid #mount-whistle-btn {',
+        '  display: none !important; pointer-events: none !important;',
+        '}',
+        'html body #party-frames-wrap,',
+        'html body.v086-boss-hud-up #party-frames-wrap,',
+        'html body.v100-boss-active #party-frames-wrap,',
+        'html body.desktop-mmo-hud #party-frames-wrap {',
+        '  top: calc(6px + env(safe-area-inset-top, 0px)) !important;',
+        '  left: max(6px, env(safe-area-inset-left, 6px)) !important;',
+        '  width: min(132px, 18.5vw) !important;',
+        '  transform: none !important;',
+        '  transition: none !important;',
+        '}',
         'html body #v090-quest-modal .v100-qm-shell {',
         '  max-height: calc(100dvh - 16px) !important;',
         '  overflow-y: auto !important; overflow-x: hidden !important;',
@@ -2322,6 +2615,12 @@
         document.body.classList.add('v234-pregame-active');
       }
     }
+
+    purgeLegacyMountAndBossHudJitterV235();
+    setTimeout(purgeLegacyMountAndBossHudJitterV235, 15);
+    setTimeout(purgeLegacyMountAndBossHudJitterV235, 110);
+    installCompanionIdleAntiBobAndRendererHooksV235();
+    setTimeout(installCompanionIdleAntiBobAndRendererHooksV235, 115);
 
     var patchMountLadderAndSim = function () {
       var QF = root.LFGQaGrindFixV091;
@@ -2363,20 +2662,6 @@
     patchMountLadderAndSim();
 
     if (typeof document !== 'undefined') {
-      root.addEventListener('click', function (ev) {
-        var t = ev.target;
-        if (!t || !t.closest) return;
-        if (t.closest('#mount-whistle-btn')) {
-          var ss = resolveSaveStore();
-          if (!isStarterHorseEarnedV234(ss)) {
-            ev.stopImmediatePropagation();
-            ev.preventDefault();
-            stripPrematureStarterHorseV234(ss, resolveWorld());
-            showToast('Complete "Road to Ashenhold" with Watch-Captain Vane to earn your Outrider Riding Horse!');
-          }
-        }
-      }, true);
-
       root.addEventListener('keydown', function (ev) {
         if (!ev || !ev.key || ev.repeat) return;
         if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'SELECT')) return;
@@ -2393,7 +2678,9 @@
     }
 
     setInterval(function () {
+      purgeLegacyMountAndBossHudJitterV235();
       patchMountLadderAndSim();
+      installCompanionIdleAntiBobAndRendererHooksV235();
       var pgOpen = isStartMenuOpenSafe();
       if (typeof document !== 'undefined' && document.body) {
         document.body.classList.toggle('v234-pregame-active', pgOpen);
@@ -2401,19 +2688,11 @@
       var ss = resolveSaveStore();
       var w = resolveWorld();
       stripPrematureStarterHorseV234(ss, w);
-      if (typeof document !== 'undefined') {
-        var mBtn = document.getElementById('mount-whistle-btn');
-        if (mBtn && !isStarterHorseEarnedV234(ss)) {
-          mBtn.style.setProperty('display', 'none', 'important');
-        }
-      }
-      if (!pgOpen) {
-        stabilizeAllOverheadLayersV234();
-      }
-    }, 120);
+    }, 140);
   }
 
   root.LFGPerfSpar11A.isStarterHorseEarnedV234 = isStarterHorseEarnedV234;
+  root.LFGPerfSpar11A.purgeLegacyMountAndBossHudJitterV235 = purgeLegacyMountAndBossHudJitterV235;
   installPatchV234PerfAndHorseFixes();
 
 })(typeof window !== 'undefined' ? window : globalThis);

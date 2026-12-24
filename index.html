@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
  <meta name="apple-mobile-web-app-capable" content="yes" />
  <meta name="theme-color" content="#0b0918" />
- <link rel="manifest" href="./manifest.json?v=234" />
+ <link rel="manifest" href="./manifest.json?v=235" />
  <title>LOOKING FOR GROUP (LFG) v1.0 Hybrid Architecture -- Six Lands Dark-Medieval 3D MMORPG</title>
  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
@@ -417,7 +417,7 @@
  </g>
  </svg>
  <div style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 2px;">
- <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-STEP14-LAUNCH (?v=234)</span>
+ <span class="pill" style="color:#4ade80;border-color:#4ade80;font-size:9.5px;">BUILD v1.0-STEP14-LAUNCH (?v=235)</span>
  <span id="pg-glb-status-pill" class="pill" style="color:#e7d3a1;font-size:9.5px;">Mixamo .GLB + Medieval Render</span>
  </div>
  </div>
@@ -503,7 +503,7 @@
  <button id="armory-open-btn" class="btn v100-tr-medallion" title="Character Stats, Gear &amp; Carry Bag [I]">&#9876; Gear <span id="gear-alert-badge" style="color:#4ade80;"></span></button>
  <button id="skills-open-btn" class="btn v100-tr-medallion" title="Class &amp; Weapon Skills Tome [K]">&#10022; Skills <span id="skills-alert-badge" style="color:#fde047;"></span></button>
  <button id="menu-toggle-btn" class="btn v100-tr-medallion primary" title="Adventurer's Tome (Mount, Shop, Quests, Dungeon LFG, Codex, Estates &amp; Settings)">&#128214; Tome</button>
- <button id="mount-whistle-btn" class="btn" style="display:none;" title="Whistle Riding Horse (MSQ-01 / H)">Mount</button>
+ <button data-retired-mount-whistle="1" class="btn" style="display:none !important;" title="Whistle Riding Horse (MSQ-01 / H)">Mount</button>
  <button id="dungeon-toggle-btn" class="btn primary" style="display:none;">Reliquary</button>
  <button id="estate-open-btn" class="btn" style="display:none;">Estates</button>
  <button id="emporium-open-btn" class="btn primary" style="display:none;">Emporium</button>
@@ -924,7 +924,7 @@
  <div id="modal-legend-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;"></div>
  <div id="lfg-credits-version-badge" style="padding:12px;border-radius:10px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(120,53,15,0.45),rgba(30,27,75,0.7));text-align:center;cursor:pointer;">
  <div style="font-size:14px;font-weight:900;color:#fde047;letter-spacing:0.6px;">LOOKING FOR GROUP -- Everything Made by Jake and Gemini</div>
- <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0-Step14-Launch (?v=234) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
+ <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;">Build v1.0-Step14-Launch (?v=235) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio</div>
  </div>
  </div>
  </div>
@@ -1034,8 +1034,8 @@
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
- <script type="module" src="./lfg_audio_manager.js?v=234"></script>
- <script src="./lfg_engine.js?v=234"></script>
+ <script type="module" src="./lfg_audio_manager.js?v=235"></script>
+ <script src="./lfg_engine.js?v=235"></script>
  <script>
  /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
  (function () {
@@ -1072,13 +1072,13 @@
  }
  })();
  </script>
- <script src="./lfg_models_pbr.js?v=234"></script>
- <script src="./lfg_world_render.js?v=234"></script>
- <script src="./lfg_render_hud.js?v=234"></script>
- <script src="./lfg_astral_crucible.js?v=234"></script>
- <script src="./lfg_qa_patch_v083.js?v=234"></script>
- <script src="./lfg_patch_v085_3d.js?v=234"></script>
- <script src="./lfg_patch_v086_models.js?v=234"></script>
+ <script src="./lfg_models_pbr.js?v=235"></script>
+ <script src="./lfg_world_render.js?v=235"></script>
+ <script src="./lfg_render_hud.js?v=235"></script>
+ <script src="./lfg_astral_crucible.js?v=235"></script>
+ <script src="./lfg_qa_patch_v083.js?v=235"></script>
+ <script src="./lfg_patch_v085_3d.js?v=235"></script>
+ <script src="./lfg_patch_v086_models.js?v=235"></script>
  <script>
  /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
  (function () {
@@ -1104,9 +1104,9 @@
  };
  })();
  </script>
- <script src="./lfg_patch_v085_hud.js?v=234"></script>
- <script src="./lfg_patch_v086_core.js?v=234"></script>
- <script src="./lfg_patch_v086_hud_world.js?v=234"></script>
+ <script src="./lfg_patch_v085_hud.js?v=235"></script>
+ <script src="./lfg_patch_v086_core.js?v=235"></script>
+ <script src="./lfg_patch_v086_hud_world.js?v=235"></script>
  <script>
  /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) + VF6.1 Inner Peaceful-Patrol Isolation & Dodge Anti-Snap Guard */
  (function () {
@@ -1189,21 +1189,21 @@
  }
  })();
  </script>
- <script src="./lfg_world_open_v090.js?v=234"></script>
- <script src="./lfg_overland_sim_v090.js?v=234"></script>
- <script src="./lfg_quests_npcs_v090.js?v=234"></script>
- <script src="./lfg_vfx_compass_v090.js?v=234"></script>
- <script src="./lfg_qa_grind_fix_v091.js?v=234"></script>
- <script src="./lfg_phase1_master_v100.js?v=234"></script>
- <script src="./lfg_phase2_nextgen_v100.js?v=234"></script>
- <script src="./lfg_hybrid_eso_v100.js?v=234"></script>
- <script src="./lfg_skills_120_v100.js?v=234"></script>
- <script src="./lfg_hud_combat_v100.js?v=234"></script>
- <script src="./lfg_gear_sets_52_v100.js?v=234"></script>
- <script src="./lfg_estates_18_v100.js?v=234"></script>
- <script src="./lfg_perf_spar_v100.js?v=234"></script>
- <script src="./lfg_tome_ui_v100.js?v=234"></script>
- <script src="./lfg_live_balance_advisor_v100.js?v=234"></script>
- <script src="./lfg_brand_splash.js?v=234"></script>
+ <script src="./lfg_world_open_v090.js?v=235"></script>
+ <script src="./lfg_overland_sim_v090.js?v=235"></script>
+ <script src="./lfg_quests_npcs_v090.js?v=235"></script>
+ <script src="./lfg_vfx_compass_v090.js?v=235"></script>
+ <script src="./lfg_qa_grind_fix_v091.js?v=235"></script>
+ <script src="./lfg_phase1_master_v100.js?v=235"></script>
+ <script src="./lfg_phase2_nextgen_v100.js?v=235"></script>
+ <script src="./lfg_hybrid_eso_v100.js?v=235"></script>
+ <script src="./lfg_skills_120_v100.js?v=235"></script>
+ <script src="./lfg_hud_combat_v100.js?v=235"></script>
+ <script src="./lfg_gear_sets_52_v100.js?v=235"></script>
+ <script src="./lfg_estates_18_v100.js?v=235"></script>
+ <script src="./lfg_perf_spar_v100.js?v=235"></script>
+ <script src="./lfg_tome_ui_v100.js?v=235"></script>
+ <script src="./lfg_live_balance_advisor_v100.js?v=235"></script>
+ <script src="./lfg_brand_splash.js?v=235"></script>
 </body>
 </html>

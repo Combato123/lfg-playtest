@@ -2,7 +2,7 @@
  * LOOKING FOR GROUP (LFG) - v1.0 LAUNCH PWA SERVICE WORKER (OFFLINE ASSET CACHE)
  * File: lfg_sw.js
  * Strategy:
- * - Network-First with Offline Cache Fallback for HTML & JS (?v=234+ updates
+ * - Network-First with Offline Cache Fallback for HTML & JS (?v=235+ updates
  *   arrive immediately when online, while remaining playable offline).
  * - Fresh reload seeding on CORE_PRECACHE install so stale HTTP disk cache
  *   never seeds old index.html, with './index.html' navigation fallback offline.
@@ -10,7 +10,7 @@
  *   so repeat loads on Mobile & PC run with zero network stutter!
  * Pure 7-bit ASCII.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v234';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v235';
 var CORE_PRECACHE = [
   './',
   './index.html',

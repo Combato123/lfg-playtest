@@ -1,8 +1,8 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C..14 LAUNCH (?v=234):
+ * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C..14 LAUNCH (?v=235):
  * UNIFIED ADVENTURER'S TOME & 6-TAB SETTINGS REDESIGN, 8-WEAPON / 5-ARMOR
  * DISTINCT ITEM ARTWORK, 6-REGION MONSTER BESTIARY, MAP FOG-OF-WAR LOCKS,
- * LV.50 VETERAN GATE, 25% CHEST LOOT, MULTI-STEP BACK STACK & PWA ?v=234 SYNC
+ * LV.50 VETERAN GATE, 25% CHEST LOOT, MULTI-STEP BACK STACK & PWA ?v=235 SYNC
  * File: lfg_tome_ui_v100.js
  * Architecture: Crash-Safe Modular Overlay (PB-GAME-POLISH-001, DEC-007, DEC-120..124)
  * Pure 7-bit ASCII.
@@ -239,10 +239,10 @@
  '#v100-ally-emblem-oh-layer .ally-name, #v100-ally-emblem-oh-layer .v100-ally-oh-name { display: none !important; }',
 
  /* STEP 14 V232: Dock Loot Log Flush Between Left Party List & Top-Center Compass (Normal & Fullscreen) */
- 'html body #party-frames-wrap {',
+ 'html body #party-frames-wrap, html body.v086-boss-hud-up #party-frames-wrap, html body.v100-boss-active #party-frames-wrap {',
  ' top: calc(6px + env(safe-area-inset-top, 0px)) !important;',
  ' left: max(6px, env(safe-area-inset-left, 6px)) !important;',
- ' width: min(132px, 18.5vw) !important;',
+ ' width: min(132px, 18.5vw) !important; transform: none !important; transition: none !important;',
  '}',
  'html body #compass-ribbon, html body #v100-hybrid-compass-strip {',
  ' top: calc(6px + env(safe-area-inset-top, 0px)) !important;',
@@ -359,31 +359,40 @@
  drawer.insertBefore(topMountBtn, grid);
  }
 
- ['v100-hub-mount-tile', 'v086-menu-map-tile'].forEach(function (mid) {
+ ['v100-hub-mount-tile', 'mount-whistle-btn', 'v085-hub-zone-btn'].forEach(function (mid) {
  var mEl = document.getElementById(mid);
- if (mEl && mEl.parentNode) mEl.parentNode.removeChild(mEl);
+ if (mEl) {
+ mEl.removeAttribute('id');
+ mEl.style.setProperty('display', 'none', 'important');
+ if (mEl.parentNode) mEl.parentNode.removeChild(mEl);
+ }
  });
+ var v86MapTile = document.getElementById('v086-menu-map-tile');
+ if (v86MapTile && v86MapTile.parentNode !== document.body && document.body) {
+ /* Keep id="v086-menu-map-tile" parked hidden outside drawer so v086 injectWorldMapTileIntoMenuHub() short-circuits! */
+ v86MapTile.style.setProperty('display', 'none', 'important');
+ document.body.appendChild(v86MapTile);
+ }
  var allGridBtns = grid.querySelectorAll('button');
  for (var gbi = allGridBtns.length - 1; gbi >= 0; gbi--) {
  var gb = allGridBtns[gbi];
  var gTxt = String(gb.textContent || '').trim();
  if (gb.id === 'mount-whistle-btn' || /^mount(\s*\[h\])?$/i.test(gTxt) || gTxt.indexOf('Mount [H]') >= 0) {
- if (gb.id === 'mount-whistle-btn' && document.body) {
- gb.style.setProperty('display', 'none', 'important');
- document.body.appendChild(gb);
- } else if (gb.parentNode) {
- gb.parentNode.removeChild(gb);
- }
+ gb.removeAttribute('id');
+ if (gb.parentNode) gb.parentNode.removeChild(gb);
  }
  }
 
  var w = resolveWorld();
+ var ssNow = resolveSaveStore();
  var lh = w && w.getLocalHero ? w.getLocalHero() : null;
- var canMount = !w || (!w.inCombat && (w.zone === 'CAMP' || w.zone === 'HOME'));
- topMountBtn.style.opacity = canMount ? '1' : '0.52';
+ var PS = root.LFGPerfSpar11A;
+ var horseEarned = (PS && typeof PS.isStarterHorseEarnedV234 === 'function') ? PS.isStarterHorseEarnedV234(ssNow) : true;
+ var canMount = horseEarned && (!w || (!w.inCombat && (w.zone === 'CAMP' || w.zone === 'HOME')));
+ topMountBtn.style.opacity = canMount ? '1' : '0.56';
  var mTxt = document.getElementById('v11c-tome-mount-txt');
  if (mTxt) {
- var wantLbl = (lh && lh.activeMountId) ? 'Dismount' : 'Mount';
+ var wantLbl = !horseEarned ? 'Mount (Earn via Main Quest)' : ((lh && lh.activeMountId) ? 'Dismount' : 'Mount');
  if (mTxt.textContent !== wantLbl) mTxt.textContent = wantLbl;
  }
 
@@ -1308,7 +1317,7 @@
  }
 
  /* ==========================================================================
- * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=234)
+ * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=235)
  * ========================================================================== */
  var navHistoryStack = [];
 
@@ -1715,7 +1724,7 @@
  var host = String(root.location.hostname || '');
  if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
  try {
- root.navigator.serviceWorker.register('./lfg_sw.js?v=234').catch(function () {});
+ root.navigator.serviceWorker.register('./lfg_sw.js?v=235').catch(function () {});
  } catch (_) {}
  }
  }
@@ -1997,7 +2006,14 @@
  var w = resolveWorld();
  if (!w) return;
 
- if (t.closest('[data-closemodal="skills-modal"]') || (t.id === 'skills-modal' && t.classList.contains('modal-backdrop'))) {
+ if (t.id === 'skills-modal' && t.classList.contains('modal-backdrop')) {
+ /* V235: Prevent accidental edge/backdrop tap from closing Skills Tome while assigning Bar 2 slots! */
+ ev.stopImmediatePropagation();
+ ev.stopPropagation();
+ ev.preventDefault();
+ return;
+ }
+ if (t.closest('[data-closemodal="skills-modal"]')) {
  w.__v232TomeEditingBar = null;
  return;
  }
@@ -2132,7 +2148,7 @@
  }
 
  root.LFGTomeUi11C = {
- version: '1.4.4-STEP14-V234',
+ version: '1.4.5-STEP14-V235',
  FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
  REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
  state: s11c,
