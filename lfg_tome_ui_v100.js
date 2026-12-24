@@ -1,8 +1,8 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C..14 LAUNCH (?v=233):
+ * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C..14 LAUNCH (?v=234):
  * UNIFIED ADVENTURER'S TOME & 6-TAB SETTINGS REDESIGN, 8-WEAPON / 5-ARMOR
  * DISTINCT ITEM ARTWORK, 6-REGION MONSTER BESTIARY, MAP FOG-OF-WAR LOCKS,
- * LV.50 VETERAN GATE, 25% CHEST LOOT, MULTI-STEP BACK STACK & PWA ?v=233 SYNC
+ * LV.50 VETERAN GATE, 25% CHEST LOOT, MULTI-STEP BACK STACK & PWA ?v=234 SYNC
  * File: lfg_tome_ui_v100.js
  * Architecture: Crash-Safe Modular Overlay (PB-GAME-POLISH-001, DEC-007, DEC-120..124)
  * Pure 7-bit ASCII.
@@ -1308,7 +1308,7 @@
  }
 
  /* ==========================================================================
- * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=233)
+ * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=234)
  * ========================================================================== */
  var navHistoryStack = [];
 
@@ -1715,7 +1715,7 @@
  var host = String(root.location.hostname || '');
  if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
  try {
- root.navigator.serviceWorker.register('./lfg_sw.js?v=233').catch(function () {});
+ root.navigator.serviceWorker.register('./lfg_sw.js?v=234').catch(function () {});
  } catch (_) {}
  }
  }
@@ -2132,7 +2132,7 @@
  }
 
  root.LFGTomeUi11C = {
- version: '1.4.3-STEP14-V233',
+ version: '1.4.4-STEP14-V234',
  FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
  REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
  state: s11c,
@@ -2161,4 +2161,263 @@
  setTimeout(bootStep11cTomeAndUiPolish, 125);
  }
  }
+
+  /* ==========================================================================
+   * 9. PATCH V234: ARTISAN EMPORIUM AUTO-HYDRATION + FALLBACK CATALOG READER
+   *    & QUEST JOURNAL FULL REWARD PREVIEW + 1-TAP [ACCEPT QUEST]
+   * ========================================================================== */
+  var s234Tome = {
+    activeEmpCat: 'ALL',
+    inEmpHydrate: false
+  };
+
+  function filterEmporiumCatalogV234(catalog, catRaw) {
+    var cat = String(catRaw || 'ALL').toUpperCase();
+    return catalog.filter(function (it) {
+      if (!it) return false;
+      if (cat === 'ALL') return true;
+      if (cat === 'BUNDLES') return !!it.isBundle;
+      if (cat === 'INTERACTIVE') return !!(it.interactiveKind && it.interactiveKind !== 'NONE');
+      if (cat === 'EARNABLE') return String(it.tier || '').toUpperCase() === 'EARNABLE';
+      return String(it.seasonTag || '').toUpperCase() === cat;
+    });
+  }
+
+  function hydrateEmporiumModalV234(forceCat) {
+    if (typeof document === 'undefined' || s234Tome.inEmpHydrate) return;
+    var modal = document.getElementById('emporium-modal');
+    if (!modal || !modal.classList.contains('active')) return;
+    s234Tome.inEmpHydrate = true;
+    try {
+      var origGrid = document.getElementById('emp-catalog-grid');
+      var activeBtn = modal.querySelector('[data-empcat].primary') || modal.querySelector('[data-empcat="ALL"]');
+      var cat = forceCat || (activeBtn && activeBtn.getAttribute('data-empcat')) || s234Tome.activeEmpCat || 'ALL';
+      s234Tome.activeEmpCat = cat;
+
+      var targetBtn = modal.querySelector('[data-empcat="' + cat + '"]') || activeBtn;
+      var hasNativeItems = origGrid && origGrid.querySelectorAll('[data-empbuy]:not([data-v234fb])').length > 0;
+      if (targetBtn && (!hasNativeItems || forceCat)) {
+        targetBtn.__v234SyntheticClick = true;
+        targetBtn.click();
+        targetBtn.__v234SyntheticClick = false;
+      }
+
+      var Eng = root.LFGEngine;
+      if (origGrid && origGrid.querySelectorAll('[data-empbuy]').length === 0 && Eng && Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG)) {
+        var list = filterEmporiumCatalogV234(Eng.ARTISAN_EMPORIUM_CATALOG, cat);
+        origGrid.innerHTML = list.map(function (it) {
+          var fid = esc(it.furnId);
+          return '<div class="slot-row" data-v234fallbackrow="' + fid + '">' +
+            '<strong>' + esc(it.label || it.furnId) + '</strong>' +
+            '<button type="button" class="btn" data-empprev="' + fid + '" data-v234fb="prev">3D Preview</button>' +
+            '<button type="button" class="btn primary" data-empbuy="' + fid + '" data-v234fb="buy">Commission</button>' +
+            (Number(it.baseSchmeckles) > 0 ? '<button type="button" class="btn" data-empgift="' + fid + '" data-v234fb="gift">Gift</button>' : '') +
+            '</div>';
+        }).join('');
+
+        origGrid.querySelectorAll('[data-v234fb]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mode = btn.getAttribute('data-v234fb');
+            var fid = btn.getAttribute('data-empbuy') || btn.getAttribute('data-empprev') || btn.getAttribute('data-empgift');
+            var ss = resolveSaveStore();
+            var w = resolveWorld();
+            if (!fid || !ss || !ss.profile) return;
+
+            if (mode === 'prev') {
+              if (w && !w.inCombat && typeof w.spawnNewPlacedFurniture === 'function') {
+                if (typeof w.clearPreviewGhostFurnishings === 'function') w.clearPreviewGhostFurnishings();
+                var pr = w.spawnNewPlacedFurniture(fid, true);
+                if (pr && pr.ok) {
+                  modal.classList.remove('active');
+                  if (root.LFGEstates18 && typeof root.LFGEstates18.openHomeOnlySimpleDecorStudio === 'function') {
+                    root.LFGEstates18.openHomeOnlySimpleDecorStudio();
+                  }
+                }
+              }
+              return;
+            }
+            if (mode === 'buy') {
+              if (typeof ss.purchaseEmporiumFurnishing === 'function') {
+                var res = ss.purchaseEmporiumFurnishing(fid, !!(w && w.inCombat));
+                if (res && res.ok) {
+                  showToast('Commissioned ' + ((res.item && res.item.label) || fid) + '!');
+                } else if (res && res.needSchmeckles) {
+                  showToast(res.reason || 'Insufficient Schmeckles -- open Charter Treasury tab!');
+                  var trTab = modal.querySelector('[data-emptab="emp-pane-treasury"]');
+                  if (trTab) trTab.click();
+                } else if (typeof ss.craftStructuralFurnishingWithTallies === 'function') {
+                  var cr = ss.craftStructuralFurnishingWithTallies(fid);
+                  showToast(cr && cr.ok ? ('Crafted ' + fid + ' with Guild Tally!') : ((res && res.reason) || 'Unable to commission item.'));
+                }
+              }
+              hydrateEmporiumModalV234(cat);
+              return;
+            }
+            if (mode === 'gift' && typeof ss.wrapFurnishingAsFriendGift === 'function') {
+              var rec = (document.getElementById('emp-gift-recipient') || {}).value || 'Teammate';
+              var gr = ss.wrapFurnishingAsFriendGift(fid, 'Gift from ' + (ss.profile.displayName || 'Friend'), rec);
+              var gBox = document.getElementById('emp-wrapped-gift-box');
+              if (gr && gr.ok && gBox) {
+                gBox.style.display = 'block';
+                gBox.value = gr.giftCode;
+                showToast('Wrapped single-use GIFT code!');
+              } else if (gr && gr.reason) {
+                showToast(gr.reason);
+              }
+            }
+          });
+        });
+      }
+
+      var ssBal = resolveSaveStore();
+      if (ssBal && ssBal.profile) {
+        var bal = Math.floor(Number(ssBal.profile.schmeckles) || 0);
+        var tal = Math.floor(Number(ssBal.profile.furnishingStamps || ssBal.profile.artisanTallies) || 0);
+        var b1 = document.getElementById('emp-schmeckle-balance');
+        var b2 = document.getElementById('treasury-schmeckle-balance');
+        if (b1) b1.textContent = bal + ' Schmeckles | ' + tal + ' Guild Tallies';
+        if (b2) b2.textContent = bal + ' Schmeckles';
+      }
+    } finally {
+      s234Tome.inEmpHydrate = false;
+    }
+  }
+
+  function syncTomeMountLockLabelV234() {
+    if (typeof document === 'undefined') return;
+    var topMountBtn = document.getElementById('v11c-tome-mount-top-btn');
+    var mTxt = document.getElementById('v11c-tome-mount-txt');
+    if (!topMountBtn || !mTxt) return;
+    var PS = root.LFGPerfSpar11A;
+    var earned = (PS && typeof PS.isStarterHorseEarnedV234 === 'function') ? PS.isStarterHorseEarnedV234(resolveSaveStore()) : true;
+    if (!earned) {
+      topMountBtn.style.opacity = '0.58';
+      var lockLbl = 'Mount (Earn via Main Quest)';
+      if (mTxt.textContent !== lockLbl) mTxt.textContent = lockLbl;
+    }
+  }
+
+  function installPatchV234EmporiumAndQuestJournalFixes() {
+    if (root.__v234TomeEmpAndQuestInstalled) return;
+    root.__v234TomeEmpAndQuestInstalled = true;
+
+    var QN = root.LFGQuestsNpcs;
+    if (QN && typeof QN.renderQuestJournalHtml === 'function' && !QN.__v234JournalUpgraded) {
+      QN.__v234JournalUpgraded = true;
+      var origRenderJournal = QN.renderQuestJournalHtml;
+      QN.renderQuestJournalHtml = function (ssArg) {
+        var html = origRenderJournal.apply(this, arguments);
+        var ss = ssArg || resolveSaveStore();
+        if (!ss || !Array.isArray(QN.QUEST_CATALOG)) return html;
+        var qr = QN.getQuestRecord ? QN.getQuestRecord(ss) : null;
+        if (!qr) return html;
+
+        for (var i = 0; i < QN.QUEST_CATALOG.length; i++) {
+          var q = QN.QUEST_CATALOG[i];
+          if (!q || qr.completed[q.questId]) continue;
+          var isAct = !!(qr.active && qr.active[q.questId]);
+          if (!isAct && (!q.prevQuestId || qr.completed[q.prevQuestId])) {
+            var cleanT = esc(String(q.title || '').replace(/^(?:MSQ|SQ)-\d+:\s*/i, ''));
+            var rwSummary = esc((q.rewards && q.rewards.summary) || '+XP & Gold');
+            var oldBtnNeedle = '>' + cleanT + '</div></div><button type="button" class="btn" data-v100mapq="' + esc(q.regionId) + '" style="font-size:9.5px;padding:3px 8px;">Locate on Map</button></div>';
+            var newBtnBlock = '>' + cleanT + '</div></div>' +
+              '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">' +
+              '<button type="button" class="btn primary" data-v234acceptq="' + esc(q.questId) + '" style="font-size:10.2px;padding:4px 11px;font-weight:900;">Accept Quest</button>' +
+              '<button type="button" class="btn" data-v100mapq="' + esc(q.regionId) + '" style="font-size:9.5px;padding:4px 8px;">Map</button>' +
+              '</div></div>' +
+              '<div style="font-size:9.6px;color:#86efac;font-weight:800;background:rgba(6,78,59,0.28);border:1px solid rgba(74,222,128,0.35);border-radius:6px;padding:4px 7px;">Chronicle Rewards Upon Completion: ' + rwSummary + '</div>';
+            if (html.indexOf(oldBtnNeedle) !== -1) {
+              html = html.replace(oldBtnNeedle, newBtnBlock);
+            }
+          }
+        }
+        return html;
+      };
+
+      var origBindJournal = QN.bindQuestJournalContainerEvents;
+      QN.bindQuestJournalContainerEvents = function (container, onCloseModal) {
+        if (typeof origBindJournal === 'function') origBindJournal.apply(this, arguments);
+        if (!container) return;
+        container.querySelectorAll('[data-v234acceptq]').forEach(function (btn) {
+          btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var qid = btn.getAttribute('data-v234acceptq');
+            var qDef = QN.QUEST_CATALOG.find(function (x) { return x && x.questId === qid; });
+            var ss = resolveSaveStore();
+            if (!qDef || !ss) return;
+            var qr = QN.getQuestRecord(ss);
+            if (!qr.completed[qid] && !qr.active[qid]) {
+              qr.active[qid] = { kills: 0, harvests: 0, acceptedAtMs: Date.now() };
+              qr.trackedId = qid;
+              ss.save();
+              var pill = document.getElementById('focused-quest-pill');
+              if (pill) {
+                var parts = [];
+                if (qDef.goals && qDef.goals.kills > 0) parts.push('Foes 0/' + qDef.goals.kills);
+                if (qDef.goals && qDef.goals.harvests > 0) parts.push('Gather 0/' + qDef.goals.harvests);
+                pill.textContent = (qDef.pinType === 'MSQ' ? 'Main Quest: ' : 'Side Quest: ') + qDef.title + (parts.length ? (' (' + parts.join(' | ') + ')') : '');
+              }
+              showToast((qDef.pinType === 'MSQ' ? 'Main Quest Accepted: ' : 'Side Quest Accepted: ') + qDef.title + '!');
+            }
+            container.innerHTML = QN.renderQuestJournalHtml(ss);
+            QN.bindQuestJournalContainerEvents(container, onCloseModal);
+          });
+        });
+      };
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        var catBtn = t.closest('#emporium-modal [data-empcat]');
+        if (catBtn && !catBtn.__v234SyntheticClick) {
+          var picked = catBtn.getAttribute('data-empcat') || 'ALL';
+          s234Tome.activeEmpCat = picked;
+          var allCats = document.querySelectorAll('#emporium-modal [data-empcat]');
+          for (var i = 0; i < allCats.length; i++) {
+            allCats[i].classList.toggle('primary', allCats[i] === catBtn);
+          }
+          setTimeout(function () {
+            var og = document.getElementById('emp-catalog-grid');
+            if (og && og.querySelectorAll('[data-v234fallbackrow]').length > 0) og.innerHTML = '';
+            hydrateEmporiumModalV234(picked);
+          }, 16);
+          return;
+        }
+        if (t.closest('#emporium-modal [data-emptab="emp-pane-catalog"], #estate-open-emporium-btn, #drawer-emporium-btn, #pg-open-emporium-btn, #furn-open-emporium-btn, #v100-s10d-shop-btn, .v12c-tome-back-btn')) {
+          setTimeout(function () { hydrateEmporiumModalV234(); }, 22);
+          setTimeout(function () { hydrateEmporiumModalV234(); }, 95);
+        }
+        if (t.closest('#menu-toggle-btn')) {
+          setTimeout(syncTomeMountLockLabelV234, 18);
+        }
+      }, true);
+
+      var empModal = document.getElementById('emporium-modal');
+      if (empModal && typeof MutationObserver !== 'undefined') {
+        var empMo = new MutationObserver(function () {
+          if (empModal.classList.contains('active')) {
+            setTimeout(function () { hydrateEmporiumModalV234(); }, 12);
+          }
+        });
+        empMo.observe(empModal, { attributes: true, attributeFilter: ['class'] });
+      }
+    }
+
+    setInterval(function () {
+      syncTomeMountLockLabelV234();
+      var empM = typeof document !== 'undefined' ? document.getElementById('emporium-modal') : null;
+      if (empM && empM.classList.contains('active')) {
+        var og = document.getElementById('emp-catalog-grid');
+        if (og && og.querySelectorAll('[data-empbuy]').length === 0) {
+          hydrateEmporiumModalV234();
+        }
+      }
+    }, 350);
+  }
+
+  root.LFGTomeUi11C.hydrateEmporiumModalV234 = hydrateEmporiumModalV234;
+  setTimeout(installPatchV234EmporiumAndQuestJournalFixes, 145);
+
 })(typeof window !== 'undefined' ? window : globalThis);
