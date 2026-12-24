@@ -1,5 +1,5 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.4.1 STEP 14 LAUNCH PATCH (?v=235):
+ * LOOKING FOR GROUP (LFG) - v1.0 OPEN BETA LAUNCH PATCH (?v=236):
  * PIXEL 9 PRO 60 FPS GPU & DOM DE-LAG, START MENU UNLOCK & 4-ROLE EMBLEM CARDS,
  * COMPACT 2x2 SQUAD INPUT FIT, FRIENDS ROSTER ANCHOR, SYNCHRONOUS SINGLE-CTX
  * WEBGL GUARD & BOOT 1V1 SPAR SANITIZER
@@ -2184,7 +2184,7 @@
  }
 
  root.LFGPerfSpar11A = {
- version: '1.4.5-STEP14-V235',
+ version: '1.0.0-OPEN-BETA-V236',
  state: s11a,
  isMobileOrTouchViewport: isMobileOrTouchViewport,
  shortestAngleDelta: shortestAngleDelta,

@@ -1,8 +1,8 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.1 STEP 11C..14 LAUNCH (?v=235):
+ * LOOKING FOR GROUP (LFG) - v1.0 OPEN BETA UI & TOME POLISH (?v=236):
  * UNIFIED ADVENTURER'S TOME & 6-TAB SETTINGS REDESIGN, 8-WEAPON / 5-ARMOR
  * DISTINCT ITEM ARTWORK, 6-REGION MONSTER BESTIARY, MAP FOG-OF-WAR LOCKS,
- * LV.50 VETERAN GATE, 25% CHEST LOOT, MULTI-STEP BACK STACK & PWA ?v=235 SYNC
+ * LV.50 VETERAN GATE, 25% CHEST LOOT, DUNGEONS/TRIALS CLEANUP, COMPACT GEAR/TOME, ARTISAN SHOPS & PWA ?v=236 SYNC
  * File: lfg_tome_ui_v100.js
  * Architecture: Crash-Safe Modular Overlay (PB-GAME-POLISH-001, DEC-007, DEC-120..124)
  * Pure 7-bit ASCII.
@@ -1317,7 +1317,7 @@
  }
 
  /* ==========================================================================
- * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=235)
+ * 7B. [<- BACK] TO TOME NAVIGATION, 1:1 DRAGGABLE LOOT LOG & PWA (?v=236)
  * ========================================================================== */
  var navHistoryStack = [];
 
@@ -1724,7 +1724,7 @@
  var host = String(root.location.hostname || '');
  if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
  try {
- root.navigator.serviceWorker.register('./lfg_sw.js?v=235').catch(function () {});
+ root.navigator.serviceWorker.register('./lfg_sw.js?v=236').catch(function () {});
  } catch (_) {}
  }
  }
@@ -2148,7 +2148,7 @@
  }
 
  root.LFGTomeUi11C = {
- version: '1.4.5-STEP14-V235',
+ version: '1.0.0-OPEN-BETA-V236',
  FULL_BESTIARY_ROSTER: FULL_BESTIARY_ROSTER,
  REGION_UNLOCK_LVS: REGION_UNLOCK_LVS,
  state: s11c,
@@ -2435,5 +2435,562 @@
 
   root.LFGTomeUi11C.hydrateEmporiumModalV234 = hydrateEmporiumModalV234;
   setTimeout(installPatchV234EmporiumAndQuestJournalFixes, 145);
+
+
+  /* ==========================================================================
+   * 10. PATCH V236 (v1.0 OPEN BETA):
+   *   1. Open Beta Badging Sync (Start Menu, Credits & Modal Headers)
+   *   2. Dungeons & Weekly Grand Trials Cleanup (Zero Dev Telemetry / HANDOFF
+   *      Token Clutter + Clean 6-Dungeon & 4-Weekly-Grand-Trial Directory)
+   *   3. All Artisan Shops Unified & Full 5-Tab 3D Catalog Hydration
+   *   4. Compact 3D Gear Drawer (#gear-drawer Zero-Bloat Mobile/PC Layout)
+   *   5. Compact Open Adventurer's Tome (#hud-menu-drawer Single-Glance Fit)
+   * ========================================================================== */
+  var V236_DUNGEON_DIRECTORY = [
+    { id: 'D_01_SUNKEN_RELIQUARY', name: 'The Sunken Reliquary', region: 'Ashenhold Basin', minLv: 5, players: '4-Hero Dungeon', drops: 'Reliquary Bell-Warden / Seraph / Astral / Stalker Sets' },
+    { id: 'D_02_SOLAR_CISTERN', name: 'Glass-Mirage Cistern', region: 'Qadiran Glass Wastes', minLv: 12, players: '4-Hero Dungeon', drops: 'Smoked-Copper / Sun-Spire / Pyromancer / Viper Sets' },
+    { id: 'D_04_FULGURITE_CRAG_KEEP', name: 'Fulgurite Crag Keep', region: 'Steppe Highlands', minLv: 18, players: '4-Hero Dungeon', drops: 'Thunder-Crag / Sky-Choir / Tempest / Gale-Dragoon Sets' },
+    { id: 'D_06_SONGSMITH_FOUNDRY', name: 'Songsmith Iron Ziggurat', region: 'Reed-Fen Lowlands', minLv: 24, players: '4-Hero Dungeon', drops: 'Living-Iron / Lifebinder / Resonance / Venomancer Sets' },
+    { id: 'D_10_GLACIAL_BASTION', name: 'Frostbridge Glacial Bastion', region: 'Fjord & Sun-Pass', minLv: 32, players: '4-Hero Dungeon', drops: 'Rime-Steel / Aurora Choir / Pale-Pass / Hrim-Fang Sets' },
+    { id: 'D_12_ABYSSAL_SEA_VAULT', name: 'Abyssal Sea-Bell Vault', region: 'Tidal Harbor Reach', minLv: 38, players: '4-Hero Dungeon', drops: 'Sea-Bell Dreadnought / Pearl-Chalice / Siren / Corsair Sets' }
+  ];
+
+  var V236_GRAND_TRIAL_DIRECTORY = [
+    { id: 'GT_01_FIRST_BELL_SANCTUM', name: 'First-Bell Sanctum', region: 'Ashenhold Cathedral', minLv: 50, boss: 'Vael-Leviathan' },
+    { id: 'GT_02_SOLAR_ASTROLABE', name: 'Qadiran Solar Astrolabe', region: 'Qadira Sun-Spire', minLv: 50, boss: 'Shahir al-Laza' },
+    { id: 'GT_03_RIME_TITAN_BASTION', name: 'Rime-Titan Citadel', region: 'Frostbridge Bastion', minLv: 50, boss: 'Jotun-Voss' },
+    { id: 'GT_04_EIDOLON_APEX', name: 'Eidolon Sovereign Apex', region: 'Thalassa Sea-Bell', minLv: 50, boss: 'The First-Bell Eidolon' }
+  ];
+
+  var s236 = {
+    selectedInstanceId: 'D_01_SUNKEN_RELIQUARY',
+    activeQueueTab: 'DUNGEONS',
+    empThumbsRefreshedAfterStage4: false,
+    gearCompactInitDone: false
+  };
+
+  function injectV236CompactBetaStyles() {
+    if (typeof document === 'undefined' || !document.head || document.getElementById('lfg-v236-open-beta-styles')) return;
+    var st = document.createElement('style');
+    st.id = 'lfg-v236-open-beta-styles';
+    st.textContent = [
+      /* 1. COMPACT OPEN ADVENTURER'S TOME (#hud-menu-drawer) */
+      'html body #hud-menu-drawer {',
+      '  top: calc(42px + env(safe-area-inset-top, 0px)) !important;',
+      '  right: max(8px, env(safe-area-inset-right, 8px)) !important;',
+      '  width: min(376px, 94vw) !important;',
+      '  max-height: calc(100dvh - 48px) !important;',
+      '  padding: 7px 9px !important; gap: 5px !important;',
+      '  border-radius: 12px !important; overflow-y: auto !important;',
+      '}',
+      'html body #hud-menu-drawer > div:first-child { min-height: 22px !important; }',
+      'html body #hud-menu-drawer .v085-audio-bar {',
+      '  padding: 4px 7px !important; gap: 3px !important; border-radius: 8px !important;',
+      '}',
+      'html body #hud-menu-drawer #v085-quick-mute-btn {',
+      '  padding: 2px 7px !important; min-width: 68px !important; font-size: 9.6px !important;',
+      '}',
+      'html body #hud-menu-drawer #v11c-tome-mount-top-btn {',
+      '  padding: 4px 8px !important; font-size: 10px !important; border-radius: 7px !important; min-height: 26px !important;',
+      '}',
+      'html body #hud-menu-drawer .v085-hub-grid {',
+      '  display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4px !important;',
+      '}',
+      '@media (max-width: 390px) {',
+      '  html body #hud-menu-drawer .v085-hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }',
+      '}',
+      'html body #hud-menu-drawer .v085-hub-tile, html body #hud-menu-drawer .v085-hub-tile.highlight {',
+      '  padding: 5px 6px !important; gap: 5px !important; border-radius: 7px !important;',
+      '  font-size: 9.6px !important; min-height: 29px !important; line-height: 1.15 !important;',
+      '}',
+      'html body #hud-menu-drawer .v085-hub-tile svg {',
+      '  width: 14px !important; height: 14px !important; flex-shrink: 0 !important;',
+      '}',
+      'html body #hud-menu-drawer .v085-hub-tile span {',
+      '  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;',
+      '}',
+      'html body #hud-menu-drawer #unstick-hero-btn, html body #hud-menu-drawer #return-title-btn {',
+      '  padding: 3px 6px !important; font-size: 9.4px !important; min-height: 24px !important;',
+      '}',
+
+      /* 2. COMPACT 3D GEAR DRAWER (#gear-drawer) */
+      'html body #gear-drawer {',
+      '  width: min(432px, 92vw) !important; padding: 7px 9px !important; gap: 5px !important;',
+      '}',
+      'html body #gear-drawer > div:first-child {',
+      '  padding: 4px 2px 6px 2px !important;',
+      '}',
+      'html body #gear-drawer > div:first-child strong { font-size: 12px !important; }',
+      'html body #gear-drawer #gd-save-l1-btn, html body #gear-drawer #gd-load-l1-btn,',
+      'html body #gear-drawer #gd-save-l2-btn, html body #gear-drawer #gd-load-l2-btn,',
+      'html body #gear-drawer #gd-autosalvage-btn {',
+      '  padding: 2px 6px !important; font-size: 9.2px !important;',
+      '}',
+      'html body #gear-drawer #v100-xp-progress-banner {',
+      '  padding: 3px 7px !important; margin-bottom: 1px !important; border-radius: 6px !important;',
+      '}',
+      'html body #gear-drawer .v100-stats-sheet {',
+      '  padding: 4px 7px !important; gap: 3px 5px !important; font-size: 9.1px !important; border-radius: 7px !important;',
+      '}',
+      'html body #gear-drawer #v13-stat-tap-tooltip:not(.v236-stat-active) {',
+      '  display: none !important;',
+      '}',
+      'html body #gear-drawer #v100-step10c-stat-explain {',
+      '  padding: 3px 7px !important; font-size: 8.6px !important; margin-top: 1px !important; gap: 1px !important;',
+      '}',
+      'html body #gear-drawer #gd-inspector-card {',
+      '  padding: 6px 8px !important; gap: 4px !important; border-radius: 8px !important;',
+      '}',
+      'html body #gear-drawer .v11c-insp-art-thumb {',
+      '  width: 38px !important; height: 38px !important; border-radius: 7px !important;',
+      '}',
+      'html body #gear-drawer #v13-prominent-setbook-banner {',
+      '  padding: 5px 9px !important; border-radius: 8px !important; border-width: 1.5px !important;',
+      '}',
+      'html body #gear-drawer #v13-prominent-setbook-banner span > span { display: none !important; }',
+      'html body #gear-drawer .res-tile-grid {',
+      '  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)) !important; gap: 4px !important;',
+      '}',
+      'html body #gear-drawer .res-tile {',
+      '  padding: 3px 5px !important; border-radius: 6px !important; gap: 1px !important; font-size: 9px !important;',
+      '}',
+      'html body #gear-drawer #v13-potion-belt-card {',
+      '  padding: 4px 6px !important; gap: 3px !important;',
+      '}',
+      'html body #gear-drawer .v100-sg-card {',
+      '  padding: 5px 7px !important; gap: 2px !important; border-radius: 7px !important;',
+      '}',
+      'html body #gear-drawer #gd-equipped-slots { gap: 3px !important; }',
+      'html body #gear-drawer #gd-equipped-slots .slot-row, html body #gear-drawer #gd-bag-list .slot-row {',
+      '  padding: 4px 7px !important; font-size: 10px !important; gap: 5px !important; border-radius: 6px !important;',
+      '}',
+      'html body #gear-drawer .v11c-gear-art-thumb {',
+      '  width: 28px !important; height: 28px !important; margin-right: 5px !important; border-radius: 5px !important;',
+      '}',
+      'html body #gear-drawer #gd-tab-bag-btn, html body #gear-drawer #gd-tab-vault-btn, html body #gear-drawer #v13-tab-wrelics-btn {',
+      '  padding: 4px 6px !important; font-size: 9.6px !important;',
+      '}',
+
+      /* 3. ARTISAN SHOP COMPACT 2-PANE FIT (#emporium-modal) */
+      'html body #emporium-modal .modal-card { gap: 7px !important; padding: 11px 12px !important; }',
+      'html body #emporium-modal #v085-emp-tile-grid { max-height: 44vh !important; gap: 6px !important; }',
+      'html body #emporium-modal #v085-emp-canvas-wrap { height: 152px !important; }',
+
+      /* 4. DUNGEONS & WEEKLY GRAND TRIALS CLEAN DIRECTORY (#v100-lfg-queue-modal) */
+      '.v236-dng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }',
+      '.v236-dng-card {',
+      '  display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border-radius: 8px; cursor: pointer;',
+      '  background: rgba(20, 17, 38, 0.94); border: 1.5px solid rgba(148, 163, 184, 0.30); text-align: left;',
+      '}',
+      '.v236-dng-card.selected { border-color: #facc15; background: rgba(58, 38, 16, 0.62); box-shadow: 0 0 10px rgba(250, 204, 21, 0.25); }',
+      '.v236-dng-card.locked { opacity: 0.62; border-color: rgba(239, 68, 68, 0.38); }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function syncOpenBetaBadgesAndArtisanLabelsV236() {
+    if (typeof document === 'undefined') return;
+    var pgHeader = document.getElementById('v086-pg-logo-header');
+    if (pgHeader) {
+      var pills = pgHeader.querySelectorAll('.pill');
+      for (var i = 0; i < pills.length; i++) {
+        var tx = pills[i].textContent || '';
+        if (tx.indexOf('BUILD v1.0') >= 0 || tx.indexOf('?v=235') >= 0) {
+          pills[i].textContent = 'v1.0 OPEN BETA (?v=236)';
+        }
+      }
+    }
+    var credBadge = document.getElementById('lfg-credits-version-badge');
+    if (credBadge && credBadge.children && credBadge.children.length > 1) {
+      var sub = credBadge.children[1];
+      if (sub && (sub.textContent || '').indexOf('Step14-Launch') >= 0) {
+        sub.textContent = 'v1.0 Open Beta (?v=236) | Mixamo .GLB + Tri-Splat Terrain + Medieval Crest | Engine v3.4.0 | 14-Track Audio';
+      }
+    }
+
+    var pgEmp = document.getElementById('pg-open-emporium-btn');
+    if (pgEmp) {
+      var stg = pgEmp.querySelector('strong');
+      if (stg && stg.textContent !== 'Artisan Shop (3D Decor)') {
+        stg.textContent = 'Artisan Shop (3D Decor)';
+      } else if (!stg && (pgEmp.textContent || '').indexOf('Emporium') >= 0) {
+        pgEmp.textContent = 'Artisan Shop';
+      }
+    }
+    var dockRibbon = document.getElementById('v100-furn-dock-ribbon');
+    if (dockRibbon && (dockRibbon.innerHTML || '').indexOf('Artisan Emporium') >= 0) {
+      dockRibbon.innerHTML = dockRibbon.innerHTML.replace(/Artisan Emporium/g, 'Artisan Shop');
+    }
+  }
+
+  function ensureAllArtisanShopsHydratedV236(forceCat) {
+    if (typeof document === 'undefined') return;
+    var modal = document.getElementById('emporium-modal');
+    if (!modal || !modal.classList.contains('active')) return;
+
+    var H85 = root.LFGPatchV085_HUD && root.LFGPatchV085_HUD.state;
+    var PS = root.LFGPerfSpar11A && root.LFGPerfSpar11A.state;
+    var Eng = root.LFGEngine;
+    if (!s236.empThumbsRefreshedAfterStage4 && H85 && H85.empThumbCache && Eng && Eng.__v100Stage4CatalogExpanded && (!PS || PS.mainWebglRenderer || !root.LFGPerfSpar11A.isMobileOrTouchViewport())) {
+      s236.empThumbsRefreshedAfterStage4 = true;
+      H85.empThumbCache = {};
+    }
+
+    hydrateEmporiumModalV234(forceCat);
+
+    var origGrid = document.getElementById('emp-catalog-grid');
+    var activeCatBtn = modal.querySelector('[data-empcat].primary') || modal.querySelector('[data-empcat="ALL"]');
+    var cat = String(forceCat || (activeCatBtn && activeCatBtn.getAttribute('data-empcat')) || 'ALL').toUpperCase();
+    if (origGrid && Eng && Array.isArray(Eng.ARTISAN_EMPORIUM_CATALOG)) {
+      var expected = filterEmporiumCatalogV234(Eng.ARTISAN_EMPORIUM_CATALOG, cat);
+      var presentMap = {};
+      origGrid.querySelectorAll('[data-empbuy]').forEach(function (b) {
+        var id = b.getAttribute('data-empbuy');
+        if (id) presentMap[id] = true;
+      });
+      var missing = expected.filter(function (it) { return it && it.furnId && !presentMap[it.furnId]; });
+      if (missing.length > 0) {
+        missing.forEach(function (it) {
+          var fid = esc(it.furnId);
+          var row = document.createElement('div');
+          row.className = 'slot-row';
+          row.setAttribute('data-v236stage4row', it.furnId);
+          row.innerHTML =
+            '<strong>' + esc(it.label || it.furnId) + '</strong>' +
+            '<button type="button" class="btn" data-empprev="' + fid + '">3D Preview</button>' +
+            '<button type="button" class="btn primary" data-empbuy="' + fid + '">Commission</button>' +
+            (Number(it.baseSchmeckles) > 0 ? '<button type="button" class="btn" data-empgift="' + fid + '">Gift</button>' : '');
+          row.querySelectorAll('button').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var ss = resolveSaveStore();
+              var w = resolveWorld();
+              if (!ss || !ss.profile) return;
+              if (btn.hasAttribute('data-empprev')) {
+                if (w && !w.inCombat && typeof w.spawnNewPlacedFurniture === 'function') {
+                  if (typeof w.clearPreviewGhostFurnishings === 'function') w.clearPreviewGhostFurnishings();
+                  var pr = w.spawnNewPlacedFurniture(it.furnId, true);
+                  if (pr && pr.ok) {
+                    modal.classList.remove('active');
+                    if (root.LFGEstates18 && typeof root.LFGEstates18.openHomeOnlySimpleDecorStudio === 'function') {
+                      root.LFGEstates18.openHomeOnlySimpleDecorStudio();
+                    }
+                  }
+                }
+              } else if (btn.hasAttribute('data-empbuy')) {
+                if (String(it.tier || '').toUpperCase() === 'EARNABLE' && typeof ss.craftStructuralFurnishingWithTallies === 'function') {
+                  var cr = ss.craftStructuralFurnishingWithTallies(it.furnId);
+                  if (cr && cr.ok) {
+                    showToast('Claimed ' + it.label + ' via Guild Tally Workshop!');
+                  } else if (typeof ss.purchaseEmporiumFurnishing === 'function') {
+                    var r2 = ss.purchaseEmporiumFurnishing(it.furnId, !!(w && w.inCombat));
+                    showToast((r2 && r2.ok) ? ('Claimed ' + it.label + '!') : ((cr && cr.reason) || (r2 && r2.reason) || 'Need Guild Tally.'));
+                  }
+                } else if (typeof ss.purchaseEmporiumFurnishing === 'function') {
+                  var res = ss.purchaseEmporiumFurnishing(it.furnId, !!(w && w.inCombat));
+                  if (res && res.ok) {
+                    showToast('Commissioned ' + it.label + '!');
+                  } else if (res && res.needSchmeckles) {
+                    showToast(res.reason || 'Need Schmeckles -- opening Charter Treasury!');
+                    var trTab = modal.querySelector('[data-emptab="emp-pane-treasury"]');
+                    if (trTab) trTab.click();
+                  } else if (res && res.reason) {
+                    showToast(res.reason);
+                  }
+                }
+                ensureAllArtisanShopsHydratedV236(cat);
+              } else if (btn.hasAttribute('data-empgift') && typeof ss.wrapFurnishingAsFriendGift === 'function') {
+                var rec = (document.getElementById('emp-gift-recipient') || {}).value || 'Teammate';
+                var gr = ss.wrapFurnishingAsFriendGift(it.furnId, 'Gift from ' + (ss.profile.displayName || 'Friend'), rec);
+                var gBox = document.getElementById('emp-wrapped-gift-box');
+                if (gr && gr.ok && gBox) {
+                  gBox.style.display = 'block';
+                  gBox.value = gr.giftCode;
+                  showToast('Wrapped single-use Friend Gift code!');
+                } else if (gr && gr.reason) {
+                  showToast(gr.reason);
+                }
+              }
+            });
+          });
+          origGrid.appendChild(row);
+        });
+      }
+    }
+  }
+
+  function openCleanDungeonsAndTrialsModalV236() {
+    var Hyb = root.LFGHybridEso;
+    var GS52 = root.LFGGearSets52;
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    if (!w || !ss || !ss.profile) return;
+
+    var modal = document.getElementById('v100-lfg-queue-modal');
+    if (!modal && Hyb && typeof Hyb.__v236OrigOpenQueue === 'function') {
+      Hyb.__v236OrigOpenQueue();
+      modal = document.getElementById('v100-lfg-queue-modal');
+    }
+    var body = document.getElementById('v100-qm-body');
+    if (!modal || !body) return;
+
+    var hdrStrong = modal.querySelector('.modal-card > div:first-child strong');
+    if (hdrStrong) hdrStrong.textContent = 'Dungeons & Weekly Grand Trials';
+
+    var p = ss.profile;
+    var cid = p.activeClassId || 'ironclad_vanguard';
+    var heroLv = getActiveHeroLevel(ss);
+    var vetTier = heroLv >= 50 ? Math.max(0, Number(p.veteranTier) || 0) : 0;
+    var ver = (Hyb && typeof Hyb.validatePreQueueLoadout === 'function')
+      ? Hyb.validatePreQueueLoadout(w, ss, cid)
+      : { roleLabel: 'Hero', weaponId: 'sword_shield', weaponValid: true, setCount: 0, holyTrinityOk: true, verified: heroLv >= 5 };
+
+    if (Hyb && typeof Hyb.mintStatelessRoomHandoffToken === 'function') {
+      try { Hyb.mintStatelessRoomHandoffToken('dungeon_instance', { instanceId: s236.selectedInstanceId }); } catch (_) {}
+    }
+
+    var selDng = V236_DUNGEON_DIRECTORY.find(function (d) { return d.id === s236.selectedInstanceId; }) || V236_DUNGEON_DIRECTORY[0];
+    var selTrial = V236_GRAND_TRIAL_DIRECTORY.find(function (g) { return g.id === s236.selectedInstanceId; }) || null;
+    var activeEntry = (s236.activeQueueTab === 'TRIALS') ? (selTrial || V236_GRAND_TRIAL_DIRECTORY[0]) : selDng;
+    s236.selectedInstanceId = activeEntry.id;
+
+    var reqLv = activeEntry.minLv || 5;
+    var lvOk = heroLv >= reqLv;
+    var readyToEnter = !!(ver.weaponValid && ver.holyTrinityOk && lvOk);
+    var inDungeonNow = (w.zone === 'DUNGEON');
+
+    var weekKey = (GS52 && typeof GS52.getCurrentMondayUtcWeekKey === 'function') ? GS52.getCurrentMondayUtcWeekKey() : '';
+    var resetTxt = (GS52 && typeof GS52.getNextMondayResetCountdownText === 'function') ? GS52.getNextMondayResetCountdownText() : 'Monday 00:00 UTC';
+    var lockouts = p.weeklyTrialLockouts || {};
+
+    var tierDropSummary = (s236.activeQueueTab === 'TRIALS')
+      ? 'Weekly Coffer: 100% Guaranteed Legendary Gold Raid Set Piece + 1 Sovereign Seal (25% Co-Op Assist Roll after claim)'
+      : (vetTier >= 5
+        ? 'Active Difficulty: Apex Veteran +5 (Guaranteed Gold Set Piece + 1 Sovereign Seal)'
+        : (vetTier >= 1
+          ? ('Active Difficulty: Veteran +' + vetTier + ' (Guaranteed Epic Purple Set Piece)')
+          : 'Active Difficulty: Normal Tier 0 (Guaranteed Rare Blue Set Piece)'));
+
+    var cardsHtml = (s236.activeQueueTab === 'TRIALS')
+      ? V236_GRAND_TRIAL_DIRECTORY.map(function (gt) {
+          var isSel = (gt.id === s236.selectedInstanceId);
+          var unlocked = (heroLv >= gt.minLv);
+          var claimed = !!(weekKey && lockouts[gt.id] === weekKey);
+          return '<button type="button" class="v236-dng-card' + (isSel ? ' selected' : '') + (!unlocked ? ' locked' : '') + '" data-v236pickinst="' + gt.id + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">' +
+              '<strong style="color:#fde047;font-size:11px;">' + esc(gt.name) + '</strong>' +
+              '<span class="pill" style="font-size:8.5px;color:' + (unlocked ? '#facc15' : '#fca5a5') + ';border-color:' + (unlocked ? '#facc15' : '#ef4444') + ';">' +
+                (unlocked ? '8-Hero Raid &bull; Lv.50' : 'Locked &bull; Lv.50') +
+              '</span>' +
+            '</div>' +
+            '<div style="font-size:9.2px;color:#93c5fd;font-weight:700;">' + esc(gt.region) + ' &bull; Sovereign: ' + esc(gt.boss) + '</div>' +
+            '<div style="font-size:8.9px;color:' + (claimed ? '#fde68a' : '#86efac') + ';font-weight:800;">' +
+              (claimed ? ('Weekly Coffer Claimed &bull; 25% Assist Active (Resets ' + esc(resetTxt) + ')') : 'Weekly Coffer Ready: Gold Raid Relic + Sovereign Seal') +
+            '</div>' +
+          '</button>';
+        }).join('')
+      : V236_DUNGEON_DIRECTORY.map(function (d) {
+          var isSel = (d.id === s236.selectedInstanceId);
+          var unlocked = (heroLv >= d.minLv);
+          return '<button type="button" class="v236-dng-card' + (isSel ? ' selected' : '') + (!unlocked ? ' locked' : '') + '" data-v236pickinst="' + d.id + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">' +
+              '<strong style="color:#fef08a;font-size:11px;">' + esc(d.name) + '</strong>' +
+              '<span class="pill" style="font-size:8.5px;color:' + (unlocked ? '#86efac' : '#fca5a5') + ';border-color:' + (unlocked ? '#4ade80' : '#ef4444') + ';">' +
+                (unlocked ? ('Lv.' + d.minLv + '+ Ready') : ('Requires Lv.' + d.minLv + '+')) +
+              '</span>' +
+            '</div>' +
+            '<div style="font-size:9.1px;color:#93c5fd;font-weight:700;">' + esc(d.region) + ' &bull; 8-Beat 4-Hero Instance</div>' +
+            '<div style="font-size:8.7px;color:#cbd5e1;">' + esc(d.drops) + '</div>' +
+          '</button>';
+        }).join('');
+
+    body.innerHTML =
+      '<div class="slot-row" style="flex-direction:column;align-items:stretch;gap:5px;border-color:' + (readyToEnter ? 'rgba(74,222,128,0.55)' : 'rgba(245,158,11,0.55)') + ';">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
+          '<strong style="color:#fde047;font-size:11.2px;">Party Role &amp; Loadout Readiness (Lv.' + heroLv + ' ' + esc(ver.roleLabel || 'Hero') + ')</strong>' +
+          '<span class="pill" style="font-size:9px;color:' + (readyToEnter ? '#4ade80' : '#fbbf24') + ';border-color:' + (readyToEnter ? '#4ade80' : '#f59e0b') + ';">' +
+            (readyToEnter ? 'READY TO DEPLOY' : (!lvOk ? ('REQUIRES LV.' + reqLv + '+') : 'WEAPON CHECK')) +
+          '</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:4px;font-size:9.4px;">' +
+          '<div class="pill">Weapon: <strong style="color:' + (ver.weaponValid ? '#86efac' : '#fca5a5') + ';">' + esc(String(ver.weaponId || '').replace(/_/g, ' ')) + '</strong></div>' +
+          '<div class="pill">Armor Set: <strong style="color:#fde047;">' + (ver.setCount || 0) + '/5 Equipped</strong></div>' +
+          '<div class="pill">Squad Trinity: <strong style="color:' + (ver.holyTrinityOk ? '#86efac' : '#fca5a5') + ';">1T / 1H / 2DPS</strong></div>' +
+        '</div>' +
+        '<div style="font-size:9.2px;color:#86efac;font-weight:700;">' + esc(tierDropSummary) + '</div>' +
+      '</div>' +
+
+      '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+        '<button type="button" class="btn' + (s236.activeQueueTab === 'DUNGEONS' ? ' primary' : '') + '" id="v236-qtab-dungeons" style="flex:1;padding:5px 8px;font-size:10.4px;">4-Hero Regional Dungeons (6)</button>' +
+        '<button type="button" class="btn' + (s236.activeQueueTab === 'TRIALS' ? ' primary' : '') + '" id="v236-qtab-trials" style="flex:1;padding:5px 8px;font-size:10.4px;">8-Hero Weekly Grand Trials (Lv.50)</button>' +
+      '</div>' +
+
+      '<div class="v236-dng-grid">' + cardsHtml + '</div>' +
+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(212,175,55,0.25);">' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+          (!ver.weaponValid ? '<button type="button" class="btn" id="v236-qm-autofix-wpn">Equip Class Weapon</button>' : '') +
+          '<button type="button" class="btn" id="v236-qm-estates-btn">Visit Primary Estate</button>' +
+          (inDungeonNow ? '<button type="button" class="btn" id="v236-qm-leave-dng" style="border-color:#f87171;color:#fecaca;">Leave Current Dungeon</button>' : '') +
+        '</div>' +
+        '<button type="button" class="btn primary" id="v236-qm-enter-btn"' + (!readyToEnter ? ' disabled' : '') + ' style="padding:6px 14px;font-size:11px;">' +
+          (!lvOk ? ('Locked: Requires Lv.' + reqLv + '+') : ('Enter ' + esc(activeEntry.name))) +
+        '</button>' +
+      '</div>';
+
+    document.getElementById('v236-qtab-dungeons').addEventListener('click', function () {
+      s236.activeQueueTab = 'DUNGEONS';
+      s236.selectedInstanceId = V236_DUNGEON_DIRECTORY[0].id;
+      openCleanDungeonsAndTrialsModalV236();
+    });
+    document.getElementById('v236-qtab-trials').addEventListener('click', function () {
+      s236.activeQueueTab = 'TRIALS';
+      s236.selectedInstanceId = V236_GRAND_TRIAL_DIRECTORY[0].id;
+      openCleanDungeonsAndTrialsModalV236();
+    });
+
+    body.querySelectorAll('[data-v236pickinst]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        s236.selectedInstanceId = card.getAttribute('data-v236pickinst');
+        openCleanDungeonsAndTrialsModalV236();
+      });
+    });
+
+    var fixBtn = document.getElementById('v236-qm-autofix-wpn');
+    if (fixBtn && Hyb && Hyb.CLASS_HYBRID_SPECS) {
+      fixBtn.addEventListener('click', function () {
+        var spec = Hyb.CLASS_HYBRID_SPECS[cid] || Hyb.CLASS_HYBRID_SPECS.ironclad_vanguard;
+        var matchW = (p.inventory || []).find(function (it) {
+          return it && spec.lockedWeapons.indexOf(it.weaponId || it.weaponArchetypeId) >= 0;
+        });
+        if (matchW && typeof ss.equipInventoryItemOutOfCombat === 'function') {
+          ss.equipInventoryItemOutOfCombat(matchW.itemId || matchW.id, w.inCombat);
+        } else {
+          showToast('Complete Watch-Captain Vane\'s first quest or forge a Class Weapon in [Gear] first!');
+          return;
+        }
+        if (typeof w.rebuildLocalStatsAfterLoot === 'function') w.rebuildLocalStatsAfterLoot(true);
+        if (typeof w.rebuildPartyFromProfile === 'function') w.rebuildPartyFromProfile();
+        openCleanDungeonsAndTrialsModalV236();
+      });
+    }
+
+    var estBtn = document.getElementById('v236-qm-estates-btn');
+    if (estBtn) {
+      estBtn.addEventListener('click', function () {
+        modal.classList.remove('active');
+        var eb = document.getElementById('drawer-estates-btn') || document.getElementById('estate-open-btn');
+        if (eb) eb.click();
+      });
+    }
+
+    var leaveBtn = document.getElementById('v236-qm-leave-dng');
+    if (leaveBtn) {
+      leaveBtn.addEventListener('click', function () {
+        modal.classList.remove('active');
+        if (typeof w.enterCamp === 'function') {
+          w.enterCamp();
+          showToast('Returned to Open-World Sanctuary Courtyard.');
+        }
+      });
+    }
+
+    var enterBtn = document.getElementById('v236-qm-enter-btn');
+    if (enterBtn) {
+      enterBtn.addEventListener('click', function () {
+        if (!readyToEnter) return;
+        modal.classList.remove('active');
+        w.currentInstanceId = activeEntry.id;
+        if (typeof w.enterDungeon === 'function') {
+          w.enterDungeon(1);
+        }
+        showToast('Entering ' + activeEntry.name + ' -- Squad Roles Verified!');
+      });
+    }
+
+    modal.classList.add('active');
+    syncTomeBackButtonsOnActiveModals();
+  }
+
+  function installCompactGearDrawerBehaviorV236() {
+    if (s236.gearCompactInitDone) return;
+    var GS52 = root.LFGGearSets52;
+    if (GS52 && GS52.state) {
+      s236.gearCompactInitDone = true;
+      GS52.state.inspectorClosed = true;
+    }
+    if (typeof document !== 'undefined' && !document.__v236CompactGearBound) {
+      document.__v236CompactGearBound = true;
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        var statCell = t.closest('#v100-char-stats-panel [data-v13statkey]');
+        if (statCell) {
+          var tip = document.getElementById('v13-stat-tap-tooltip');
+          if (tip) tip.classList.add('v236-stat-active');
+        }
+      }, false);
+    }
+  }
+
+  function installPatchV236OpenBetaPolish() {
+    if (root.__v236OpenBetaPolishInstalled) return;
+    root.__v236OpenBetaPolishInstalled = true;
+
+    injectV236CompactBetaStyles();
+    syncOpenBetaBadgesAndArtisanLabelsV236();
+    installCompactGearDrawerBehaviorV236();
+
+    var Hyb = root.LFGHybridEso;
+    if (Hyb && !Hyb.__v236QueueCleaned) {
+      Hyb.__v236QueueCleaned = true;
+      Hyb.__v236OrigOpenQueue = Hyb.openHybridQueueModal;
+      Hyb.openHybridQueueModal = openCleanDungeonsAndTrialsModalV236;
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#v100-hub-queue-tile, [data-tomechap="QUEUE"]')) {
+          var w = resolveWorld();
+          if (w && w.zone === 'DUNGEON' && !w.inCombat && t.closest('#v100-hub-queue-tile')) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            var dr = document.getElementById('hud-menu-drawer');
+            if (dr) dr.classList.remove('open');
+            if (typeof w.enterCamp === 'function') {
+              w.enterCamp();
+              showToast('Returned to Open-World Sanctuary Courtyard.');
+            }
+            return;
+          }
+          setTimeout(openCleanDungeonsAndTrialsModalV236, 16);
+        }
+        if (t.closest('#emporium-modal [data-empcat], #emporium-modal [data-emptab], #estate-open-emporium-btn, #drawer-emporium-btn, #pg-open-emporium-btn, #furn-open-emporium-btn, #emporium-open-btn, #v100-s10d-shop-btn')) {
+          setTimeout(function () { ensureAllArtisanShopsHydratedV236(); }, 28);
+          setTimeout(function () { ensureAllArtisanShopsHydratedV236(); }, 110);
+        }
+      }, true);
+    }
+
+    setInterval(function () {
+      syncOpenBetaBadgesAndArtisanLabelsV236();
+      installCompactGearDrawerBehaviorV236();
+      var HybNow = root.LFGHybridEso;
+      if (HybNow && !HybNow.__v236QueueCleaned) {
+        HybNow.__v236QueueCleaned = true;
+        HybNow.__v236OrigOpenQueue = HybNow.openHybridQueueModal;
+        HybNow.openHybridQueueModal = openCleanDungeonsAndTrialsModalV236;
+      }
+      var empM = typeof document !== 'undefined' ? document.getElementById('emporium-modal') : null;
+      if (empM && empM.classList.contains('active')) {
+        ensureAllArtisanShopsHydratedV236();
+      }
+    }, 380);
+  }
+
+  root.LFGTomeUi11C.openCleanDungeonsAndTrialsModalV236 = openCleanDungeonsAndTrialsModalV236;
+  root.LFGTomeUi11C.ensureAllArtisanShopsHydratedV236 = ensureAllArtisanShopsHydratedV236;
+  setTimeout(installPatchV236OpenBetaPolish, 160);
 
 })(typeof window !== 'undefined' ? window : globalThis);
