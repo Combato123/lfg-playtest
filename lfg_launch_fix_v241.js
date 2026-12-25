@@ -3786,8 +3786,8 @@
         for (var i = 0; i < pills.length; i++) {
           var tx = pills[i].textContent || '';
           if (tx.indexOf('?v=23') >= 0 || tx.indexOf('?v=24') >= 0 || tx.indexOf('OPEN BETA') >= 0 || tx.indexOf('ALPHA') >= 0 || tx.indexOf('BUILD v1.0') >= 0) {
-            if (pills[i].textContent !== 'v1.0 ALPHA (?v=241)') {
-              pills[i].textContent = 'v1.0 ALPHA (?v=241)';
+            if (pills[i].textContent !== 'v1.0 ALPHA (?v=242)') {
+              pills[i].textContent = 'v1.0 ALPHA (?v=242)';
             }
           }
         }
@@ -3795,7 +3795,7 @@
       var credBadge = document.getElementById('lfg-credits-version-badge');
       if (credBadge && credBadge.children && credBadge.children.length > 1) {
         var sub = credBadge.children[1];
-        var wantSub = 'v1.0 Alpha (?v=241) | 30/45/60 FPS Smooth Engine | Mixamo .GLB + Tri-Splat Terrain | 14-Track Audio';
+        var wantSub = 'v1.0 Alpha (?v=242) | 30/45/60 FPS Smooth Engine | Mixamo .GLB + Tri-Splat Terrain | 14-Track Audio';
         if (sub && sub.textContent !== wantSub) sub.textContent = wantSub;
       }
     }
@@ -3805,7 +3805,7 @@
       var host = String(root.location.hostname || '');
       if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
         root.__v241SwRegistered = true;
-        try { root.navigator.serviceWorker.register('./lfg_sw.js?v=241').catch(function () {}); } catch (_) {}
+        try { root.navigator.serviceWorker.register('./lfg_sw.js?v=242').catch(function () {}); } catch (_) {}
       }
     }
   }
