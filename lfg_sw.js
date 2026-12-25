@@ -1,9 +1,9 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - v1.0 ALPHA PWA SERVICE WORKER (OFFLINE CACHE)
- * File: lfg_sw.js (?v=242)
+ * LOOKING FOR GROUP (LFG) - v1.0 LAUNCH PWA SERVICE WORKER (OFFLINE CACHE)
+ * File: lfg_sw.js (?v=243)
  * Pure 7-bit ASCII.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v242';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v243';
 var CORE_PRECACHE = [
   './',
   './index.html',

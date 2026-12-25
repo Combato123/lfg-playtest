@@ -294,7 +294,7 @@
 
       var personalAggroRad = en.isBoss
         ? (isMounted ? 4.4 : 5.6)
-        : (isMounted ? 3.0 : 4.0);
+        : (isMounted ? 3.6 : 7.2);
 
       if (en.__v090Aggroed && !wasDamaged && !en.__v242LockedInCombat) {
         if (dHero > personalAggroRad || heroInSafe) {
@@ -789,6 +789,11 @@
     var isWpn = !!(it.weaponId || it.weaponArchetypeId || it.kind === 'WEAPON' || String(it.slot || '').toUpperCase() === 'WEAPON');
     if (isWpn) {
       var wArch = String(it.weaponId || it.weaponArchetypeId || '');
+      if (wArch === 'fire_staff' && /fulgurite|storm-weaver|lightning/i.test(raw)) {
+        raw = raw.replace(/Fulgurite\s+Storm-Weaver/gi, 'Solar-Kiln Pyre').replace(/Storm-Weaver/gi, 'Ember-Weaver').replace(/Fulgurite/gi, 'Smoked-Copper');
+      } else if (wArch === 'lightning_staff' && /pyre|solar-kiln|fire\s+staff/i.test(raw)) {
+        raw = raw.replace(/Solar-Kiln\s+Pyre/gi, 'Fulgurite Storm').replace(/Fire\s+Staff/gi, 'Storm Staff');
+      }
       if (wArch && wArch !== 'bare_fists') {
         var hasWpnNoun = /sword|blade|saber|shield|rod|scepter|staff|greatstaff|spear|halberd|glaive|lance|pike|bow|dagger/i.test(raw);
         if (!hasWpnNoun && WEAPON_NOUNS_V242[wArch]) {
@@ -965,6 +970,8 @@
           if (!p.equippedWeapons) p.equippedWeapons = {};
           var prevW = p.equippedWeapons[cid];
           p.equippedWeapons[cid] = picked;
+          if (!p.equippedWeaponByClass) p.equippedWeaponByClass = {};
+          p.equippedWeaponByClass[cid] = picked;
           if (prevW && !prevW.isRagtag && prevW.rarity !== 'RAGTAG_WORN' && prevW.weaponId !== 'bare_fists') {
             p.inventory.push(prevW);
           }
@@ -1420,6 +1427,15 @@
    *     120 skills and 240 morphs while preserving internal skillId keys!
    * -------------------------------------------------------------------------- */
   var EXACT_SKILL_NAME_REMAP_V242 = {
+    'arcane missile': 'Astral Prism Volley',
+    'crushing force pulse': 'Prismatic Convergence Ray',
+    'astral funnel': 'Siphoning Star-Conduit',
+    'astral empower': 'High-Spire Resonance',
+    'pyre bolt': 'Solar-Kiln Pyre Bolt',
+    'wall of cinders': 'Rampart of Solar Embers',
+    'void singularity': 'Abyssal Singularity',
+    'aether blink': 'Fulgurite Flash-Step',
+    'combustion detonate': 'Qadiran Cinder Detonation',
     /* Sanctum Cleric / Healing Staff / Healing Rod */
     'breath of life': 'Choir\'s Twin Benediction',
     'rushed ceremony': 'Urgent Votive Rite',
@@ -3152,7 +3168,7 @@
     }
   }
 
-  /* 4D. Lock Version Badges to "v1.0 ALPHA (?v=242)" & Register ./lfg_sw.js?v=242 */
+  /* 4D. Lock Version Badges to "v1.0 ALPHA (?v=242)" & Register ./lfg_sw.js?v=243 */
   function syncV242VersionBadgesAndServiceWorker() {
     if (typeof document !== 'undefined') {
       var pgHeader = document.getElementById('v086-pg-logo-header');
@@ -3161,8 +3177,8 @@
         for (var i = 0; i < pills.length; i++) {
           var tx = pills[i].textContent || '';
           if (tx.indexOf('?v=23') >= 0 || tx.indexOf('?v=24') >= 0 || tx.indexOf('OPEN BETA') >= 0 || tx.indexOf('ALPHA') >= 0 || tx.indexOf('BUILD v1.0') >= 0) {
-            if (pills[i].textContent !== 'v1.0 ALPHA (?v=242)') {
-              pills[i].textContent = 'v1.0 ALPHA (?v=242)';
+            if (pills[i].textContent !== 'v1.0 LAUNCH (?v=243)') {
+              pills[i].textContent = 'v1.0 LAUNCH (?v=243)';
             }
           }
         }
@@ -3170,7 +3186,7 @@
       var credBadge = document.getElementById('lfg-credits-version-badge');
       if (credBadge && credBadge.children && credBadge.children.length > 1) {
         var sub = credBadge.children[1];
-        var wantSub = 'v1.0 Alpha (?v=242) | 30/45/60 FPS Smooth Engine | Passive Roam + Oath Synergies | 14-Track Audio';
+        var wantSub = 'v1.0 Launch (?v=243) | 30/45/60 FPS Smooth Engine | Passive Roam + Oath Synergies | 14-Track Audio';
         if (sub && sub.textContent !== wantSub) sub.textContent = wantSub;
       }
     }
@@ -3181,7 +3197,7 @@
       if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
         root.__v242SwRegistered = true;
         root.__v241SwRegistered = true;
-        try { root.navigator.serviceWorker.register('./lfg_sw.js?v=242').catch(function () {}); } catch (_) {}
+        try { root.navigator.serviceWorker.register('./lfg_sw.js?v=243').catch(function () {}); } catch (_) {}
       }
     }
   }
