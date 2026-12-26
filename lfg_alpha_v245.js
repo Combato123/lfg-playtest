@@ -1,8 +1,8 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=249)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=250)
  * File: lfg_alpha_v245.js (Loaded automatically by index.html right after v244)
  *
- * Includes ALL Working Gameplay Upgrades + Vibrant Character Lighting + ?v=249 Hotfix:
+ * Includes ALL Working Gameplay Upgrades + ?v=248-?v=250 Live Hotfixes:
  * 1. Strictly Locks "Alpha 1.0.0" Badge Everywhere (Zero Alpha 1.0.1 Flip!).
  * 2. Restores ESO Cartographic World Map (#v086-world-map-modal).
  * 3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter.
@@ -13,12 +13,28 @@
  *    <25% HP Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Chevron.
  * 7. (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost + Hide stray
  *    legacy #party-frames strip behind #v100-clean-party-list.
- * 8. NEW HOTFIX (?v=249): Shadow Skirmisher Forward-Facing Calibration Fix:
- *    - Corrects 180-deg (Math.PI) inverted faceRotY produced by calibrateLoadedGltf
- *      toe-vs-ankle heuristic on custom Mixamo ./assets/models/hero_skirmisher.glb,
- *      bumps glbEpoch, and hot-swaps active player, AI Kael, Quartermaster Hale,
- *      and Start Menu turntable Skirmisher rigs + weapon sockets to face +Z forward.
- *    - Upgrades Service Worker registration to ./lfg_sw.js?v=249 (Zero Save Wipe).
+ * 8. (?v=249): Shadow Skirmisher Forward-Facing (+Z) Calibration & Hot-Swap.
+ * 9. NEW HOTFIX (?v=250): Primary Estate Exit, Map Fast-Travel & Freeze Guard:
+ *    - 9A. Primary Estate Exit (HOME -> CAMP): Mounts physical 3D South Exit
+ *      Door + glowing golden threshold mat at reachable tier coordinates
+ *      (Starter z=8.48/7.85, Manor z=11.0/10.2, Palace z=25.0/24.0), tucks
+ *      Starter Relic Forge & North Trophies inside the room (no exterior blue
+ *      disc wall-clipping!), enables walk-through doorway exit + [F]/tap
+ *      Context Pill exit + top-right 1-tap [Exit Estate -> Courtyard] pill,
+ *      and rebuilds the Capital Courtyard & NPCs cleanly on HOME -> CAMP.
+ *    - 9B. World Map Fast Travel & Map Glitch Cleanup: Exports & wires
+ *      LFGPatchV086_HudWorld.fastTravelToCapitalShrine + capture handlers so
+ *      [Fast Travel: Ashenhold Sanctuary] and all 6-City Wayshrines work
+ *      reliably from HOME/CAMP/DUNGEON (OOC), suppresses duplicate truncated
+ *      "ACTIVE QUEST: Charter Estate..." yellow box on the map, shows clear
+ *      "Here: <Estate Name> (Your Estate)" map badge, and setter-guards
+ *      #compass-track-inner at 60 FPS against [LFG-SANCTUM]/SCHMECKLES leaks.
+ *    - 9C. Estate Input/Freeze Guard: Flushes orphaned virtual-joystick
+ *      pointerIds on modal/drawer toggles, tab blur, and single-finger touch
+ *      re-entry; resolves active HOME/CAMP/DUNGEON render camera in fallback
+ *      touch movement; and isolates HOME Target Effigy practice telegraphs
+ *      around CombatWorld.prototype.step.
+ *    - Upgrades Service Worker registration to ./lfg_sw.js?v=250 (Zero Wipe).
  * Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
@@ -35,6 +51,12 @@
     lastLegendHydrated: false,
     lastKnownZone: '',
     rebuiltForCurrentCampVisit: false,
+    homeEnteredAtMs: 0,
+    homePortalEstateId: '',
+    homeExitInProgress: false,
+    lastModalOverlayOpen: false,
+    trackedPointerIds: [],
+    activeRenderCamera: null,
     bossInvulnStartMs: {},
     questChevronGrp: null,
     questChevronScene: null,
@@ -43,7 +65,7 @@
     charFillScene: null,
     ambientFillLight: null,
     skirmisherFacingPatched: false,
-    sw249Registered: false,
+    sw250Registered: false,
     userSavedVolume: 0.42,
     userSetVolumeExplicitly: false,
     inUserSliderInput: false,
@@ -62,6 +84,14 @@
       REG_04_REED_FEN_LOWLANDS: 'WORLD_REG_04',
       REG_05_FJORD_SUN_PASS: 'WORLD_REG_05',
       REG_06_TIDAL_HARBOR_REACH: 'WORLD_REG_06'
+    },
+    regionMinLevels: {
+      REG_01_ASHENHOLD_BASIN: 1,
+      REG_02_QADIRAN_GLASS_WASTES: 10,
+      REG_03_STEPPE_SALT_HIGHLANDS: 16,
+      REG_04_REED_FEN_LOWLANDS: 20,
+      REG_05_FJORD_SUN_PASS: 30,
+      REG_06_TIDAL_HARBOR_REACH: 36
     }
   };
 
@@ -109,14 +139,33 @@
       null;
   }
 
+  function resolveLiveCamera() {
+    return v245.activeRenderCamera ||
+      (root.LFGHudCombat10B && root.LFGHudCombat10B.state && root.LFGHudCombat10B.state.camera) ||
+      (root.LFGHybridEso && root.LFGHybridEso.state && root.LFGHybridEso.state.camera) ||
+      (root.LFGPatchV086_HudWorld && root.LFGPatchV086_HudWorld.state && root.LFGPatchV086_HudWorld.state.camera) ||
+      (root.LFGVfxCompass && root.LFGVfxCompass.state && root.LFGVfxCompass.state.camera) ||
+      (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.camera) ||
+      (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.camera) ||
+      null;
+  }
+
   function isStartMenuOpen() {
     if (typeof document === 'undefined') return false;
     var pg = document.getElementById('pregame-start-screen');
     return !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
   }
 
+  function getActiveHeroLevelV250(ss) {
+    var store = ss || resolveSaveStore();
+    if (!store || !store.profile) return 1;
+    var cid = store.profile.activeClassId || 'ironclad_vanguard';
+    var cp = store.getClassProgress ? store.getClassProgress(cid) : { level: 1 };
+    return Math.max(1, Number(cp && cp.level) || 1);
+  }
+
   /* ==========================================================================
-   * NEW HOTFIX (?v=249): SHADOW SKIRMISHER FORWARD-FACING CALIBRATION & SW v249
+   * (?v=249 + ?v=250): SHADOW SKIRMISHER FORWARD-FACING CALIBRATION & SW v250
    * ========================================================================== */
   function fixShadowSkirmisherFacingV249() {
     var P2 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state;
@@ -157,7 +206,7 @@
     }
   }
 
-  function enforceServiceWorkerV249() {
+  function enforceServiceWorkerV250() {
     if (!root.navigator || !('serviceWorker' in root.navigator) || !root.location) return;
     var sw = root.navigator.serviceWorker;
     if (!sw) return;
@@ -166,12 +215,13 @@
       root.ServiceWorkerContainer.prototype &&
       root.ServiceWorkerContainer.prototype.register) || null;
 
-    if (nativeReg && !sw.__v249RegisterWrapped) {
+    if (nativeReg && !sw.__v250RegisterWrapped) {
+      sw.__v250RegisterWrapped = true;
       sw.__v249RegisterWrapped = true;
       sw.register = function (scriptUrl, opts) {
         var cleanUrl = String(scriptUrl || './lfg_sw.js');
         if (cleanUrl.indexOf('lfg_sw.js') >= 0) {
-          cleanUrl = './lfg_sw.js?v=249';
+          cleanUrl = './lfg_sw.js?v=250';
         }
         return nativeReg.call(sw, cleanUrl, opts);
       };
@@ -179,12 +229,719 @@
 
     var proto = String(root.location.protocol || '');
     var host = String(root.location.hostname || '');
-    if (!v245.sw249Registered && (proto === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
-      v245.sw249Registered = true;
+    if (!v245.sw250Registered && (proto === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
+      v245.sw250Registered = true;
       try {
-        if (nativeReg) nativeReg.call(sw, './lfg_sw.js?v=249').catch(function () {});
-        else if (typeof sw.register === 'function') sw.register('./lfg_sw.js?v=249').catch(function () {});
+        if (nativeReg) nativeReg.call(sw, './lfg_sw.js?v=250').catch(function () {});
+        else if (typeof sw.register === 'function') sw.register('./lfg_sw.js?v=250').catch(function () {});
       } catch (_) {}
+    }
+  }
+
+  /* ==========================================================================
+   * NEW HOTFIX (?v=250): ESTATE EXIT PORTAL, MAP FAST TRAVEL & FREEZE GUARD
+   * ========================================================================== */
+  function getEstateDoorThresholdsV250(spec) {
+    var tier = (spec && spec.tier) || 'STARTER';
+    var hallR = (spec && Number(spec.hallRadius)) || 16.0;
+    if (tier === 'STARTER') {
+      /* Starter south wall is at z = 8.6 with doorway gap x in [-2.45, 2.45]; hero clamp is z <= 8.15 */
+      return {
+        tier: 'STARTER',
+        doorMeshZ: 8.54,
+        matZ: 7.72,
+        promptZ: 6.45,
+        walkExitZ: 7.82,
+        spawnZ: 4.85,
+        halfWidth: 2.35
+      };
+    }
+    if (tier === 'MANOR') {
+      /* Manor south clamp is z <= 10.7 */
+      return {
+        tier: 'MANOR',
+        doorMeshZ: 11.12,
+        matZ: 10.15,
+        promptZ: 8.65,
+        walkExitZ: 10.32,
+        spawnZ: 6.60,
+        halfWidth: 2.75
+      };
+    }
+    /* PALACE circular clamp is limR = hallR - 1.35 (~25.25) */
+    var limR = Math.max(14.0, hallR - 1.35);
+    return {
+      tier: 'PALACE',
+      doorMeshZ: limR + 0.55,
+      matZ: limR - 0.75,
+      promptZ: limR - 2.35,
+      walkExitZ: limR - 0.38,
+      spawnZ: Math.min(12.5, hallR * 0.44),
+      halfWidth: 3.15
+    };
+  }
+
+  function flushOrphanedJoystickAndPanPointersV250(preserveActiveTouch) {
+    if (typeof document === 'undefined') return;
+    var perf = root.LFGLaunchFixV241 && root.LFGLaunchFixV241.perfState;
+    if (!preserveActiveTouch && perf) {
+      perf.joyActiveTouchId = null;
+      perf.joyVecX = 0;
+      perf.joyVecZ = 0;
+    }
+
+    var jz = document.getElementById('joystick-zone');
+    var cz = document.getElementById('camera-pan-zone');
+    var jk = document.getElementById('joystick-knob');
+
+    if (typeof PointerEvent === 'function') {
+      var pids = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      for (var ti = 0; ti < v245.trackedPointerIds.length; ti++) {
+        var tPid = v245.trackedPointerIds[ti];
+        if (pids.indexOf(tPid) === -1) pids.push(tPid);
+      }
+      var targets = [jz, cz, root];
+      for (var elIdx = 0; elIdx < targets.length; elIdx++) {
+        var el = targets[elIdx];
+        if (!el || typeof el.dispatchEvent !== 'function') continue;
+        for (var pi = 0; pi < pids.length; pi++) {
+          try {
+            el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: pids[pi], bubbles: true }));
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (!preserveActiveTouch) {
+      v245.trackedPointerIds.length = 0;
+      if (jk) jk.style.transform = 'translate3d(0px,0px,0)';
+      var w = resolveWorld();
+      var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+      if (lh) {
+        lh.moveX = 0;
+        lh.moveZ = 0;
+      }
+    }
+  }
+
+  function installTouchAndModalFreezeGuardsV250() {
+    if (typeof document === 'undefined' || root.__v250FreezeGuardsInstalled) return;
+    root.__v250FreezeGuardsInstalled = true;
+
+    root.addEventListener('pointerdown', function (ev) {
+      if (ev && typeof ev.pointerId === 'number') {
+        if (v245.trackedPointerIds.indexOf(ev.pointerId) === -1) {
+          v245.trackedPointerIds.push(ev.pointerId);
+          if (v245.trackedPointerIds.length > 10) v245.trackedPointerIds.shift();
+        }
+      }
+    }, true);
+
+    root.addEventListener('blur', function () {
+      flushOrphanedJoystickAndPanPointersV250(false);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        flushOrphanedJoystickAndPanPointersV250(false);
+      }
+    });
+
+    var jz = document.getElementById('joystick-zone');
+    if (jz && !jz.__v250TouchResetBound) {
+      jz.__v250TouchResetBound = true;
+      jz.addEventListener('touchstart', function (ev) {
+        /* If this is the sole active finger touching the joystick, clear any stale pointerId lock first */
+        if (ev && ev.touches && ev.touches.length === 1) {
+          flushOrphanedJoystickAndPanPointersV250(true);
+        }
+      }, { capture: true, passive: true });
+    }
+  }
+
+  function injectFallbackJoystickMovementWithLiveCameraV250(world) {
+    if (!world || world.pausedByStartMenu) return;
+    var perf = root.LFGLaunchFixV241 && root.LFGLaunchFixV241.perfState;
+    if (!perf || perf.joyActiveTouchId === null) return;
+    var lh = world.getLocalHero ? world.getLocalHero() : null;
+    if (!lh || lh.hp <= 0) return;
+
+    if (Date.now() - (perf.joyLastEventMs || 0) > 4000 && Math.hypot(perf.joyVecX || 0, perf.joyVecZ || 0) < 0.08) {
+      perf.joyActiveTouchId = null;
+      return;
+    }
+
+    if (Math.hypot(Number(lh.moveX) || 0, Number(lh.moveZ) || 0) < 0.05 &&
+        Math.hypot(perf.joyVecX || 0, perf.joyVecZ || 0) > 0.10) {
+      var cam = resolveLiveCamera();
+      var camYaw = 0;
+      if (cam && cam.matrixWorld && cam.matrixWorld.elements) {
+        var me = cam.matrixWorld.elements;
+        camYaw = Math.atan2(me[8], me[10]);
+      }
+      var jx = perf.joyVecX || 0;
+      var jz = perf.joyVecZ || 0;
+      var cosY = Math.cos(camYaw);
+      var sinY = Math.sin(camYaw);
+      lh.moveX = jx * cosY + jz * sinY;
+      lh.moveZ = -jx * sinY + jz * cosY;
+    }
+  }
+
+  function syncHomeSanctumPropsAnd3dExitDoorV250() {
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    var wm = resolveWorldMgr();
+    var T = root.THREE;
+    if (!w || w.zone !== 'HOME' || !wm || !wm.lastWorldGroup || !T) return;
+
+    var wg = wm.lastWorldGroup;
+    var E18 = root.LFGEstates18;
+    var spec = (E18 && typeof E18.getActiveEstateSpec === 'function') ? E18.getActiveEstateSpec(w, ss) : null;
+    var th = getEstateDoorThresholdsV250(spec);
+    var pal = (spec && spec.palette) || ['#1e3a8a', '#d4af37', '#334155'];
+    var estKey = ((spec && spec.estateId) || 'EST_01_STARTER_QUARTERS') + ':' + th.tier;
+
+    /* 1. Fix Starter Quarters exterior prop wall-bleed (tuck Relic Forge & Trophies inside the room walls!) */
+    var sanctumGrp = wg.getObjectByName('LFG_V100_GothicSanctumAmenities');
+    if (sanctumGrp && Array.isArray(sanctumGrp.children)) {
+      if (th.tier === 'STARTER') {
+        for (var si = 0; si < sanctumGrp.children.length; si++) {
+          var sch = sanctumGrp.children[si];
+          if (!sch) continue;
+          if (sch.isInstancedMesh) {
+            /* Hide preset outer AO decals whose hardcoded (-4.4, 8.4) / (-8.6) coords sit outside Starter walls */
+            sch.visible = false;
+          } else if (sch.isGroup && Math.abs(sch.position.x - (-4.4)) < 0.2 && Math.abs(sch.position.z - 8.4) < 0.3) {
+            /* Move Relic Forge from (-4.4, 8.4) south wall clip -> (-5.8, 0.8) west wall inside room */
+            sch.position.set(-5.8, 0, 0.8);
+          } else if (sch.isMesh && Math.abs(sch.position.z - (-8.6)) < 0.25) {
+            /* Bring North 8-Beat Trophy Pedestals inside Starter north wall (z = -7.8 -> -6.55) */
+            sch.position.z = -6.55;
+            if (Math.abs(sch.position.x) > 6.8) {
+              sch.position.x = sch.position.x * 0.82;
+            }
+          }
+        }
+      } else {
+        for (var mi = 0; mi < sanctumGrp.children.length; mi++) {
+          if (sanctumGrp.children[mi] && sanctumGrp.children[mi].isInstancedMesh) {
+            sanctumGrp.children[mi].visible = true;
+          }
+        }
+      }
+    }
+
+    /* 2. Build Physical 3D South Exit Doorway + Glowing Golden Threshold Mat inside HOME */
+    var existingPortal = wg.getObjectByName('LFG_V250_EstateExitPortal');
+    if (existingPortal && existingPortal.userData && existingPortal.userData.estKey === estKey) {
+      return;
+    }
+    if (existingPortal) {
+      wg.remove(existingPortal);
+    }
+
+    var portal = new T.Group();
+    portal.name = 'LFG_V250_EstateExitPortal';
+    portal.userData = { estKey: estKey };
+
+    var stoneMat = new T.MeshStandardMaterial({ color: 0xd6d3cb, roughness: 0.56, metalness: 0.12 });
+    var woodDoorMat = new T.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.62, metalness: 0.14 });
+    var goldTrimMat = new T.MeshStandardMaterial({
+      color: new T.Color(pal[1] || '#d4af37'),
+      emissive: new T.Color('#78350f'),
+      emissiveIntensity: 0.28,
+      roughness: 0.26,
+      metalness: 0.86
+    });
+
+    /* Recessed dark-oak double door + stone jambs + gilded lintel + glowing exit mat */
+    var doorFrame = new T.Group();
+    doorFrame.position.set(0, 0, th.doorMeshZ);
+
+    var jambL = new T.Mesh(new T.BoxGeometry(0.46, 3.45, 0.58), stoneMat);
+    jambL.position.set(-1.95, 1.725, 0);
+    var jambR = jambL.clone();
+    jambR.position.x = 1.95;
+
+    var lintel = new T.Mesh(new T.BoxGeometry(4.55, 0.48, 0.66), stoneMat);
+    lintel.position.set(0, 3.62, 0);
+    var lintelGold = new T.Mesh(new T.BoxGeometry(4.62, 0.12, 0.70), goldTrimMat);
+    lintelGold.position.set(0, 3.36, 0);
+
+    var leafL = new T.Mesh(new T.BoxGeometry(1.68, 3.28, 0.20), woodDoorMat);
+    leafL.position.set(-0.86, 1.64, 0.04);
+    var leafR = leafL.clone();
+    leafR.position.x = 0.86;
+
+    var seamGold = new T.Mesh(new T.BoxGeometry(0.08, 3.28, 0.24), goldTrimMat);
+    seamGold.position.set(0, 1.64, 0.04);
+    var ringL = new T.Mesh(new T.TorusGeometry(0.13, 0.03, 8, 18), goldTrimMat);
+    ringL.position.set(-0.26, 1.48, -0.10);
+    var ringR = ringL.clone();
+    ringR.position.x = 0.26;
+
+    doorFrame.add(jambL, jambR, lintel, lintelGold, leafL, leafR, seamGold, ringL, ringR);
+
+    if (typeof document !== 'undefined') {
+      var cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 64;
+      var g = cv.getContext('2d');
+      if (g) {
+        g.fillStyle = 'rgba(14, 11, 26, 0.95)';
+        g.fillRect(3, 3, 250, 58);
+        g.strokeStyle = '#facc15';
+        g.lineWidth = 4;
+        g.strokeRect(5, 5, 246, 54);
+        g.fillStyle = '#fde047';
+        g.font = 'bold 17px Georgia, serif';
+        g.textAlign = 'center';
+        g.fillText('EXIT TO COURTYARD', 128, 28);
+        g.fillStyle = '#86efac';
+        g.font = 'bold 13px sans-serif';
+        g.fillText('Walk Through or Press [F]', 128, 48);
+      }
+      var signTex = new T.CanvasTexture(cv);
+      var signMesh = new T.Mesh(
+        new T.PlaneGeometry(2.65, 0.66),
+        new T.MeshBasicMaterial({ map: signTex, transparent: true, side: T.DoubleSide })
+      );
+      signMesh.rotation.y = Math.PI;
+      signMesh.position.set(0, 2.78, -0.34);
+      doorFrame.add(signMesh);
+    }
+
+    var matGlow = new T.Mesh(
+      new T.PlaneGeometry(3.4, 1.35),
+      new T.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.26,
+        side: T.DoubleSide,
+        depthWrite: false
+      })
+    );
+    matGlow.rotation.x = -Math.PI * 0.5;
+    matGlow.position.set(0, 0.035, th.matZ);
+
+    var matBorder = new T.Mesh(
+      new T.RingGeometry(0.72, 0.90, 24),
+      new T.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.72,
+        side: T.DoubleSide,
+        depthWrite: false
+      })
+    );
+    matBorder.rotation.x = -Math.PI * 0.5;
+    matBorder.position.set(0, 0.042, th.matZ);
+
+    portal.add(doorFrame, matGlow, matBorder);
+    wg.add(portal);
+    v245.homePortalEstateId = estKey;
+  }
+
+  function positionPartyInCourtyardV250(w, spawnX, spawnZ, faceYaw) {
+    if (!w) return;
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    if (lh) {
+      lh.isBlocking = false;
+      lh.actionState = null;
+      lh.pendingCast = null;
+      lh.moveX = 0; lh.moveZ = 0;
+      lh.vx = 0; lh.vz = 0;
+      lh.x = spawnX; lh.z = spawnZ;
+      lh.prevX = spawnX; lh.prevZ = spawnZ;
+      lh._renderX = spawnX; lh._renderZ = spawnZ;
+      if (Number.isFinite(faceYaw)) {
+        lh.yaw = faceYaw;
+        lh.prevYaw = faceYaw;
+      }
+    }
+    if (Array.isArray(w.party)) {
+      var offs = [[-2.0, 2.0], [2.0, 2.0], [0.0, 3.0]];
+      var oi = 0;
+      for (var i = 0; i < w.party.length; i++) {
+        var m = w.party[i];
+        if (!m || m.isLocal) continue;
+        var pt = offs[oi % offs.length];
+        oi++;
+        var gx = spawnX + pt[0];
+        var gz = spawnZ + pt[1];
+        m.x = gx; m.z = gz;
+        m.prevX = gx; m.prevZ = gz;
+        m._renderX = gx; m._renderZ = gz;
+        m.vx = 0; m.vz = 0;
+      }
+    }
+    var LF = root.LFGLaunchFixV241 && root.LFGLaunchFixV241.state;
+    if (LF) LF.compState = {};
+  }
+
+  function exitHomeEstateToCourtyardV250(viaFastTravelRegionId) {
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    if (!w || v245.homeExitInProgress) return false;
+    v245.homeExitInProgress = true;
+
+    try {
+      flushOrphanedJoystickAndPanPointersV250(false);
+
+      if (typeof document !== 'undefined') {
+        var furnBar = document.getElementById('furniture-studio-bar');
+        if (furnBar && furnBar.classList.contains('active')) {
+          var dn = document.getElementById('v100-s10d-done-btn') || document.getElementById('furn-done-btn');
+          if (dn) { try { dn.click(); } catch (_) {} }
+          furnBar.classList.remove('active');
+        }
+        var ctxBtn = document.getElementById('context-action-pill');
+        if (ctxBtn) {
+          ctxBtn.dataset.v250HomeExit = '';
+          ctxBtn.dataset.v091HomeExit = '';
+          ctxBtn.style.display = 'none';
+        }
+        ['v086-world-map-modal', 'estate-modal', 'settings-modal'].forEach(function (mid) {
+          var m = document.getElementById(mid);
+          if (m) m.classList.remove('active');
+        });
+        var dr = document.getElementById('hud-menu-drawer');
+        if (dr) dr.classList.remove('open');
+      }
+
+      if (root.LFGPatchV086_HudWorld && typeof root.LFGPatchV086_HudWorld.endEstateTourIfActive === 'function') {
+        root.LFGPatchV086_HudWorld.endEstateTourIfActive(true);
+      }
+
+      var E18 = root.LFGEstates18;
+      var spec = (E18 && typeof E18.getActiveEstateSpec === 'function') ? E18.getActiveEstateSpec(w, ss) : null;
+      var destRegId = viaFastTravelRegionId || (spec && spec.regionId) || w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+
+      var Eng = root.LFGEngine;
+      var rg = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[destRegId];
+      w.currentRegionId = destRegId;
+      if (ss && ss.profile) {
+        if (rg && rg.cityId) ss.profile.activeCityId = rg.cityId;
+        if (ss.profile.estates && ss.profile.estates.discoveredRegions) {
+          ss.profile.estates.discoveredRegions[destRegId] = true;
+        }
+      }
+
+      w.inCombat = false;
+      w.enemies = [];
+      if (Array.isArray(w.telegraphs)) w.telegraphs.length = 0;
+
+      if (typeof w.enterCamp === 'function') {
+        w.enterCamp();
+      } else {
+        w.zone = 'CAMP';
+        if (w.callbacks && typeof w.callbacks.onZoneChange === 'function') {
+          w.callbacks.onZoneChange('CAMP');
+        }
+      }
+
+      var spawnX = -4.8;
+      var spawnZ = 4.6;
+      var faceYaw = 0;
+      if (!viaFastTravelRegionId && spec && spec.doorPos && spec.regionId === destRegId) {
+        var dLen = Math.hypot(spec.doorPos.x, spec.doorPos.z) || 1;
+        /* Step 2.4m inward toward the courtyard plaza from the physical estate door */
+        spawnX = spec.doorPos.x - (spec.doorPos.x / dLen) * 2.4;
+        spawnZ = spec.doorPos.z - (spec.doorPos.z / dLen) * 2.4;
+        faceYaw = Math.atan2(-spec.doorPos.x, -spec.doorPos.z);
+      }
+
+      positionPartyInCourtyardV250(w, spawnX, spawnZ, faceYaw);
+      v245.lastKnownZone = 'CAMP';
+      v245.rebuiltForCurrentCampVisit = true;
+      forceRebuildCampCourtyardAndNpcsV245();
+      deduplicateEstatesAndSyncHomeZoneV245();
+
+      var LF = root.LFGLaunchFixV241 || root.LFGLaunchFixV240;
+      if (LF && typeof LF.saveAllProgressNow === 'function') {
+        LF.saveAllProgressNow(true);
+      } else if (ss && typeof ss.save === 'function') {
+        ss.save();
+      }
+
+      if (typeof document !== 'undefined') {
+        var cityLbl = (rg && rg.cityName) || (spec && spec.cityName) || 'Ashenhold Sanctuary';
+        var toast = document.getElementById('combat-toast');
+        if (toast) {
+          toast.textContent = viaFastTravelRegionId
+            ? ('[WAYSTONE FAST TRAVEL] Arrived at ' + cityLbl + '!')
+            : ('Stepped out of ' + ((spec && spec.name) || 'Charter Estate') + ' into ' + cityLbl + ' Courtyard.');
+          toast.style.display = 'block';
+        }
+      }
+      return true;
+    } finally {
+      v245.homeExitInProgress = false;
+    }
+  }
+
+  function executeAuthoritativeFastTravelV250(regionId) {
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    var Eng = root.LFGEngine;
+    if (!w || !ss) return false;
+
+    var targetReg = regionId || w.currentRegionId || 'REG_01_ASHENHOLD_BASIN';
+    if (w.inCombat) {
+      var tCombat = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+      if (tCombat) {
+        tCombat.textContent = 'Cannot Fast Travel during active combat!';
+        tCombat.style.display = 'block';
+      }
+      return false;
+    }
+
+    var reqLv = v245.regionMinLevels[targetReg] || 1;
+    var heroLv = getActiveHeroLevelV250(ss);
+    var rg = Eng && Eng.WORLD_ATLAS_V070 && Eng.WORLD_ATLAS_V070.regions && Eng.WORLD_ATLAS_V070.regions[targetReg];
+    var cityTitle = (rg && rg.cityName) || 'Capital Sanctuary';
+
+    if (heroLv < reqLv) {
+      var tLock = typeof document !== 'undefined' ? document.getElementById('combat-toast') : null;
+      if (tLock) {
+        tLock.textContent = '[LOCKED] ' + cityTitle + ' unlocks at Hero Lv.' + reqLv + '+ (currently Lv.' + heroLv + ').';
+        tLock.style.display = 'block';
+      }
+      return false;
+    }
+
+    if (w.zone === 'HOME') {
+      return exitHomeEstateToCourtyardV250(targetReg);
+    }
+
+    if (w.zone === 'DUNGEON') {
+      w.inCombat = false;
+      if (Array.isArray(w.enemies)) w.enemies = [];
+      purgeAllDungeonMeshesAndTargetHudV245(w);
+    }
+
+    flushOrphanedJoystickAndPanPointersV250(false);
+    if (root.LFGPatchV086_HudWorld && typeof root.LFGPatchV086_HudWorld.endEstateTourIfActive === 'function') {
+      root.LFGPatchV086_HudWorld.endEstateTourIfActive(true);
+    }
+
+    w.currentRegionId = targetReg;
+    if (ss.profile) {
+      if (rg && rg.cityId) ss.profile.activeCityId = rg.cityId;
+      if (ss.profile.estates && ss.profile.estates.discoveredRegions) {
+        ss.profile.estates.discoveredRegions[targetReg] = true;
+      }
+    }
+
+    if (typeof w.enterCamp === 'function') {
+      w.enterCamp();
+    } else {
+      w.zone = 'CAMP';
+      if (w.callbacks && typeof w.callbacks.onZoneChange === 'function') {
+        w.callbacks.onZoneChange('CAMP');
+      }
+    }
+
+    positionPartyInCourtyardV250(w, -4.8, 4.6, 0);
+    v245.lastKnownZone = 'CAMP';
+    v245.rebuiltForCurrentCampVisit = true;
+    forceRebuildCampCourtyardAndNpcsV245();
+
+    if (typeof document !== 'undefined') {
+      ['v086-world-map-modal', 'settings-modal', 'estate-modal'].forEach(function (mid) {
+        var m = document.getElementById(mid);
+        if (m) m.classList.remove('active');
+      });
+      var dr = document.getElementById('hud-menu-drawer');
+      if (dr) dr.classList.remove('open');
+      var toast = document.getElementById('combat-toast');
+      if (toast) {
+        toast.textContent = '[WAYSTONE FAST TRAVEL] Arrived at ' + cityTitle + '!';
+        toast.style.display = 'block';
+      }
+    }
+
+    var LF = root.LFGLaunchFixV241 || root.LFGLaunchFixV240;
+    if (LF && typeof LF.saveAllProgressNow === 'function') {
+      LF.saveAllProgressNow(true);
+    } else if (typeof ss.save === 'function') {
+      ss.save();
+    }
+    return true;
+  }
+
+  function syncHomeExitHudPillAndWalkTriggerV250() {
+    if (typeof document === 'undefined') return;
+    var w = resolveWorld();
+    var ss = resolveSaveStore();
+    var inHome = !!(w && w.zone === 'HOME' && !isStartMenuOpen());
+
+    /* 1. Top-Right 1-Tap [Exit Estate -> Courtyard] HUD Button (Always Accessible in HOME) */
+    var leaveBtn = document.getElementById('v250-leave-estate-hud-btn');
+    if (!leaveBtn && document.body) {
+      leaveBtn = document.createElement('button');
+      leaveBtn.type = 'button';
+      leaveBtn.id = 'v250-leave-estate-hud-btn';
+      leaveBtn.className = 'btn primary';
+      leaveBtn.innerHTML = '&#10140; Exit Estate to Courtyard';
+      leaveBtn.addEventListener('click', function (ev) {
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+        exitHomeEstateToCourtyardV250(null);
+      }, true);
+      document.body.appendChild(leaveBtn);
+    }
+    if (leaveBtn) {
+      leaveBtn.classList.toggle('active', inHome);
+    }
+
+    if (!inHome) return;
+
+    syncHomeSanctumPropsAnd3dExitDoorV250();
+
+    var E18 = root.LFGEstates18;
+    var spec = (E18 && typeof E18.getActiveEstateSpec === 'function') ? E18.getActiveEstateSpec(w, ss) : null;
+    var th = getEstateDoorThresholdsV250(spec);
+    var lh = w.getLocalHero ? w.getLocalHero() : null;
+    if (!lh) return;
+
+    /* Update #focused-quest-pill in HOME so it gives a concise, unclipped Estate exit + hearth tip */
+    var qPill = document.getElementById('focused-quest-pill');
+    if (qPill) {
+      var homeTip = 'Primary Estate: Walk Out South Door or Tap [Exit Estate] | Hearth (+25% XP)';
+      if (qPill.textContent !== homeTip) {
+        qPill.__v241AllowAuthWrite = true;
+        try { qPill.textContent = homeTip; } finally { qPill.__v241AllowAuthWrite = false; }
+      }
+    }
+
+    var furnBar = document.getElementById('furniture-studio-bar');
+    var editingDecor = !!(furnBar && furnBar.classList.contains('active'));
+    var nearDoor = (!editingDecor && Math.abs(lh.x || 0) <= th.halfWidth + 1.15 && (lh.z || 0) >= th.promptZ);
+
+    var ctxBtn = document.getElementById('context-action-pill');
+    if (ctxBtn) {
+      if (nearDoor) {
+        var cityNm = (spec && spec.cityName) ? (spec.cityName + ' ') : '';
+        var exitLbl = 'Exit ' + cityNm + 'Estate to Courtyard [F]';
+        ctxBtn.dataset.v250HomeExit = '1';
+        if (ctxBtn.textContent !== exitLbl) ctxBtn.textContent = exitLbl;
+        if (ctxBtn.style.display === 'none') ctxBtn.style.display = 'inline-flex';
+      } else if (ctxBtn.dataset.v250HomeExit === '1') {
+        ctxBtn.dataset.v250HomeExit = '';
+        if (/Exit .*Estate to Courtyard/i.test(ctxBtn.textContent || '')) {
+          ctxBtn.style.display = 'none';
+        }
+      }
+    }
+
+    /* 2. Walk-Through South Doorway Trigger (after 1.65s entry grace window) */
+    var modalOpen = !!document.querySelector('.modal-backdrop.active');
+    if (!editingDecor && !modalOpen && (Date.now() - (v245.homeEnteredAtMs || 0)) > 1650) {
+      var pushingSouth = ((Number(lh.moveZ) || 0) > 0.12) || ((Number(lh.vz) || 0) > 0.12);
+      if (Math.abs(lh.x || 0) <= th.halfWidth && (lh.z || 0) >= th.walkExitZ && pushingSouth) {
+        exitHomeEstateToCourtyardV250(null);
+      }
+    }
+  }
+
+  function installEstateAndWorldMapPatchesV250() {
+    /* 1. Expose fastTravelToCapitalShrine on LFGPatchV086_HudWorld so #v240-map-ft-btn & [data-v240ft] work! */
+    var HW = root.LFGPatchV086_HudWorld;
+    if (HW && HW.fastTravelToCapitalShrine !== executeAuthoritativeFastTravelV250) {
+      HW.fastTravelToCapitalShrine = executeAuthoritativeFastTravelV250;
+    }
+
+    /* 2. Suppress duplicate truncated "ACTIVE QUEST: Charter Estate..." yellow box on World Map (lfg_tome_ui_v100) */
+    var QN = root.LFGQuestsNpcs;
+    if (QN && QN.state && !QN.state.__v250NoDupMapQuest) {
+      QN.state.__v250NoDupMapQuest = true;
+      QN.state.npcs = [{ x: 0, z: 0, regionId: '__V250_SUPPRESS_DUP_MAP_MARKER__' }];
+    }
+
+    /* 3. Wrap LFGEstates18.enter3dEstateInstance so spawnZ sits comfortably north of the South Exit threshold */
+    var E18 = root.LFGEstates18;
+    if (E18 && typeof E18.enter3dEstateInstance === 'function' && !E18.__v250EnterWrapped) {
+      E18.__v250EnterWrapped = true;
+      var origEnterEst = E18.enter3dEstateInstance;
+      E18.enter3dEstateInstance = function (estateId) {
+        flushOrphanedJoystickAndPanPointersV250(false);
+        var ok = origEnterEst.apply(this, arguments);
+        if (ok) {
+          v245.homeEnteredAtMs = Date.now();
+          v245.lastKnownZone = 'HOME';
+          var w = resolveWorld();
+          var ss = resolveSaveStore();
+          var spec = E18.getActiveEstateSpec ? E18.getActiveEstateSpec(w, ss) : null;
+          var th = getEstateDoorThresholdsV250(spec);
+          var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+          if (lh) {
+            lh.x = 0; lh.z = th.spawnZ;
+            lh.prevX = 0; lh.prevZ = th.spawnZ;
+            lh._renderX = 0; lh._renderZ = th.spawnZ;
+            lh.yaw = Math.PI; lh.prevYaw = Math.PI;
+          }
+          syncHomeSanctumPropsAnd3dExitDoorV250();
+        }
+        return ok;
+      };
+    }
+
+    /* 4. Wrap CombatWorld.prototype.getNearestContextInteractable for reachable South Door exit */
+    var Eng = root.LFGEngine;
+    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+    if (CWP && typeof CWP.getNearestContextInteractable === 'function' && !CWP.__v250HomeExitCtxWrapped) {
+      CWP.__v250HomeExitCtxWrapped = true;
+      var prevGetCtx = CWP.getNearestContextInteractable;
+      CWP.getNearestContextInteractable = function () {
+        if (this.zone === 'HOME' && !this.pausedByStartMenu && !this.inCombat) {
+          var lh = this.getLocalHero ? this.getLocalHero() : null;
+          if (lh) {
+            var spec = (E18 && E18.getActiveEstateSpec) ? E18.getActiveEstateSpec(this, this.saveStore) : null;
+            var th = getEstateDoorThresholdsV250(spec);
+            if (Math.abs(lh.x || 0) <= th.halfWidth + 1.15 && (lh.z || 0) >= th.promptZ) {
+              return {
+                id: 'V250_HOME_EXIT',
+                label: 'Exit ' + ((spec && spec.cityName) ? (spec.cityName + ' ') : '') + 'Estate to Courtyard [F]'
+              };
+            }
+          }
+        }
+        return prevGetCtx.apply(this, arguments);
+      };
+    }
+
+    /* 5. Update World Map "Here:" badge & Action Strip when World Map is open inside HOME */
+    if (typeof document !== 'undefined') {
+      var mapModal = document.getElementById('v086-world-map-modal');
+      if (mapModal && mapModal.classList.contains('active')) {
+        var wNow = resolveWorld();
+        var ssNow = resolveSaveStore();
+        if (wNow && wNow.zone === 'HOME') {
+          var specNow = (E18 && E18.getActiveEstateSpec) ? E18.getActiveEstateSpec(wNow, ssNow) : null;
+          var herePill = document.getElementById('v086-map-here-pill');
+          if (herePill) {
+            var wantHere = 'Here: ' + ((specNow && specNow.name) || 'Primary Estate') + ' (Inside Estate)';
+            if (herePill.textContent !== wantHere) herePill.textContent = wantHere;
+          }
+          var strip = document.getElementById('v086-map-action-strip');
+          if (strip && !document.getElementById('v250-map-leave-estate-btn')) {
+            var exitMapBtn = document.createElement('button');
+            exitMapBtn.type = 'button';
+            exitMapBtn.id = 'v250-map-leave-estate-btn';
+            exitMapBtn.className = 'btn primary';
+            exitMapBtn.style.cssText = 'border-color:#4ade80;background:linear-gradient(135deg,#065f46,#059669);';
+            exitMapBtn.textContent = 'Exit Estate to Courtyard';
+            exitMapBtn.addEventListener('click', function (ev) {
+              ev.stopImmediatePropagation();
+              ev.preventDefault();
+              exitHomeEstateToCourtyardV250(null);
+            }, true);
+            strip.insertBefore(exitMapBtn, strip.firstChild);
+          }
+        }
+      }
     }
   }
 
@@ -308,11 +1065,27 @@
       'html body #compass-track-inner {',
       '  display: inline-flex !important; align-items: center !important; justify-content: center !important;',
       '  line-height: 1.18 !important; padding-top: 1px !important; white-space: nowrap !important;',
+      '  max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important;',
       '}',
       'html body #focused-quest-pill {',
       '  top: max(43px, calc(41px + env(safe-area-inset-top, 0px))) !important;',
-      '  max-width: min(58vw, 520px) !important; white-space: nowrap !important;',
+      '  max-width: min(62vw, 540px) !important; white-space: nowrap !important;',
       '  overflow: hidden !important; text-overflow: ellipsis !important;',
+      '}',
+
+      '#v250-leave-estate-hud-btn {',
+      '  position: fixed; top: calc(82px + env(safe-area-inset-top, 0px));',
+      '  right: max(10px, env(safe-area-inset-right, 10px)); z-index: 12;',
+      '  display: none; align-items: center; gap: 5px;',
+      '  padding: 5px 11px !important; border-radius: 9px !important;',
+      '  background: linear-gradient(135deg, #065f46, #047857) !important;',
+      '  border: 1.5px solid #fde047 !important; color: #fffbeb !important;',
+      '  font-family: "Cinzel", Georgia, serif !important; font-size: 10px !important; font-weight: 900 !important;',
+      '  box-shadow: 0 4px 14px rgba(0,0,0,0.86) !important; pointer-events: auto !important; cursor: pointer !important;',
+      '}',
+      '#v250-leave-estate-hud-btn.active { display: inline-flex !important; }',
+      'body:not(.desktop-mmo-hud) #v250-leave-estate-hud-btn {',
+      '  right: calc(70px + env(safe-area-inset-right, 0px)) !important;',
       '}',
 
       'html body #v243-first-bell-triad {',
@@ -505,7 +1278,8 @@
     var T = root.THREE;
     var wm = resolveWorldMgr();
     var sc = scene || (wm && wm.lastScene);
-    var cam = camera || (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.camera);
+    var cam = camera || resolveLiveCamera();
+    if (camera) v245.activeRenderCamera = camera;
     if (!T || !sc) return;
 
     if (!v245.charFillLight || v245.charFillScene !== sc) {
@@ -673,7 +1447,7 @@
         );
       }
     }
-    enforceServiceWorkerV249();
+    enforceServiceWorkerV250();
   }
 
   /* ==========================================================================
@@ -716,6 +1490,7 @@
       };
     }
     ensureCartoStageMountedInModalV245();
+    installEstateAndWorldMapPatchesV250();
   }
 
   /* ==========================================================================
@@ -947,21 +1722,31 @@
   }
 
   /* ==========================================================================
-   * FIX 2: UNCLIPPED COMPASS & FULL SCRUBBER ([D-1], [+1], SCHMECKLES: 0, 99/8)
+   * FIX 2: 60-FPS GUARDED COMPASS & FULL SCRUBBER ([LFG-SANCTUM], SCHMECKLES)
    * ========================================================================== */
   function cleanCompassStringV245(rawStr, w, ss) {
     var s = String(rawStr || '');
+    if (w && w.zone === 'HOME') {
+      var E18 = root.LFGEstates18;
+      var spec = (E18 && typeof E18.getActiveEstateSpec === 'function') ? E18.getActiveEstateSpec(w, ss) : null;
+      if (spec) {
+        return spec.cityName + ' ' + spec.tierLabel + ' -- ' + spec.name;
+      }
+      return 'Private Charter Estate';
+    }
     if (!s) return s;
     var cleaned = s
-      .replace(/\[(?:LFG-)?(?:D|C|GT)-?\d*\]\s*/gi, '')
+      .replace(/\[LFG-[A-Z0-9_-]*\]\s*/gi, '')
+      .replace(/\[(?:LFG-)?(?:D|C|GT|SANCTUM)-?\d*\]\s*/gi, '')
       .replace(/\[\+\d+\]\s*/g, '')
+      .replace(/\|?\s*3D\s+REGIONAL\s+CHARTER\s+ESTATE\s*/gi, '')
       .replace(/\|?\s*SCHMECKLES:\s*[\d,]+/gi, '')
       .replace(/\bBEAT\s+(?:99|[9]\d|\d{2,})\s*\/\s*8\b/gi, '8/8 CLEARED')
       .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
 
-    if (w && w.zone !== 'DUNGEON' && /\bBEAT\s+\d+\s*\/\s*\d+|\bRELIQUARY\b/i.test(cleaned)) {
+    if (w && w.zone !== 'DUNGEON' && (/\bBEAT\s+\d+\s*\/\s*\d+|\bRELIQUARY\b/i.test(cleaned) || !cleaned)) {
       var HC = root.LFGHudCombat10B;
       var loc = (HC && typeof HC.resolveHeroSubZoneLabel === 'function') ? HC.resolveHeroSubZoneLabel(w, ss) : null;
       return loc ? (loc.region + ' -- ' + loc.landmark) : 'Ashenhold Sanctuary Courtyard';
@@ -976,6 +1761,26 @@
 
     var cmpInner = document.getElementById('compass-track-inner');
     if (cmpInner) {
+      /* Setter-guard #compass-track-inner so 20 Hz lfg_render_hud writes are scrubbed synchronously! */
+      if (!cmpInner.__v250CompassGuarded) {
+        var txtDesc = null;
+        try { txtDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); } catch (_) {}
+        if (txtDesc && txtDesc.get && txtDesc.set) {
+          cmpInner.__v250CompassGuarded = true;
+          try {
+            Object.defineProperty(cmpInner, 'textContent', {
+              configurable: true,
+              get: function () { return txtDesc.get.call(this); },
+              set: function (val) {
+                var cleanVal = cleanCompassStringV245(val, resolveWorld(), resolveSaveStore());
+                if (txtDesc.get.call(this) !== cleanVal) {
+                  txtDesc.set.call(this, cleanVal);
+                }
+              }
+            });
+          } catch (_) {}
+        }
+      }
       var cur = cmpInner.textContent || '';
       var nxt = cleanCompassStringV245(cur, w, ss);
       if (nxt && nxt !== cur) cmpInner.textContent = nxt;
@@ -988,7 +1793,7 @@
         var lf = leaves[i];
         if (lf.children && lf.children.length > 0) continue;
         var t0 = lf.textContent || '';
-        if (/SCHMECKLES:|\[(?:LFG-)?(?:D|C|GT)-?\d*\]|\[\+\d+\]|BEAT\s+99/i.test(t0) ||
+        if (/SCHMECKLES:|\[LFG-|\[(?:LFG-)?(?:D|C|GT)-?\d*\]|\[\+\d+\]|BEAT\s+99/i.test(t0) ||
             (w && w.zone !== 'DUNGEON' && /\bBEAT\s+\d+\/\d+/i.test(t0))) {
           lf.textContent = cleanCompassStringV245(t0, w, ss);
         }
@@ -1474,6 +2279,7 @@
     var w = resolveWorld();
     if (!w) return false;
 
+    flushOrphanedJoystickAndPanPointersV250(false);
     w.inCombat = false;
     w.isSparring = false;
     w.armedSkillId = null;
@@ -1634,7 +2440,8 @@
 
     var isOwned = !!estState.unlockedEstates[ed.estateId];
     var isPrimary = (estState.primarySeatEstateId === ed.estateId);
-    var sig = [ed.estateId, isOwned, isPrimary, estState.sovereignCharterWritAvailable, ss.profile.gold, ss.profile.schmeckles].join('|');
+    var inThisHomeNow = !!(w && w.zone === 'HOME' && w.currentInstanceId === ed.estateId);
+    var sig = [ed.estateId, isOwned, isPrimary, inThisHomeNow, estState.sovereignCharterWritAvailable, ss.profile.gold, ss.profile.schmeckles].join('|');
 
     var panel = document.getElementById('v245-estate-def-panel');
     if (!panel) {
@@ -1679,7 +2486,12 @@
         '<span style="font-size:9.6px;font-weight:800;color:' + (isOwned ? '#4ade80' : '#fde047') + ';">' + esc(reqSummary) + '</span>' +
         '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
           (isOwned
-            ? ('<button type="button" class="btn primary" data-v245est-enter="' + esc(ed.estateId) + '">Enter 3D Estate</button>' +
+            ? ((w && w.zone === 'HOME'
+                ? '<button type="button" class="btn primary" data-v250est-exit="1" style="border-color:#4ade80;">Exit Estate to Courtyard</button>'
+                : '') +
+               (!inThisHomeNow
+                 ? '<button type="button" class="btn primary" data-v245est-enter="' + esc(ed.estateId) + '">Enter 3D Estate</button>'
+                 : '') +
                '<button type="button" class="btn" data-v245est-decor="' + esc(ed.estateId) + '">Decorate</button>' +
                (!isPrimary ? '<button type="button" class="btn" data-v245est-prim="' + esc(ed.estateId) + '">Set Primary Home</button>' : ''))
             : ('<button type="button" class="btn primary" data-v245est-buy="' + esc(ed.estateId) + '">' +
@@ -1694,6 +2506,7 @@
       var b = panel.querySelector('[' + attr + ']');
       if (b) b.addEventListener('click', function (ev) { ev.stopPropagation(); handler(b.getAttribute(attr)); });
     };
+    bindAct('data-v250est-exit', function () { exitHomeEstateToCourtyardV250(null); });
     bindAct('data-v245est-enter', function (id) { E18.enter3dEstateInstance(id); });
     bindAct('data-v245est-decor', function (id) {
       if (E18.enter3dEstateInstance(id)) {
@@ -1722,7 +2535,7 @@
   }
 
   /* ==========================================================================
-   * FIX 7: ONE-SHOT DUNGEON->CAMP COURTYARD REBUILD & LIVE QUEST CHEVRON
+   * FIX 7: ONE-SHOT DUNGEON/HOME->CAMP COURTYARD REBUILD & LIVE QUEST CHEVRON
    * ========================================================================== */
   function compassDirFromDeltaV245(dx, dz) {
     var deg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
@@ -1736,15 +2549,20 @@
     if (!w || isStartMenuOpen()) return;
 
     if (w.zone !== 'CAMP') {
+      if (w.zone === 'HOME' && v245.lastKnownZone !== 'HOME') {
+        v245.homeEnteredAtMs = Date.now();
+        flushOrphanedJoystickAndPanPointersV250(false);
+      }
       v245.rebuiltForCurrentCampVisit = false;
       v245.lastKnownZone = w.zone || '';
       return;
     }
 
-    if (v245.lastKnownZone === 'DUNGEON' && w.zone === 'CAMP') {
+    if ((v245.lastKnownZone === 'DUNGEON' || v245.lastKnownZone === 'HOME') && w.zone === 'CAMP') {
+      var cameFromDng = (v245.lastKnownZone === 'DUNGEON');
       v245.lastKnownZone = 'CAMP';
       v245.rebuiltForCurrentCampVisit = true;
-      purgeAllDungeonMeshesAndTargetHudV245(w);
+      if (cameFromDng) purgeAllDungeonMeshesAndTargetHudV245(w);
       forceRebuildCampCourtyardAndNpcsV245();
       return;
     }
@@ -1960,6 +2778,7 @@
       var prevSync = RC.prototype.syncAndRender;
       RC.prototype.syncAndRender = function (world, dt, inputState) {
         v245.capturedRenderCoord = this;
+        if (this.camera) v245.activeRenderCamera = this.camera;
         fixShadowSkirmisherFacingV249();
         return prevSync.apply(this, arguments);
       };
@@ -1969,8 +2788,10 @@
       CWP.__v245EnterCampWrapped = true;
       var origEnterCamp = CWP.enterCamp;
       CWP.enterCamp = function () {
-        var wasDng = (this.zone === 'DUNGEON');
-        if (wasDng) {
+        var prevZone = this.zone;
+        var wasDng = (prevZone === 'DUNGEON');
+        var wasHome = (prevZone === 'HOME');
+        if (wasDng || wasHome) {
           this.inCombat = false;
           this.selectedUnitId = null;
           this.hardLockedEnemyId = null;
@@ -1980,8 +2801,8 @@
         ['dungeonBeat', 'beatIndex', 'currentBeat', 'beat', 'waveIndex', 'currentWave'].forEach(function (k) {
           if (typeof this[k] === 'number') this[k] = 0;
         }, this);
-        purgeAllDungeonMeshesAndTargetHudV245(this);
-        if (wasDng) {
+        if (wasDng) purgeAllDungeonMeshesAndTargetHudV245(this);
+        if (wasDng || wasHome) {
           v245.rebuiltForCurrentCampVisit = true;
           setTimeout(forceRebuildCampCourtyardAndNpcsV245, 0);
         }
@@ -1997,12 +2818,38 @@
         var v245Step = function (dt) {
           var safeDt = Math.min(0.05, Math.max(0.016, Number(dt) || 0.033));
           installExtraFctBannerSuppressorV245(this);
+
+          /* Ensure pausedByStartMenu never latches true once Start Menu is hidden */
+          if (this.pausedByStartMenu && !isStartMenuOpen()) {
+            this.pausedByStartMenu = false;
+          }
+
+          /* Inject live-camera fallback touch movement (works inside HOME, CAMP & DUNGEON!) */
+          injectFallbackJoystickMovementWithLiveCameraV250(this);
           sanitizeDungeonBossAndAddsV245(this, safeDt);
 
+          /* Isolate HOME Target Effigy practice telegraphs around core step so dummy casters never freeze HOME */
+          var stashedEffigyTgs = null;
+          if (this.zone === 'HOME' && Array.isArray(this.telegraphs) && this.telegraphs.length > 0) {
+            var keepTgs = [];
+            for (var ti = 0; ti < this.telegraphs.length; ti++) {
+              var tg = this.telegraphs[ti];
+              if (tg && (tg.__v100EffigyParseTg || tg.casterId === 'SANCTUM_EFFIGY')) {
+                if ((Number(tg.elapsed) || 0) < (Number(tg.windup) || 1.35)) {
+                  if (!stashedEffigyTgs) stashedEffigyTgs = [];
+                  stashedEffigyTgs.push(tg);
+                }
+              } else if (tg) {
+                keepTgs.push(tg);
+              }
+            }
+            if (stashedEffigyTgs) this.telegraphs = keepTgs;
+          }
+
           var isCampActive = (this.zone === 'CAMP' && !this.pausedByStartMenu);
-          var lh = isCampActive && this.getLocalHero ? this.getLocalHero() : null;
-          var preX = lh ? lh.x : NaN;
-          var preZ = lh ? lh.z : NaN;
+          var lh = (!this.pausedByStartMenu && this.getLocalHero) ? this.getLocalHero() : null;
+          var preX = (lh && isCampActive) ? lh.x : NaN;
+          var preZ = (lh && isCampActive) ? lh.z : NaN;
 
           var aiTank = (isCampActive && this.inCombat && Array.isArray(this.party))
             ? this.party.find(function (p) { return p && !p.isLocal && p.hp > 0 && p.classId === 'ironclad_vanguard'; })
@@ -2013,7 +2860,24 @@
           var out;
           try {
             out = prevStep.call(this, safeDt);
-          } catch (_) {}
+          } catch (_) {
+          } finally {
+            if (stashedEffigyTgs && Array.isArray(this.telegraphs)) {
+              for (var si = 0; si < stashedEffigyTgs.length; si++) {
+                this.telegraphs.push(stashedEffigyTgs[si]);
+              }
+            }
+          }
+
+          /* HOME coordinate & state sanity guard so hero never freezes in estate */
+          if (this.zone === 'HOME' && lh) {
+            if (!Number.isFinite(lh.x) || !Number.isFinite(lh.z)) {
+              lh.x = 0; lh.z = 4.85;
+              lh.prevX = 0; lh.prevZ = 4.85;
+            }
+            if (!Number.isFinite(lh.vx)) lh.vx = 0;
+            if (!Number.isFinite(lh.vz)) lh.vz = 0;
+          }
 
           if (lh && isCampActive && Number.isFinite(preX) && Number.isFinite(preZ)) {
             var heroJump = Math.hypot((lh.x || 0) - preX, (lh.z || 0) - preZ);
@@ -2066,9 +2930,26 @@
       GWM.prototype.__v245RenderHooked = true;
       var prevRf = GWM.prototype.renderFrame;
       GWM.prototype.renderFrame = function (scene, camera) {
+        if (camera) v245.activeRenderCamera = camera;
         fixShadowSkirmisherFacingV249();
         syncCharacterCameraFillLightAndRigColorsV248(scene, camera);
+
+        /* Detect any modal/drawer overlay open-or-close transition and flush stuck joystick pointers */
+        if (typeof document !== 'undefined') {
+          var overlayNow = !!(
+            document.querySelector('.modal-backdrop.active') ||
+            (document.getElementById('gear-drawer') && document.getElementById('gear-drawer').classList.contains('open')) ||
+            (document.getElementById('hud-menu-drawer') && document.getElementById('hud-menu-drawer').classList.contains('open'))
+          );
+          if (overlayNow !== v245.lastModalOverlayOpen) {
+            v245.lastModalOverlayOpen = overlayNow;
+            flushOrphanedJoystickAndPanPointersV250(false);
+          }
+        }
+
         var out = prevRf.apply(this, arguments);
+        scrubTopCompassAndTelemetryLeaksV245();
+        syncHomeExitHudPillAndWalkTriggerV250();
         installEnemyAndPlayerEmblemGuardsV245();
         syncInlineZealAndBellTriadRowV245();
         syncQuestWaypointHudAnd3dChevronV245();
@@ -2089,9 +2970,68 @@
       }
     }, true);
 
+    root.addEventListener('keydown', function (ev) {
+      if (!ev || !ev.key || ev.repeat) return;
+      var tag = (ev.target && ev.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      var k = ev.key.toLowerCase();
+      if (k === 'f' || k === 'e') {
+        var w = resolveWorld();
+        if (w && w.zone === 'HOME' && !w.inCombat && !isStartMenuOpen()) {
+          var act = w.getNearestContextInteractable ? w.getNearestContextInteractable() : null;
+          if (act && (act.id === 'V250_HOME_EXIT' || act.id === 'V100_HOME_EXIT')) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            exitHomeEstateToCourtyardV250(null);
+          }
+        }
+      }
+    }, true);
+
     root.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
+
+      /* 1. HOME Context Pill Exit Click */
+      if (t.closest('#context-action-pill')) {
+        var wCtx = resolveWorld();
+        if (wCtx && wCtx.zone === 'HOME' && !wCtx.inCombat) {
+          var ctxEl = document.getElementById('context-action-pill');
+          var act = wCtx.getNearestContextInteractable ? wCtx.getNearestContextInteractable() : null;
+          if ((ctxEl && ctxEl.dataset.v250HomeExit === '1') ||
+              (act && (act.id === 'V250_HOME_EXIT' || act.id === 'V100_HOME_EXIT')) ||
+              (ctxEl && /Exit .*Estate to Courtyard|Return to Open World Courtyard/i.test(ctxEl.textContent || ''))) {
+            ev.stopImmediatePropagation();
+            ev.preventDefault();
+            exitHomeEstateToCourtyardV250(null);
+            return;
+          }
+        }
+      }
+
+      /* 2. World Map Fast Travel Buttons (Bottom Action Strip + Continent Wayshrine Pills + Settings Row) */
+      var ftAttrBtn = t.closest('[data-v240ft], [data-v100shrine], [data-fastshrine], [data-v100setshrine]');
+      if (ftAttrBtn) {
+        var ftRid = ftAttrBtn.getAttribute('data-v240ft') ||
+          ftAttrBtn.getAttribute('data-v100shrine') ||
+          ftAttrBtn.getAttribute('data-fastshrine') ||
+          ftAttrBtn.getAttribute('data-v100setshrine');
+        if (ftRid) {
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          executeAuthoritativeFastTravelV250(ftRid);
+          return;
+        }
+      }
+      if (t.closest('#v240-map-ft-btn, #v100-map-act-shrine')) {
+        var VC = root.LFGVfxCompass;
+        var wMap = resolveWorld();
+        var zRid = (VC && VC.state && VC.state.mapRegionId) || (wMap && wMap.currentRegionId) || 'REG_01_ASHENHOLD_BASIN';
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+        executeAuthoritativeFastTravelV250(zRid);
+        return;
+      }
 
       if (t.closest('#v085-quick-next-track-btn, [data-lfg-jukebox]')) {
         v245.userShuffledJukebox = true;
@@ -2145,6 +3085,8 @@
   function runAlphaV245Tick() {
     injectAlphaV245Styles();
     enforceAlpha100VersionLockV245();
+    installTouchAndModalFreezeGuardsV250();
+    installEstateAndWorldMapPatchesV250();
     fixShadowSkirmisherFacingV249();
     installModelBuildBrightenerHooksV248();
     installWindowCapturePartyClickV245();
@@ -2155,6 +3097,7 @@
     syncPartyFramesResourceBarsAndCanonNamesV245();
     syncInlineZealAndBellTriadRowV245();
     checkCampSceneAndNpcVisibilityIntegrityV245();
+    syncHomeExitHudPillAndWalkTriggerV250();
     syncCharacterCameraFillLightAndRigColorsV248(null, null);
 
     if (!w || !w.inCombat) {
@@ -2168,6 +3111,7 @@
   function bootAlphaV245() {
     installWindowUiInterceptorsV245();
     installWindowCapturePartyClickV245();
+    installTouchAndModalFreezeGuardsV250();
     runAlphaV245Tick();
 
     setTimeout(runAlphaV245Tick, 520);
@@ -2176,10 +3120,13 @@
   }
 
   root.LFGAlphaV245 = {
-    version: 'Alpha-1.0.0-V249',
+    version: 'Alpha-1.0.0-V250',
     state: v245,
     STATUS_EMBLEM_CATALOG_V245: STATUS_EMBLEM_CATALOG_V245,
     fixShadowSkirmisherFacingV249: fixShadowSkirmisherFacingV249,
+    exitHomeEstateToCourtyardV250: exitHomeEstateToCourtyardV250,
+    executeAuthoritativeFastTravelV250: executeAuthoritativeFastTravelV250,
+    flushOrphanedJoystickAndPanPointersV250: flushOrphanedJoystickAndPanPointersV250,
     executeAuthoritativeLeaveDungeonV245: executeAuthoritativeLeaveDungeonV245,
     forceRebuildCampCourtyardAndNpcsV245: forceRebuildCampCourtyardAndNpcsV245,
     hydrateSettingsBuffsAndDebuffsLegendV245: hydrateSettingsBuffsAndDebuffsLegendV245,

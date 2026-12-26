@@ -1,10 +1,10 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=249)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=250)
  * File: lfg_sw.js
- * Pure 7-bit ASCII. Purges stale ?v=236-?v=248 caches on activate and uses
+ * Pure 7-bit ASCII. Purges stale ?v=236-?v=249 caches on activate and uses
  * cache: 'no-cache' on HTML/JS/JSON so script updates load immediately.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v249';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v250';
 var CORE_PRECACHE = [
   './',
   './index.html',
