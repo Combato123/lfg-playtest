@@ -1,11 +1,10 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=247)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=248)
  * File: lfg_sw.js
- * Pure 7-bit ASCII. Purges stale ?v=236-?v=246 caches on activate and uses
- * cache: 'no-cache' on HTML/JS/JSON so ?v=245 script tags in index.html
- * revalidate against the server instead of serving stale HTTP disk cache.
+ * Pure 7-bit ASCII. Purges stale ?v=236-?v=247 caches on activate and uses
+ * cache: 'no-cache' on HTML/JS/JSON so script updates load immediately.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v247';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v248';
 var CORE_PRECACHE = [
   './',
   './index.html',
@@ -82,7 +81,6 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* Force ETag/server revalidation on HTML, JS, and JSON so ?v=245 URLs never serve old disk cache */
   var revalidateReq = new Request(req.url, {
     method: 'GET',
     headers: req.headers,

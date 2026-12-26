@@ -1,29 +1,24 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=247)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=248)
  * File: lfg_alpha_v245.js (Loaded automatically by index.html right after v244)
  *
- * Includes ALL Working Gameplay Upgrades + Fixes ALL Cross-File Interactions:
+ * Includes ALL Working Gameplay Upgrades + Vibrant Character & Enemy Lighting:
  *  1. Strictly Locks "Alpha 1.0.0" Badge Everywhere (Zero Alpha 1.0.1 Flip!).
- *  2. Restores ESO Cartographic World Map (#v086-world-map-modal):
- *     Blocks v086's renderIllustratedWorldMap() SVG overwrite & re-mounts
- *     #v100-carto-stage + #v100-carto-canvas cleanly.
- *  3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter:
- *     - Boots at 345ms (strictly after v242@210ms, v243@280ms, v244@315ms) with
- *       once-only step wrapping so CombatWorld.prototype.step is never
- *       double-wrapped.
- *     - Fixes the 900ms infinite forceRebuildCampCourtyardAndNpcs loop so the
- *       3D world only rebuilds ONCE when exiting a Dungeon (never mid-combat!).
- *     - Smooths single-tick hero & AI Tank (Garrick) movement so nobody
- *       teleports sideways or rubber-bands, and skips heavy DOM scans in combat.
- *  4. Music Volume Protected (Never Drops to 7%-13% Ducked Gain) & Seamless
- *     Region Track Looping (prevents v242's end-of-track watchdog from randomly
- *     jumping to Fjord/Ziggurat tracks unless player clicks [Next Track]).
- *  5. Full-Width 100% Deduplicated 18-Estates Gallery (#estate-modal) & Tome
- *     Merge (hides redundant "Estate Decor" tile outdoors).
- *  6. Preserves Window-Capture Teammate Click Resource Toggle, Unclipped Top
- *     Compass, Inline 3-Pip Bell Triad Next to Choir Zeal, Pure SVG Status
- *     Emblems + Settings Buffs & Debuffs Glossary, Beat 8/8 Malakor <25% HP
- *     Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Guide Chevron.
+ *  2. Restores ESO Cartographic World Map (#v086-world-map-modal).
+ *  3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter.
+ *  4. Music Volume Protected & Seamless Region Track Looping.
+ *  5. Full-Width 100% Deduplicated 18-Estates Gallery & Tome Merge.
+ *  6. Preserves Teammate Click Resource Toggle, Unclipped Top Compass, Inline
+ *     3-Pip Bell Triad, Pure SVG Status Emblems + Glossary, Beat 8/8 Malakor
+ *     <25% HP Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Chevron.
+ *  7. NEW (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost:
+ *     - Fixes pitch-black custom Mixamo .GLB armor caused by high metalness +
+ *       single back-sun (-Z) lighting by clamping character/enemy metalness,
+ *       lifting dark base colors with role/faction hues, adding subtle warm
+ *       emissive color bounce, and attaching a camera-tracking front fill
+ *       light so heroes, companions, NPCs, and monsters show rich color!
+ *     - Also hides the stray legacy #party-frames strip sitting behind the
+ *       flush-left #v100-clean-party-list cards.
  * Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
@@ -43,6 +38,10 @@
     bossInvulnStartMs: {},
     questChevronGrp: null,
     questChevronScene: null,
+    charFillLight: null,
+    charFillTarget: null,
+    charFillScene: null,
+    ambientFillLight: null,
     userSavedVolume: 0.42,
     userSetVolumeExplicitly: false,
     inUserSliderInput: false,
@@ -219,6 +218,12 @@
       '}',
       'html body .v243-ally-res-wrap { display: none !important; }',
 
+      /* Hide legacy duplicate #party-frames strip peeking behind #v100-clean-party-list (e.g. "%)") */
+      'html body #v100-clean-party-list ~ #party-frames,',
+      'html body #party-frames-wrap:has(#v100-clean-party-list) #party-frames {',
+      '  display: none !important; visibility: hidden !important; pointer-events: none !important;',
+      '}',
+
       'html body #compass-ribbon {',
       '  top: max(10px, calc(8px + env(safe-area-inset-top, 0px))) !important;',
       '  height: 28px !important; min-height: 28px !important;',
@@ -317,6 +322,240 @@
       '}'
     ].join('\n');
     document.head.appendChild(st);
+  }
+
+  /* ==========================================================================
+   * NEW (?v=248): VIBRANT CHARACTER & ENEMY COLOR / CAMERA FILL-LIGHT SYSTEM
+   * Fixes black silhouettes on custom Mixamo .GLBs (heroes, companions, NPCs,
+   * and monster knights) so armor textures, cloth colors, and enemy tints pop!
+   * ========================================================================== */
+  var ROLE_VIBRANT_TINTS_V248 = {
+    ironclad_vanguard: { liftHex: 0xdbeafe, emHex: 0x3b4d6b, emInt: 0.24 },
+    sanctum_cleric:    { liftHex: 0xfef3c7, emHex: 0x6b5322, emInt: 0.26 },
+    arcane_magus:      { liftHex: 0xc7d2fe, emHex: 0x3b2f78, emInt: 0.28 },
+    shadow_skirmisher: { liftHex: 0xd1fae5, emHex: 0x1f5c42, emInt: 0.26 },
+    npc_default:       { liftHex: 0xfef3c7, emHex: 0x57452a, emInt: 0.24 },
+    enemy_default:     { liftHex: 0xfecaca, emHex: 0x6e2020, emInt: 0.30 }
+  };
+
+  function brightenSingleCharacterMaterialV248(T, mat, tintCfg, isEnemy) {
+    if (!T || !mat || mat.__v248Brightened) return;
+    if (mat.isShaderMaterial || mat.isMeshBasicMaterial) {
+      mat.__v248Brightened = true;
+      return;
+    }
+    mat.__v248Brightened = true;
+
+    /* 1. High metalness (>0.35) without a bright cubemap turns PBR armor pitch black!
+     *    Dropping metalness to 0.14-0.20 restores 80%+ of diffuse albedo texture & color! */
+    if (typeof mat.metalness === 'number') {
+      mat.metalness = Math.min(mat.metalness, isEnemy ? 0.20 : 0.16);
+    }
+    if (typeof mat.roughness === 'number') {
+      mat.roughness = Math.max(0.42, Math.min(0.76, mat.roughness));
+    }
+    if (typeof mat.envMapIntensity === 'number') {
+      mat.envMapIntensity = Math.max(mat.envMapIntensity, 1.05);
+    }
+
+    /* 2. Ensure embedded GLB color textures decode in sRGB cleanly */
+    if (mat.map && T.sRGBEncoding && mat.map.encoding !== T.sRGBEncoding) {
+      mat.map.encoding = T.sRGBEncoding;
+      mat.map.needsUpdate = true;
+    }
+
+    /* 3. Lift overly dark base color multipliers & infuse rich role/enemy color */
+    if (mat.color && typeof mat.color.lerp === 'function') {
+      var liftCol = new T.Color(tintCfg.liftHex);
+      var lum = mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
+      if (mat.map) {
+        /* Textured Mixamo mesh: push multiplier above pure white (1.18x) so texture colors shine! */
+        if (lum < 0.75) {
+          mat.color.lerp(liftCol, 0.55);
+        }
+        mat.color.r = Math.min(1.32, Math.max(0.88, mat.color.r * 1.18));
+        mat.color.g = Math.min(1.32, Math.max(0.88, mat.color.g * 1.18));
+        mat.color.b = Math.min(1.32, Math.max(0.88, mat.color.b * 1.18));
+      } else {
+        /* Solid/procedural mesh: lift near-black robes/armor into rich visible color */
+        if (lum < 0.36) {
+          mat.color.lerp(liftCol, isEnemy ? 0.42 : 0.36);
+        } else {
+          mat.color.lerp(liftCol, 0.16);
+        }
+      }
+    }
+
+    /* 4. Add subtle role/faction bounce illumination so shadow-side faces never go black */
+    if (mat.emissive && typeof mat.emissive.setHex === 'function') {
+      var curEmLum = mat.emissive.r + mat.emissive.g + mat.emissive.b;
+      if (curEmLum < 0.08) {
+        if (mat.map && !mat.emissiveMap) {
+          mat.emissiveMap = mat.map;
+          mat.emissive.setHex(0xffffff);
+          mat.emissiveIntensity = isEnemy ? 0.26 : 0.24;
+        } else {
+          mat.emissive.setHex(tintCfg.emHex);
+          mat.emissiveIntensity = Math.max(Number(mat.emissiveIntensity) || 0, tintCfg.emInt);
+        }
+      }
+    }
+    mat.needsUpdate = true;
+  }
+
+  function brightenRigTreeV248(T, rigRoot, clsId, isEnemy, enemyHex) {
+    if (!T || !rigRoot || rigRoot.__v248TreeBrightened) return;
+    var ud = rigRoot.userData || {};
+    var tplTag = (ud.__v100HeroTplKey || '') + '|' + (ud.__v100MonsterTplKey || '') + '|' + (ud.eqSig || '');
+    if (rigRoot.__v248BrightSig === tplTag) return;
+    rigRoot.__v248BrightSig = tplTag;
+
+    var tintCfg = isEnemy
+      ? ROLE_VIBRANT_TINTS_V248.enemy_default
+      : (ROLE_VIBRANT_TINTS_V248[clsId] || ROLE_VIBRANT_TINTS_V248.npc_default);
+
+    if (isEnemy && enemyHex) {
+      var eCol = new T.Color(enemyHex);
+      var brightLift = eCol.clone().lerp(new T.Color(0xffffff), 0.45);
+      tintCfg = {
+        liftHex: brightLift.getHex(),
+        emHex: eCol.getHex(),
+        emInt: 0.32
+      };
+    }
+
+    rigRoot.traverse(function (node) {
+      if (!node || !(node.isMesh || node.isSkinnedMesh) || !node.material) return;
+      if (node.userData && node.userData.__lfgIgnoreBounds && node.name && node.name.indexOf('Ring') >= 0) return;
+      if (node === ud.aoDisc || node === ud.castChargeRing || node === ud.setHalo) return;
+
+      var mats = Array.isArray(node.material) ? node.material : [node.material];
+      for (var i = 0; i < mats.length; i++) {
+        brightenSingleCharacterMaterialV248(T, mats[i], tintCfg, isEnemy);
+      }
+    });
+  }
+
+  function syncCharacterCameraFillLightAndRigColorsV248(scene, camera) {
+    var T = root.THREE;
+    var wm = resolveWorldMgr();
+    var sc = scene || (wm && wm.lastScene);
+    var cam = camera || (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.camera);
+    if (!T || !sc) return;
+
+    /* 1. Ensure warm-daylight Camera Front Fill Light + soft Ambient bounce exist in scene
+     *    (Because the main Sun sits at z = -34 behind characters, camera-facing fronts were in shadow!) */
+    if (!v245.charFillLight || v245.charFillScene !== sc) {
+      v245.charFillScene = sc;
+
+      var fill = new T.DirectionalLight(0xfff5e4, 0.92);
+      fill.name = 'LFG_V248_CameraCharacterFillLight';
+      fill.castShadow = false;
+      var fillTgt = new T.Object3D();
+      fillTgt.name = 'LFG_V248_CameraCharacterFillTarget';
+      sc.add(fill);
+      sc.add(fillTgt);
+      fill.target = fillTgt;
+      v245.charFillLight = fill;
+      v245.charFillTarget = fillTgt;
+
+      var amb = new T.AmbientLight(0xf8fafc, 0.44);
+      amb.name = 'LFG_V248_SoftColorBounceLight';
+      sc.add(amb);
+      v245.ambientFillLight = amb;
+
+      /* Also lift existing HemisphereLight ground bounce so lower legs/armor aren't muddy */
+      for (var li = 0; li < sc.children.length; li++) {
+        var lch = sc.children[li];
+        if (lch && lch.isHemisphereLight) {
+          lch.intensity = Math.max(Number(lch.intensity) || 1.32, 1.58);
+        }
+      }
+    }
+
+    var w = resolveWorld();
+    var lh = (w && w.getLocalHero) ? w.getLocalHero() : null;
+    if (v245.charFillLight && v245.charFillTarget) {
+      var tx = lh && Number.isFinite(lh.x) ? lh.x : 0;
+      var tz = lh && Number.isFinite(lh.z) ? lh.z : 0;
+      v245.charFillTarget.position.set(tx, 1.2, tz);
+      if (cam && cam.position) {
+        v245.charFillLight.position.set(cam.position.x, cam.position.y + 3.2, cam.position.z);
+      } else {
+        v245.charFillLight.position.set(tx, 7.5, tz + 12.0);
+      }
+      v245.charFillTarget.updateMatrixWorld();
+    }
+
+    /* 2. Brighten & color-enrich all active Party Heroes, Companions, Town NPCs & Monsters */
+    var rc = resolveRenderCoord();
+    if (rc) {
+      if (rc.heroMeshes && typeof rc.heroMeshes.forEach === 'function') {
+        rc.heroMeshes.forEach(function (hMesh) {
+          if (hMesh) {
+            var cid = (hMesh.userData && hMesh.userData.classId) || 'ironclad_vanguard';
+            brightenRigTreeV248(T, hMesh, cid, false, null);
+          }
+        });
+      }
+      if (rc.monsterMeshes && typeof rc.monsterMeshes.forEach === 'function') {
+        var enemyMap = {};
+        if (w && Array.isArray(w.enemies)) {
+          for (var ei = 0; ei < w.enemies.length; ei++) {
+            var en = w.enemies[ei];
+            if (en && en.id) enemyMap[en.id] = en;
+          }
+        }
+        rc.monsterMeshes.forEach(function (mMesh, eid) {
+          if (mMesh) {
+            var enObj = enemyMap[eid];
+            var eHex = (enObj && enObj.color) || (enObj && enObj.isBoss ? '#f59e0b' : '#dc2626');
+            brightenRigTreeV248(T, mMesh, '', true, eHex);
+          }
+        });
+      }
+    }
+
+    var QN = root.LFGQuestsNpcs && root.LFGQuestsNpcs.state;
+    if (QN && Array.isArray(QN.liveNpcs)) {
+      for (var ni = 0; ni < QN.liveNpcs.length; ni++) {
+        var npc = QN.liveNpcs[ni];
+        if (npc && npc.mesh) {
+          var nCls = (npc.entity && npc.entity.classId) || (npc.mesh.userData && npc.mesh.userData.classId) || 'npc_default';
+          brightenRigTreeV248(T, npc.mesh, nCls, false, null);
+        }
+      }
+    }
+  }
+
+  function installModelBuildBrightenerHooksV248() {
+    var Models = root.LFGModels;
+    var T = root.THREE;
+    if (!Models || !T || Models.__v248BrightHooksInstalled) return;
+    Models.__v248BrightHooksInstalled = true;
+
+    if (typeof Models.buildHeroRig === 'function') {
+      var prevBuildHero = Models.buildHeroRig;
+      Models.buildHeroRig = function (THREE_arg, lib, entity, saveStore) {
+        var rig = prevBuildHero.apply(this, arguments);
+        if (rig) {
+          brightenRigTreeV248(THREE_arg || T, rig, (entity && entity.classId) || 'ironclad_vanguard', false, null);
+        }
+        return rig;
+      };
+    }
+
+    if (typeof Models.buildMonsterRig === 'function') {
+      var prevBuildMon = Models.buildMonsterRig;
+      Models.buildMonsterRig = function (THREE_arg, lib, enemy) {
+        var rig = prevBuildMon.apply(this, arguments);
+        if (rig) {
+          var eHex = (enemy && enemy.color) || (enemy && enemy.isBoss ? '#f59e0b' : '#dc2626');
+          brightenRigTreeV248(THREE_arg || T, rig, '', true, eHex);
+        }
+        return rig;
+      };
+    }
   }
 
   /* ==========================================================================
@@ -444,8 +683,6 @@
       };
     }
 
-    /* Guard shuffleNextTrackNow so v242's end-of-track timer loops your region's music seamlessly
-     * instead of randomly jumping to Fjord/Ziggurat unless you actually tapped [Next Track]! */
     if (!aud.__v247ShuffleGuarded && typeof aud.shuffleNextTrackNow === 'function') {
       aud.__v247ShuffleGuarded = true;
       var origShuffle = aud.shuffleNextTrackNow;
@@ -526,7 +763,13 @@
 
     if (typeof document === 'undefined') return;
 
-    var listRoot = document.getElementById('v100-clean-party-list') || document.getElementById('party-frames');
+    var cleanList = document.getElementById('v100-clean-party-list');
+    var legacyFrames = document.getElementById('party-frames');
+    if (cleanList && legacyFrames && legacyFrames.style.display !== 'none') {
+      legacyFrames.style.setProperty('display', 'none', 'important');
+    }
+
+    var listRoot = cleanList || legacyFrames;
     if (!listRoot || !listRoot.children) return;
 
     for (var i = 0; i < w.party.length; i++) {
@@ -1683,7 +1926,6 @@
       };
     }
 
-    /* Strict once-only Outermost CombatWorld.prototype.step (after v242@210ms, v243@280ms, v244@315ms) */
     if (CWP && !CWP.__v245StepWrappedOnce) {
       var curStep = CWP.step || CWP.stepTick;
       if (curStep) {
@@ -1760,7 +2002,8 @@
     if (GWM && GWM.prototype && !GWM.prototype.__v245RenderHooked) {
       GWM.prototype.__v245RenderHooked = true;
       var prevRf = GWM.prototype.renderFrame;
-      GWM.prototype.renderFrame = function () {
+      GWM.prototype.renderFrame = function (scene, camera) {
+        syncCharacterCameraFillLightAndRigColorsV248(scene, camera);
         var out = prevRf.apply(this, arguments);
         installEnemyAndPlayerEmblemGuardsV245();
         syncInlineZealAndBellTriadRowV245();
@@ -1838,6 +2081,7 @@
   function runAlphaV245Tick() {
     injectAlphaV245Styles();
     enforceAlpha100VersionLockV245();
+    installModelBuildBrightenerHooksV248();
     installWindowCapturePartyClickV245();
     installOutermostEngineAndExitHooksV245();
     var w = resolveWorld();
@@ -1846,6 +2090,7 @@
     syncPartyFramesResourceBarsAndCanonNamesV245();
     syncInlineZealAndBellTriadRowV245();
     checkCampSceneAndNpcVisibilityIntegrityV245();
+    syncCharacterCameraFillLightAndRigColorsV248(null, null);
 
     if (!w || !w.inCombat) {
       restoreCartographicWorldMapV245();
@@ -1866,17 +2111,17 @@
   }
 
   root.LFGAlphaV245 = {
-    version: 'Alpha-1.0.0-V247',
+    version: 'Alpha-1.0.0-V248',
     state: v245,
     STATUS_EMBLEM_CATALOG_V245: STATUS_EMBLEM_CATALOG_V245,
     executeAuthoritativeLeaveDungeonV245: executeAuthoritativeLeaveDungeonV245,
     forceRebuildCampCourtyardAndNpcsV245: forceRebuildCampCourtyardAndNpcsV245,
     hydrateSettingsBuffsAndDebuffsLegendV245: hydrateSettingsBuffsAndDebuffsLegendV245,
-    scrubEstatesBroken3dPreviewAndRenderDefV245: scrubEstatesBroken3dPreviewAndRenderDefV245
+    scrubEstatesBroken3dPreviewAndRenderDefV245: scrubEstatesBroken3dPreviewAndRenderDefV245,
+    syncCharacterCameraFillLightAndRigColorsV248: syncCharacterCameraFillLightAndRigColorsV248
   };
 
   if (typeof document !== 'undefined') {
-    /* Boot at 345ms strictly AFTER bootPolishV242 (210ms), bootV243 (280ms), and bootAlphaV244 (315ms) */
     if (document.readyState === 'loading') {
       root.addEventListener('DOMContentLoaded', function () { setTimeout(bootAlphaV245, 345); });
     } else {
