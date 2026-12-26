@@ -1,24 +1,24 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=248)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=249)
  * File: lfg_alpha_v245.js (Loaded automatically by index.html right after v244)
  *
- * Includes ALL Working Gameplay Upgrades + Vibrant Character & Enemy Lighting:
- *  1. Strictly Locks "Alpha 1.0.0" Badge Everywhere (Zero Alpha 1.0.1 Flip!).
- *  2. Restores ESO Cartographic World Map (#v086-world-map-modal).
- *  3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter.
- *  4. Music Volume Protected & Seamless Region Track Looping.
- *  5. Full-Width 100% Deduplicated 18-Estates Gallery & Tome Merge.
- *  6. Preserves Teammate Click Resource Toggle, Unclipped Top Compass, Inline
- *     3-Pip Bell Triad, Pure SVG Status Emblems + Glossary, Beat 8/8 Malakor
- *     <25% HP Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Chevron.
- *  7. NEW (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost:
- *     - Fixes pitch-black custom Mixamo .GLB armor caused by high metalness +
- *       single back-sun (-Z) lighting by clamping character/enemy metalness,
- *       lifting dark base colors with role/faction hues, adding subtle warm
- *       emissive color bounce, and attaching a camera-tracking front fill
- *       light so heroes, companions, NPCs, and monsters show rich color!
- *     - Also hides the stray legacy #party-frames strip sitting behind the
- *       flush-left #v100-clean-party-list cards.
+ * Includes ALL Working Gameplay Upgrades + Vibrant Character Lighting + ?v=249 Hotfix:
+ * 1. Strictly Locks "Alpha 1.0.0" Badge Everywhere (Zero Alpha 1.0.1 Flip!).
+ * 2. Restores ESO Cartographic World Map (#v086-world-map-modal).
+ * 3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter.
+ * 4. Music Volume Protected & Seamless Region Track Looping.
+ * 5. Full-Width 100% Deduplicated 18-Estates Gallery & Tome Merge.
+ * 6. Preserves Teammate Click Resource Toggle, Unclipped Top Compass, Inline
+ *    3-Pip Bell Triad, Pure SVG Status Emblems + Glossary, Beat 8/8 Malakor
+ *    <25% HP Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Chevron.
+ * 7. (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost + Hide stray
+ *    legacy #party-frames strip behind #v100-clean-party-list.
+ * 8. NEW HOTFIX (?v=249): Shadow Skirmisher Forward-Facing Calibration Fix:
+ *    - Corrects 180-deg (Math.PI) inverted faceRotY produced by calibrateLoadedGltf
+ *      toe-vs-ankle heuristic on custom Mixamo ./assets/models/hero_skirmisher.glb,
+ *      bumps glbEpoch, and hot-swaps active player, AI Kael, Quartermaster Hale,
+ *      and Start Menu turntable Skirmisher rigs + weapon sockets to face +Z forward.
+ *    - Upgrades Service Worker registration to ./lfg_sw.js?v=249 (Zero Save Wipe).
  * Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
@@ -42,6 +42,8 @@
     charFillTarget: null,
     charFillScene: null,
     ambientFillLight: null,
+    skirmisherFacingPatched: false,
+    sw249Registered: false,
     userSavedVolume: 0.42,
     userSetVolumeExplicitly: false,
     inUserSliderInput: false,
@@ -73,27 +75,27 @@
 
   function resolveWorld() {
     return (root.LFGPolishV242 && root.LFGPolishV242.state && root.LFGPolishV242.state.world) ||
-           (root.LFGLaunchFixV241 && root.LFGLaunchFixV241.state && root.LFGLaunchFixV241.state.world) ||
-           (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.world) ||
-           (root.LFGHudCombat10B && root.LFGHudCombat10B.state && root.LFGHudCombat10B.state.world) ||
-           (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.world) ||
-           null;
+      (root.LFGLaunchFixV241 && root.LFGLaunchFixV241.state && root.LFGLaunchFixV241.state.world) ||
+      (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.world) ||
+      (root.LFGHudCombat10B && root.LFGHudCombat10B.state && root.LFGHudCombat10B.state.world) ||
+      (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.world) ||
+      null;
   }
 
   function resolveSaveStore() {
     var w = resolveWorld();
     if (w && w.saveStore) return w.saveStore;
     return (root.LFGPolishV242 && root.LFGPolishV242.state && root.LFGPolishV242.state.saveStore) ||
-           (root.LFGLaunchFixV241 && root.LFGLaunchFixV241.state && root.LFGLaunchFixV241.state.saveStore) ||
-           (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.saveStore) ||
-           null;
+      (root.LFGLaunchFixV241 && root.LFGLaunchFixV241.state && root.LFGLaunchFixV241.state.saveStore) ||
+      (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.saveStore) ||
+      null;
   }
 
   function resolveWorldMgr() {
     return (root.LFGPhase1Master && root.LFGPhase1Master.state && root.LFGPhase1Master.state.worldMgr) ||
-           (root.LFGPhase2NextGen && root.LFGPhase2NextGen.state && root.LFGPhase2NextGen.state.worldMgr) ||
-           (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.worldMgr) ||
-           null;
+      (root.LFGPhase2NextGen && root.LFGPhase2NextGen.state && root.LFGPhase2NextGen.state.worldMgr) ||
+      (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.worldMgr) ||
+      null;
   }
 
   function resolveRenderCoord() {
@@ -101,16 +103,89 @@
     var P1 = root.LFGPhase1Master && root.LFGPhase1Master.state;
     var A244 = root.LFGAlphaV244 && root.LFGAlphaV244.state;
     return (A244 && A244.capturedRenderCoord) ||
-           (P1 && P1.renderCoord) ||
-           (wm && wm.renderCoord) ||
-           v245.capturedRenderCoord ||
-           null;
+      (P1 && P1.renderCoord) ||
+      (wm && wm.renderCoord) ||
+      v245.capturedRenderCoord ||
+      null;
   }
 
   function isStartMenuOpen() {
     if (typeof document === 'undefined') return false;
     var pg = document.getElementById('pregame-start-screen');
     return !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+  }
+
+  /* ==========================================================================
+   * NEW HOTFIX (?v=249): SHADOW SKIRMISHER FORWARD-FACING CALIBRATION & SW v249
+   * ========================================================================== */
+  function fixShadowSkirmisherFacingV249() {
+    var P2 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state;
+    if (!P2 || !P2.templates) return;
+    var tpl = P2.templates.HERO_shadow_skirmisher;
+    if (!tpl || !tpl.isCustomLocal) return;
+
+    if (!tpl.__v249SkirmisherFacingFixed) {
+      tpl.__v249SkirmisherFacingFixed = true;
+      var prevRot = Number(tpl.faceRotY) || 0;
+      tpl.faceRotY = (Math.abs(prevRot - Math.PI) < 0.25) ? 0 : Math.PI;
+      P2.glbEpoch = (Number(P2.glbEpoch) || 0) + 1;
+      v245.skirmisherFacingPatched = true;
+    }
+
+    var targetRot = Number(tpl.faceRotY) || 0;
+    var rc = resolveRenderCoord();
+    if (rc && rc.heroMeshes && typeof rc.heroMeshes.forEach === 'function') {
+      rc.heroMeshes.forEach(function (hMesh) {
+        var ud = hMesh && hMesh.userData;
+        if (ud && ud.__v100HeroTplKey === 'HERO_shadow_skirmisher' &&
+            Math.abs((Number(ud.faceRotY) || 0) - targetRot) > 0.25) {
+          ud.eqSig = '';
+        }
+      });
+    }
+
+    var QN = root.LFGQuestsNpcs && root.LFGQuestsNpcs.state;
+    if (QN && Array.isArray(QN.liveNpcs)) {
+      for (var ni = 0; ni < QN.liveNpcs.length; ni++) {
+        var npc = QN.liveNpcs[ni];
+        var nud = npc && npc.mesh && npc.mesh.userData;
+        if (nud && nud.__v100HeroTplKey === 'HERO_shadow_skirmisher' &&
+            Math.abs((Number(nud.faceRotY) || 0) - targetRot) > 0.25) {
+          nud.__v100HeroTplKey = 'PROCEDURAL';
+        }
+      }
+    }
+  }
+
+  function enforceServiceWorkerV249() {
+    if (!root.navigator || !('serviceWorker' in root.navigator) || !root.location) return;
+    var sw = root.navigator.serviceWorker;
+    if (!sw) return;
+
+    var nativeReg = (root.ServiceWorkerContainer &&
+      root.ServiceWorkerContainer.prototype &&
+      root.ServiceWorkerContainer.prototype.register) || null;
+
+    if (nativeReg && !sw.__v249RegisterWrapped) {
+      sw.__v249RegisterWrapped = true;
+      sw.register = function (scriptUrl, opts) {
+        var cleanUrl = String(scriptUrl || './lfg_sw.js');
+        if (cleanUrl.indexOf('lfg_sw.js') >= 0) {
+          cleanUrl = './lfg_sw.js?v=249';
+        }
+        return nativeReg.call(sw, cleanUrl, opts);
+      };
+    }
+
+    var proto = String(root.location.protocol || '');
+    var host = String(root.location.hostname || '');
+    if (!v245.sw249Registered && (proto === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
+      v245.sw249Registered = true;
+      try {
+        if (nativeReg) nativeReg.call(sw, './lfg_sw.js?v=249').catch(function () {});
+        else if (typeof sw.register === 'function') sw.register('./lfg_sw.js?v=249').catch(function () {});
+      } catch (_) {}
+    }
   }
 
   /* ==========================================================================
@@ -218,7 +293,6 @@
       '}',
       'html body .v243-ally-res-wrap { display: none !important; }',
 
-      /* Hide legacy duplicate #party-frames strip peeking behind #v100-clean-party-list (e.g. "%)") */
       'html body #v100-clean-party-list ~ #party-frames,',
       'html body #party-frames-wrap:has(#v100-clean-party-list) #party-frames {',
       '  display: none !important; visibility: hidden !important; pointer-events: none !important;',
@@ -325,9 +399,7 @@
   }
 
   /* ==========================================================================
-   * NEW (?v=248): VIBRANT CHARACTER & ENEMY COLOR / CAMERA FILL-LIGHT SYSTEM
-   * Fixes black silhouettes on custom Mixamo .GLBs (heroes, companions, NPCs,
-   * and monster knights) so armor textures, cloth colors, and enemy tints pop!
+   * (?v=248): VIBRANT CHARACTER & ENEMY COLOR / CAMERA FILL-LIGHT SYSTEM
    * ========================================================================== */
   var ROLE_VIBRANT_TINTS_V248 = {
     ironclad_vanguard: { liftHex: 0xdbeafe, emHex: 0x3b4d6b, emInt: 0.24 },
@@ -346,8 +418,6 @@
     }
     mat.__v248Brightened = true;
 
-    /* 1. High metalness (>0.35) without a bright cubemap turns PBR armor pitch black!
-     *    Dropping metalness to 0.14-0.20 restores 80%+ of diffuse albedo texture & color! */
     if (typeof mat.metalness === 'number') {
       mat.metalness = Math.min(mat.metalness, isEnemy ? 0.20 : 0.16);
     }
@@ -358,18 +428,15 @@
       mat.envMapIntensity = Math.max(mat.envMapIntensity, 1.05);
     }
 
-    /* 2. Ensure embedded GLB color textures decode in sRGB cleanly */
     if (mat.map && T.sRGBEncoding && mat.map.encoding !== T.sRGBEncoding) {
       mat.map.encoding = T.sRGBEncoding;
       mat.map.needsUpdate = true;
     }
 
-    /* 3. Lift overly dark base color multipliers & infuse rich role/enemy color */
     if (mat.color && typeof mat.color.lerp === 'function') {
       var liftCol = new T.Color(tintCfg.liftHex);
       var lum = mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
       if (mat.map) {
-        /* Textured Mixamo mesh: push multiplier above pure white (1.18x) so texture colors shine! */
         if (lum < 0.75) {
           mat.color.lerp(liftCol, 0.55);
         }
@@ -377,7 +444,6 @@
         mat.color.g = Math.min(1.32, Math.max(0.88, mat.color.g * 1.18));
         mat.color.b = Math.min(1.32, Math.max(0.88, mat.color.b * 1.18));
       } else {
-        /* Solid/procedural mesh: lift near-black robes/armor into rich visible color */
         if (lum < 0.36) {
           mat.color.lerp(liftCol, isEnemy ? 0.42 : 0.36);
         } else {
@@ -386,7 +452,6 @@
       }
     }
 
-    /* 4. Add subtle role/faction bounce illumination so shadow-side faces never go black */
     if (mat.emissive && typeof mat.emissive.setHex === 'function') {
       var curEmLum = mat.emissive.r + mat.emissive.g + mat.emissive.b;
       if (curEmLum < 0.08) {
@@ -443,8 +508,6 @@
     var cam = camera || (root.LFGOpenWorld && root.LFGOpenWorld.state && root.LFGOpenWorld.state.camera);
     if (!T || !sc) return;
 
-    /* 1. Ensure warm-daylight Camera Front Fill Light + soft Ambient bounce exist in scene
-     *    (Because the main Sun sits at z = -34 behind characters, camera-facing fronts were in shadow!) */
     if (!v245.charFillLight || v245.charFillScene !== sc) {
       v245.charFillScene = sc;
 
@@ -464,7 +527,6 @@
       sc.add(amb);
       v245.ambientFillLight = amb;
 
-      /* Also lift existing HemisphereLight ground bounce so lower legs/armor aren't muddy */
       for (var li = 0; li < sc.children.length; li++) {
         var lch = sc.children[li];
         if (lch && lch.isHemisphereLight) {
@@ -487,7 +549,6 @@
       v245.charFillTarget.updateMatrixWorld();
     }
 
-    /* 2. Brighten & color-enrich all active Party Heroes, Companions, Town NPCs & Monsters */
     var rc = resolveRenderCoord();
     if (rc) {
       if (rc.heroMeshes && typeof rc.heroMeshes.forEach === 'function') {
@@ -537,6 +598,7 @@
     if (typeof Models.buildHeroRig === 'function') {
       var prevBuildHero = Models.buildHeroRig;
       Models.buildHeroRig = function (THREE_arg, lib, entity, saveStore) {
+        fixShadowSkirmisherFacingV249();
         var rig = prevBuildHero.apply(this, arguments);
         if (rig) {
           brightenRigTreeV248(THREE_arg || T, rig, (entity && entity.classId) || 'ironclad_vanguard', false, null);
@@ -611,10 +673,11 @@
         );
       }
     }
+    enforceServiceWorkerV249();
   }
 
   /* ==========================================================================
-   * NEW FIX A: RESTORE GOOD ESO CARTOGRAPHIC WORLD MAP (#v086-world-map-modal)
+   * FIX A: RESTORE ESO CARTOGRAPHIC WORLD MAP (#v086-world-map-modal)
    * ========================================================================== */
   function ensureCartoStageMountedInModalV245() {
     if (typeof document === 'undefined') return;
@@ -656,7 +719,7 @@
   }
 
   /* ==========================================================================
-   * NEW FIX B: PROTECT MASTER MUSIC VOLUME & SEAMLESS REGION TRACK LOOPING
+   * FIX B: PROTECT MASTER MUSIC VOLUME & SEAMLESS REGION TRACK LOOPING
    * ========================================================================== */
   function protectMasterMusicVolumeAndRegionTrackV245() {
     var aud = root.LFGAudio;
@@ -852,10 +915,10 @@
         idx = Array.prototype.indexOf.call(parent.children, card);
       }
       var aid = card.getAttribute('data-v243allyid') ||
-                card.getAttribute('data-heroid') ||
-                card.getAttribute('data-partyid') ||
-                (w.party[idx] && w.party[idx].id) ||
-                '';
+        card.getAttribute('data-heroid') ||
+        card.getAttribute('data-partyid') ||
+        (w.party[idx] && w.party[idx].id) ||
+        '';
       if (!aid) return;
 
       ev.stopImmediatePropagation();
@@ -1047,8 +1110,8 @@
         var stacks = (val && typeof val === 'object' && Number(val.stacks) > 1)
           ? ('x' + Math.min(9, Math.floor(Number(val.stacks))))
           : ((val && typeof val === 'object' && Number(val.remaining) > 0)
-              ? (Math.max(1, Math.ceil(Number(val.remaining))) + 's')
-              : '');
+            ? (Math.max(1, Math.ceil(Number(val.remaining))) + 's')
+            : '');
         pushBadge(spec, stacks, null);
       }
     }
@@ -1143,9 +1206,9 @@
 
     var curHtml = legendEl.innerHTML || '';
     var needsHydrate = force || !v245.lastLegendHydrated ||
-                       curHtml.indexOf('v245-legend-card') === -1 ||
-                       /\bAGGRO\s*--\s*</i.test(curHtml) ||
-                       curHtml.trim().length < 80;
+      curHtml.indexOf('v245-legend-card') === -1 ||
+      /\bAGGRO\s*--\s*</i.test(curHtml) ||
+      curHtml.trim().length < 80;
     if (!needsHydrate) return;
 
     v245.lastLegendHydrated = true;
@@ -1586,16 +1649,16 @@
     var wingsSummary = ed.tier === 'PALACE'
       ? '3 Full Sovereign Wings (Grand Astral Rotunda, Forge Court & Trophy Sanctum -- ' + (ed.hallRadius * 2).toFixed(0) + 'm Hall)'
       : (ed.tier === 'MANOR'
-          ? 'Cruciform 3-Wing Noble Atrium (Main Hall, East/West Alcove Wings & Reflecting Pool -- ' + (ed.hallRadius * 2).toFixed(0) + 'm Hall)'
-          : 'Enclosed Timber-Beam & Stone Hearth Quarters (' + (ed.hallRadius * 2).toFixed(0) + 'm Private Sanctuary Loft)');
+        ? 'Cruciform 3-Wing Noble Atrium (Main Hall, East/West Alcove Wings & Reflecting Pool -- ' + (ed.hallRadius * 2).toFixed(0) + 'm Hall)'
+        : 'Enclosed Timber-Beam & Stone Hearth Quarters (' + (ed.hallRadius * 2).toFixed(0) + 'm Private Sanctuary Loft)');
 
     var reqSummary = isOwned
       ? (isPrimary ? 'Owned & Active Primary Home (House Vault Linked)' : 'Owned Charter Deed (Ready to Enter or Set as Primary Home)')
       : (ed.tier === 'PALACE'
-          ? ('Store / Writ Charter: ' + ed.schmeckleCost + ' Schmeckles or Signed Sovereign WRIT (Cosmetic Housing Only)')
-          : (ed.tier === 'STARTER' && estState.sovereignCharterWritAvailable
-              ? 'Eligible for 1 FREE Starter Charter Claim (+100 Housewarming Schmeckles!)'
-              : ('Earned Deed Requirement: ' + ed.goldCost.toLocaleString() + 'g' + (ed.minLevel > 1 ? (' & Hero Lv.' + ed.minLevel + '+') : ''))));
+        ? ('Store / Writ Charter: ' + ed.schmeckleCost + ' Schmeckles or Signed Sovereign WRIT (Cosmetic Housing Only)')
+        : (ed.tier === 'STARTER' && estState.sovereignCharterWritAvailable
+          ? 'Eligible for 1 FREE Starter Charter Claim (+100 Housewarming Schmeckles!)'
+          : ('Earned Deed Requirement: ' + ed.goldCost.toLocaleString() + 'g' + (ed.minLevel > 1 ? (' & Hero Lv.' + ed.minLevel + '+') : ''))));
 
     var tierCol = ed.tier === 'PALACE' ? '#facc15' : (ed.tier === 'MANOR' ? '#c084fc' : '#38bdf8');
 
@@ -1659,8 +1722,7 @@
   }
 
   /* ==========================================================================
-   * FIX 7: ONE-SHOT DUNGEON->CAMP COURTYARD REBUILD (ZERO 900MS LAG LOOP!) +
-   *        LIVE QUEST WAYPOINT DIRECTION/DISTANCE & 3D GOLDEN GUIDE CHEVRON
+   * FIX 7: ONE-SHOT DUNGEON->CAMP COURTYARD REBUILD & LIVE QUEST CHEVRON
    * ========================================================================== */
   function compassDirFromDeltaV245(dx, dz) {
     var deg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
@@ -1898,6 +1960,7 @@
       var prevSync = RC.prototype.syncAndRender;
       RC.prototype.syncAndRender = function (world, dt, inputState) {
         v245.capturedRenderCoord = this;
+        fixShadowSkirmisherFacingV249();
         return prevSync.apply(this, arguments);
       };
     }
@@ -2003,6 +2066,7 @@
       GWM.prototype.__v245RenderHooked = true;
       var prevRf = GWM.prototype.renderFrame;
       GWM.prototype.renderFrame = function (scene, camera) {
+        fixShadowSkirmisherFacingV249();
         syncCharacterCameraFillLightAndRigColorsV248(scene, camera);
         var out = prevRf.apply(this, arguments);
         installEnemyAndPlayerEmblemGuardsV245();
@@ -2081,6 +2145,7 @@
   function runAlphaV245Tick() {
     injectAlphaV245Styles();
     enforceAlpha100VersionLockV245();
+    fixShadowSkirmisherFacingV249();
     installModelBuildBrightenerHooksV248();
     installWindowCapturePartyClickV245();
     installOutermostEngineAndExitHooksV245();
@@ -2111,9 +2176,10 @@
   }
 
   root.LFGAlphaV245 = {
-    version: 'Alpha-1.0.0-V248',
+    version: 'Alpha-1.0.0-V249',
     state: v245,
     STATUS_EMBLEM_CATALOG_V245: STATUS_EMBLEM_CATALOG_V245,
+    fixShadowSkirmisherFacingV249: fixShadowSkirmisherFacingV249,
     executeAuthoritativeLeaveDungeonV245: executeAuthoritativeLeaveDungeonV245,
     forceRebuildCampCourtyardAndNpcsV245: forceRebuildCampCourtyardAndNpcsV245,
     hydrateSettingsBuffsAndDebuffsLegendV245: hydrateSettingsBuffsAndDebuffsLegendV245,
