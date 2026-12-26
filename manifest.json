@@ -1,8 +1,8 @@
 {
   "name": "Looking for Group -- Six Lands 3D Co-Op MMORPG",
   "short_name": "Looking for Group",
-  "description": "Dark-Medieval 3D Action Co-Op MMORPG across the Six Lands by Anyting Possible (Jake & Gemini).",
-  "start_url": "./index.html?v=243",
+  "description": "Dark-Medieval 3D Action Co-Op MMORPG across the Six Lands by Anyting Possible (Jake & Gemini). Alpha 1.0.0.",
+  "start_url": "./index.html?v=244",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
