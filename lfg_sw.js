@@ -1,10 +1,12 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=250)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=251)
  * File: lfg_sw.js
- * Pure 7-bit ASCII. Purges stale ?v=236-?v=249 caches on activate and uses
+ * Pure 7-bit ASCII. Purges stale ?v=236-?v=250 caches on activate, bypasses
+ * Service Worker cache interception on streaming audio (.mp3/.ogg/.wav & HTTP
+ * Range requests) so shuffled music never stalls mid-track, and uses
  * cache: 'no-cache' on HTML/JS/JSON so script updates load immediately.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v250';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v251';
 var CORE_PRECACHE = [
   './',
   './index.html',
@@ -54,11 +56,20 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
 
   var path = url.pathname.toLowerCase();
-  var isHeavyImmutableAsset = (
-    path.endsWith('.glb') ||
+
+  /* Let browser native media streaming handle Range requests & audio files
+   * directly so HTML5 Audio never stalls or drops out mid-song on 206 slices! */
+  if (
+    req.headers.has('range') ||
     path.endsWith('.mp3') ||
     path.endsWith('.ogg') ||
-    path.endsWith('.wav') ||
+    path.endsWith('.wav')
+  ) {
+    return;
+  }
+
+  var isHeavyImmutableAsset = (
+    path.endsWith('.glb') ||
     path.endsWith('.png') ||
     path.endsWith('.jpg') ||
     path.endsWith('.svg')

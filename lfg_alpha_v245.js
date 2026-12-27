@@ -1,40 +1,44 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=250)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 CONSOLIDATED LAUNCH PATCH (?v=251)
  * File: lfg_alpha_v245.js (Loaded automatically by index.html right after v244)
  *
- * Includes ALL Working Gameplay Upgrades + ?v=248-?v=250 Live Hotfixes:
+ * Includes ALL Working Gameplay Upgrades + ?v=248-?v=251 Live Hotfixes:
  * 1. Strictly Locks "Alpha 1.0.0" Badge Everywhere (Zero Alpha 1.0.1 Flip!).
  * 2. Restores ESO Cartographic World Map (#v086-world-map-modal).
- * 3. Zero 30-FPS Lag & Zero Character Teleporting / AI Tank Jitter.
- * 4. Music Volume Protected & Seamless Region Track Looping.
- * 5. Full-Width 100% Deduplicated 18-Estates Gallery & Tome Merge.
- * 6. Preserves Teammate Click Resource Toggle, Unclipped Top Compass, Inline
+ * 3. Full-Width 100% Deduplicated 18-Estates Gallery & Tome Merge.
+ * 4. Preserves Teammate Click Resource Toggle, Guarded Top Compass, Inline
  *    3-Pip Bell Triad, Pure SVG Status Emblems + Glossary, Beat 8/8 Malakor
  *    <25% HP Freeze Guard + Clean Dungeon Exit, and 3D Golden Quest Chevron.
- * 7. (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost + Hide stray
+ * 5. (?v=248): Vibrant Character & Enemy Color / Fill-Light Boost + Hide stray
  *    legacy #party-frames strip behind #v100-clean-party-list.
- * 8. (?v=249): Shadow Skirmisher Forward-Facing (+Z) Calibration & Hot-Swap.
- * 9. NEW HOTFIX (?v=250): Primary Estate Exit, Map Fast-Travel & Freeze Guard:
- *    - 9A. Primary Estate Exit (HOME -> CAMP): Mounts physical 3D South Exit
- *      Door + glowing golden threshold mat at reachable tier coordinates
- *      (Starter z=8.48/7.85, Manor z=11.0/10.2, Palace z=25.0/24.0), tucks
- *      Starter Relic Forge & North Trophies inside the room (no exterior blue
- *      disc wall-clipping!), enables walk-through doorway exit + [F]/tap
- *      Context Pill exit + top-right 1-tap [Exit Estate -> Courtyard] pill,
- *      and rebuilds the Capital Courtyard & NPCs cleanly on HOME -> CAMP.
- *    - 9B. World Map Fast Travel & Map Glitch Cleanup: Exports & wires
- *      LFGPatchV086_HudWorld.fastTravelToCapitalShrine + capture handlers so
- *      [Fast Travel: Ashenhold Sanctuary] and all 6-City Wayshrines work
- *      reliably from HOME/CAMP/DUNGEON (OOC), suppresses duplicate truncated
- *      "ACTIVE QUEST: Charter Estate..." yellow box on the map, shows clear
- *      "Here: <Estate Name> (Your Estate)" map badge, and setter-guards
- *      #compass-track-inner at 60 FPS against [LFG-SANCTUM]/SCHMECKLES leaks.
- *    - 9C. Estate Input/Freeze Guard: Flushes orphaned virtual-joystick
- *      pointerIds on modal/drawer toggles, tab blur, and single-finger touch
- *      re-entry; resolves active HOME/CAMP/DUNGEON render camera in fallback
- *      touch movement; and isolates HOME Target Effigy practice telegraphs
- *      around CombatWorld.prototype.step.
- *    - Upgrades Service Worker registration to ./lfg_sw.js?v=250 (Zero Wipe).
+ * 6. (?v=249): Shadow Skirmisher Forward-Facing (+Z) Calibration & Hot-Swap.
+ * 7. (?v=250): Primary Estate South Exit Doorway, Walk-Through & 1-Tap HUD
+ *    Exit, World Map Fast Travel Wiring, and Virtual-Thumbstick Freeze Guard.
+ * 8. NEW HOTFIX (?v=251): 5-Minute Lag Elimination, Bridge/Melee Anti-Teleport,
+ *    Non-Repeating Exploration Music Shuffle & Layered Combat Attack/Skill SFX:
+ *    - 8A. Lossless Runtime Compression (Fixes 5-Min Progressive Lag):
+ *      * Outermost 30/45/60 FPS Render Gate at the very top of renderFrame so
+ *        skipped frames on 60/120 Hz screens execute ZERO outer JS/DOM work.
+ *      * Automatic WebGL Geometry/Material Disposer on expired spell VFX rings,
+ *        projectiles & cloned terrain meshes (stops VRAM/buffer accumulation)
+ *        + 26-item active VFX cap & 18-node #fct-layer / loot-ticker DOM cap.
+ *      * Throttles rig material audit to 950ms (new rigs brighten on build)
+ *        and dirty-checks 360-deg compass innerHTML updates.
+ *    - 8B. Bridge & Attack-Lunge Anti-Teleport Fix:
+ *      * Exempts combat melee lunges, gap-closer skills, and active combat
+ *        steps from lfg_world_open_v090's backwardsSnap rollback and v245's
+ *        2.5m jump clamp, and smooths South Stone Bridge mouth approach aprons
+ *        so attacking near the bridge never snaps you backward behind it.
+ *    - 8C. True Non-Repeating Exploration & Boss Music Shuffle (Zero Dropouts):
+ *      * Removes the 600ms single-song region override & deck.loop=true lock
+ *        that fought LFGAudioManager, letting all 7 exploration songs shuffle
+ *        end-to-end without repeats (and boss tracks shuffle on bosses), while
+ *        guarding unlocked state against crossfade AbortErrors.
+ *    - 8D. Unified Zero-Allocation WebAudio Combat & Ability SFX Engine:
+ *      * Auto-resuming shared AudioContext + pre-baked noise buffer delivering
+ *        crisp basic-attack combo hits (1-2-3), elemental/class ability casts,
+ *        shield blocks/parries, dodges, and Sanctuary mend chimes + SFX slider.
+ *    - Upgrades Service Worker registration to ./lfg_sw.js?v=251 (Zero Wipe).
  * Pure 7-bit ASCII.
  * ============================================================================ */
 (function (root) {
@@ -64,26 +68,31 @@
     charFillTarget: null,
     charFillScene: null,
     ambientFillLight: null,
+    lastRigBrightSweepMs: 0,
+    outerLastRenderPerfMs: 0,
+    lastCompassYaw: 999,
+    lastCompassHx: 99999,
+    lastCompassHz: 99999,
+    lastCompassBuildMs: 0,
+    combatLungeGraceUntilMs: 0,
     skirmisherFacingPatched: false,
-    sw250Registered: false,
+    sw251Registered: false,
+    audioEverUnlocked: false,
+    lastMusicWatchdogMs: 0,
     userSavedVolume: 0.42,
     userSetVolumeExplicitly: false,
     inUserSliderInput: false,
-    userShuffledJukebox: false,
-    inUserNextTrackClick: false,
+    sfxCtx: null,
+    sfxNoiseBuf: null,
+    sfxVolume: 0.62,
+    sfxMuted: false,
+    sfxLastByBucket: {},
+    activeSfxVoices: 0,
     canonNamesByClass: {
       ironclad_vanguard: 'Garrick',
       sanctum_cleric: 'Elara',
       arcane_magus: 'Vaelen',
       shadow_skirmisher: 'Kael'
-    },
-    regionTracks: {
-      REG_01_ASHENHOLD_BASIN: 'WORLD_REG_01',
-      REG_02_QADIRAN_GLASS_WASTES: 'WORLD_REG_02',
-      REG_03_STEPPE_SALT_HIGHLANDS: 'WORLD_REG_03',
-      REG_04_REED_FEN_LOWLANDS: 'WORLD_REG_04',
-      REG_05_FJORD_SUN_PASS: 'WORLD_REG_05',
-      REG_06_TIDAL_HARBOR_REACH: 'WORLD_REG_06'
     },
     regionMinLevels: {
       REG_01_ASHENHOLD_BASIN: 1,
@@ -165,7 +174,7 @@
   }
 
   /* ==========================================================================
-   * (?v=249 + ?v=250): SHADOW SKIRMISHER FORWARD-FACING CALIBRATION & SW v250
+   * (?v=249 + ?v=251): SHADOW SKIRMISHER FORWARD-FACING CALIBRATION & SW v251
    * ========================================================================== */
   function fixShadowSkirmisherFacingV249() {
     var P2 = root.LFGPhase2NextGen && root.LFGPhase2NextGen.state;
@@ -206,7 +215,7 @@
     }
   }
 
-  function enforceServiceWorkerV250() {
+  function enforceServiceWorkerV251() {
     if (!root.navigator || !('serviceWorker' in root.navigator) || !root.location) return;
     var sw = root.navigator.serviceWorker;
     if (!sw) return;
@@ -215,13 +224,14 @@
       root.ServiceWorkerContainer.prototype &&
       root.ServiceWorkerContainer.prototype.register) || null;
 
-    if (nativeReg && !sw.__v250RegisterWrapped) {
+    if (nativeReg && !sw.__v251RegisterWrapped) {
+      sw.__v251RegisterWrapped = true;
       sw.__v250RegisterWrapped = true;
       sw.__v249RegisterWrapped = true;
       sw.register = function (scriptUrl, opts) {
         var cleanUrl = String(scriptUrl || './lfg_sw.js');
         if (cleanUrl.indexOf('lfg_sw.js') >= 0) {
-          cleanUrl = './lfg_sw.js?v=250';
+          cleanUrl = './lfg_sw.js?v=251';
         }
         return nativeReg.call(sw, cleanUrl, opts);
       };
@@ -229,23 +239,542 @@
 
     var proto = String(root.location.protocol || '');
     var host = String(root.location.hostname || '');
-    if (!v245.sw250Registered && (proto === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
-      v245.sw250Registered = true;
+    if (!v245.sw251Registered && (proto === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
+      v245.sw251Registered = true;
       try {
-        if (nativeReg) nativeReg.call(sw, './lfg_sw.js?v=250').catch(function () {});
-        else if (typeof sw.register === 'function') sw.register('./lfg_sw.js?v=250').catch(function () {});
+        if (nativeReg) nativeReg.call(sw, './lfg_sw.js?v=251').catch(function () {});
+        else if (typeof sw.register === 'function') sw.register('./lfg_sw.js?v=251').catch(function () {});
       } catch (_) {}
     }
   }
 
   /* ==========================================================================
-   * NEW HOTFIX (?v=250): ESTATE EXIT PORTAL, MAP FAST TRAVEL & FREEZE GUARD
+   * NEW (?v=251): LOSSLESS RUNTIME COMPRESSION (5-MINUTE LAG & VRAM LEAK FIX)
+   * ========================================================================== */
+  function disposeExpiredVfxObjectTreeV251(obj3d) {
+    if (!obj3d) return;
+    var visit = function (node) {
+      if (!node) return;
+      if (node.geometry && !(node.geometry.userData && node.geometry.userData.lfgShared)) {
+        if (typeof node.geometry.dispose === 'function') {
+          try { node.geometry.dispose(); } catch (_) {}
+        }
+      }
+      if (node.material) {
+        var mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (var i = 0; i < mats.length; i++) {
+          var m = mats[i];
+          if (m && !(m.userData && m.userData.lfgShared)) {
+            /* Do NOT dispose m.map because smoothAtlas textures are shared across all spells! */
+            if (typeof m.dispose === 'function') {
+              try { m.dispose(); } catch (_) {}
+            }
+          }
+        }
+      }
+    };
+    if (typeof obj3d.traverse === 'function') {
+      obj3d.traverse(visit);
+    } else {
+      visit(obj3d);
+    }
+  }
+
+  function disposeVfxItemRecordV251(it) {
+    if (!it || it.__v251Disposed) return;
+    it.__v251Disposed = true;
+    if (it.obj) {
+      if (it.obj.parent) {
+        try { it.obj.parent.remove(it.obj); } catch (_) {}
+      }
+      disposeExpiredVfxObjectTreeV251(it.obj);
+    }
+    if (it.ring && it.ring !== it.obj) {
+      if (it.ring.parent) {
+        try { it.ring.parent.remove(it.ring); } catch (_) {}
+      }
+      disposeExpiredVfxObjectTreeV251(it.ring);
+    }
+    if (Array.isArray(it.trail)) {
+      for (var i = 0; i < it.trail.length; i++) {
+        disposeExpiredVfxObjectTreeV251(it.trail[i]);
+      }
+    }
+    if (Array.isArray(it.parts)) {
+      for (var j = 0; j < it.parts.length; j++) {
+        if (it.parts[j] && it.parts[j].sp) disposeExpiredVfxObjectTreeV251(it.parts[j].sp);
+      }
+    }
+  }
+
+  function installVfxGpuMemoryScrubberAndCompassDirtyCheckV251() {
+    var WorldMod = root.LFGWorld;
+    var VP = WorldMod && WorldMod.PixelSkillVfxSystem && WorldMod.PixelSkillVfxSystem.prototype;
+    if (VP && !VP.__v251GpuScrubberInstalled) {
+      VP.__v251GpuScrubberInstalled = true;
+
+      if (typeof VP.update === 'function') {
+        var prevVfxUpdate = VP.update;
+        VP.update = function (dt) {
+          var arr = this.activeItems;
+          /* Cap concurrent active spell particle groups at 26 so multi-pack AoEs stay 100% smooth */
+          if (Array.isArray(arr) && arr.length > 26) {
+            while (arr.length > 26) {
+              var oldest = arr.shift();
+              disposeVfxItemRecordV251(oldest);
+            }
+          }
+          var before = Array.isArray(arr) ? arr.slice() : null;
+          var out = prevVfxUpdate.apply(this, arguments);
+          var after = this.activeItems;
+          if (before && before.length > 0 && Array.isArray(after)) {
+            for (var i = 0; i < before.length; i++) {
+              if (after.indexOf(before[i]) === -1) {
+                disposeVfxItemRecordV251(before[i]);
+              }
+            }
+          }
+          return out;
+        };
+      }
+
+      if (typeof VP.clearAll === 'function') {
+        var prevClearAll = VP.clearAll;
+        VP.clearAll = function () {
+          if (Array.isArray(this.activeItems)) {
+            for (var i = 0; i < this.activeItems.length; i++) {
+              disposeVfxItemRecordV251(this.activeItems[i]);
+            }
+          }
+          return prevClearAll.apply(this, arguments);
+        };
+      }
+    }
+
+    /* Dirty-check 360-deg compass rebuilds so #v090-compass-overlay innerHTML isn't re-parsed 20x/sec when still */
+    var VC = root.LFGVfxCompass;
+    if (VC && typeof VC.updateOpenWorldCompassAndMapGps === 'function' && !VC.__v251CompassDirtyChecked) {
+      VC.__v251CompassDirtyChecked = true;
+      var origUpdCompass = VC.updateOpenWorldCompassAndMapGps;
+      VC.updateOpenWorldCompassAndMapGps = function () {
+        if (typeof document !== 'undefined') {
+          var mapM = document.getElementById('v086-world-map-modal');
+          var mapOpen = !!(mapM && mapM.classList.contains('active'));
+          if (!mapOpen) {
+            var w = resolveWorld();
+            var lh = w && w.getLocalHero ? w.getLocalHero() : null;
+            var cam = resolveLiveCamera();
+            if (w && w.zone === 'CAMP' && lh && cam && cam.matrixWorld && cam.matrixWorld.elements) {
+              var me = cam.matrixWorld.elements;
+              var yaw = Math.atan2(-me[8], -me[10]);
+              var hx = Number(lh.x) || 0;
+              var hz = Number(lh.z) || 0;
+              var nowMs = Date.now();
+              if (Math.abs(yaw - v245.lastCompassYaw) < 0.0065 &&
+                  Math.hypot(hx - v245.lastCompassHx, hz - v245.lastCompassHz) < 0.24 &&
+                  (nowMs - v245.lastCompassBuildMs) < 260) {
+                return;
+              }
+              v245.lastCompassYaw = yaw;
+              v245.lastCompassHx = hx;
+              v245.lastCompassHz = hz;
+              v245.lastCompassBuildMs = nowMs;
+            }
+          }
+        }
+        return origUpdCompass.apply(this, arguments);
+      };
+    }
+
+    /* Smooth South Stone Bridge Mouth Colliders so fighting near bridge corners never snaps Z behind river */
+    var OW = root.LFGOpenWorld;
+    if (OW && typeof OW.resolveOpenWorldColliders === 'function' && !OW.__v251BridgeSmoothWrapped) {
+      OW.__v251BridgeSmoothWrapped = true;
+      var origResolveCol = OW.resolveOpenWorldColliders;
+      OW.resolveOpenWorldColliders = function (regionId, px, pz, radius) {
+        var res = origResolveCol.call(this, regionId, px, pz, radius);
+        var spec = OW.REGION_SPECS && OW.REGION_SPECS[regionId];
+        if (spec && spec.hasSouthRiver && Number.isFinite(px) && Number.isFinite(pz)) {
+          var jumpZ = Math.abs(res.z - pz);
+          /* If player was near the bridge mouth/apron (|x| < 6.5, z in 17..36) and riverbank pushed Z > 0.32m, damp smoothly */
+          if (Math.abs(px) < 6.5 && pz >= 17.0 && pz <= 36.5 && jumpZ > 0.28) {
+            res.z = pz + (res.z > pz ? 0.22 : -0.22);
+          }
+        }
+        return res;
+      };
+    }
+  }
+
+  function trimExcessHudDomNodesV251() {
+    if (typeof document === 'undefined') return;
+    var fct = document.getElementById('fct-layer');
+    if (fct && fct.children && fct.children.length > 18) {
+      while (fct.children.length > 18) {
+        fct.removeChild(fct.firstElementChild);
+      }
+    }
+    var tList = document.getElementById('v100-ticker-list');
+    if (tList && tList.children && tList.children.length > 18) {
+      while (tList.children.length > 18) {
+        tList.removeChild(tList.firstElementChild);
+      }
+    }
+  }
+
+  /* ==========================================================================
+   * NEW (?v=251): UNIFIED ZERO-ALLOCATION WEBAUDIO COMBAT & ABILITY SFX ENGINE
+   * ========================================================================== */
+  function loadSavedSfxPrefsV251() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      var raw = localStorage.getItem('lfg_v251_sfx_prefs');
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (typeof p.volume === 'number' && Number.isFinite(p.volume)) {
+          v245.sfxVolume = Math.max(0, Math.min(1, p.volume));
+        }
+        if (typeof p.muted === 'boolean') {
+          v245.sfxMuted = p.muted;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function saveSfxPrefsV251() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem('lfg_v251_sfx_prefs', JSON.stringify({
+        volume: v245.sfxVolume,
+        muted: v245.sfxMuted
+      }));
+    } catch (_) {}
+  }
+
+  function ensureCombatSfxAudioContextV251(fromUserGesture) {
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    if (!v245.sfxCtx) {
+      try { v245.sfxCtx = new AC(); } catch (_) { return null; }
+    }
+    var ctx = v245.sfxCtx;
+    if (ctx.state === 'suspended' && fromUserGesture) {
+      try { ctx.resume().catch(function () {}); } catch (_) {}
+    }
+    if (!v245.sfxNoiseBuf && ctx.sampleRate) {
+      try {
+        var len = Math.floor(ctx.sampleRate * 0.34);
+        var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var data = buf.getChannelData(0);
+        var b0 = 0, b1 = 0, b2 = 0;
+        for (var i = 0; i < len; i++) {
+          var white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.24) * 1.35));
+        }
+        v245.sfxNoiseBuf = buf;
+      } catch (_) {}
+    }
+    return ctx;
+  }
+
+  function canPlayCombatSfxBucketV251(bucket, minGapMs) {
+    var aud = root.LFGAudio;
+    if (v245.sfxMuted || v245.sfxVolume <= 0.01) return false;
+    if (aud && aud.muted) return false;
+    if (v245.activeSfxVoices >= 7) return false;
+    var now = Date.now();
+    var prev = v245.sfxLastByBucket[bucket] || 0;
+    if (now - prev < (minGapMs || 55)) return false;
+    v245.sfxLastByBucket[bucket] = now;
+    return true;
+  }
+
+  function playProceduralCombatSfxV251(kind, meta) {
+    var k = String(kind || 'SWING_BLADE').toUpperCase();
+    var gap = (k.indexOf('SKILL') === 0 || k === 'ULTIMATE') ? 75 : 52;
+    if (!canPlayCombatSfxBucketV251(k, gap)) return;
+
+    var ctx = ensureCombatSfxAudioContextV251(false);
+    if (!ctx || ctx.state !== 'running') return;
+
+    var now = ctx.currentTime;
+    var vol = Math.max(0.02, Math.min(0.95, v245.sfxVolume * 0.44));
+    var step = (meta && Number(meta.comboStep)) || 1;
+    var pitchFinisher = (step === 3) ? 1.14 : (step === 2 ? 1.05 : 1.0);
+
+    var trackVoice = function (oscOrSrc, durSec) {
+      v245.activeSfxVoices++;
+      setTimeout(function () {
+        v245.activeSfxVoices = Math.max(0, v245.activeSfxVoices - 1);
+      }, Math.ceil((durSec || 0.25) * 1000) + 30);
+      if (oscOrSrc && typeof oscOrSrc.onended !== 'undefined') {
+        oscOrSrc.onended = function () {
+          try { oscOrSrc.disconnect(); } catch (_) {}
+        };
+      }
+    };
+
+    var fireNoiseSwish = function (filterType, freqStart, freqEnd, qVal, gainPeak, dur) {
+      if (!v245.sfxNoiseBuf) return;
+      var src = ctx.createBufferSource();
+      src.buffer = v245.sfxNoiseBuf;
+      var flt = ctx.createBiquadFilter();
+      flt.type = filterType || 'bandpass';
+      flt.Q.setValueAtTime(qVal || 2.2, now);
+      flt.frequency.setValueAtTime(freqStart, now);
+      flt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+      var gn = ctx.createGain();
+      gn.gain.setValueAtTime(0.001, now);
+      gn.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.018, dur * 0.22));
+      gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      src.connect(flt);
+      flt.connect(gn);
+      gn.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur + 0.01);
+      trackVoice(src, dur);
+    };
+
+    var fireTone = function (waveType, fStart, fEnd, gainPeak, dur, delaySec) {
+      var t0 = now + (delaySec || 0);
+      var osc = ctx.createOscillator();
+      osc.type = waveType || 'triangle';
+      osc.frequency.setValueAtTime(Math.max(30, fStart), t0);
+      if (fEnd && fEnd !== fStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(28, fEnd), t0 + dur);
+      }
+      var gn = ctx.createGain();
+      gn.gain.setValueAtTime(0.001, t0);
+      gn.gain.linearRampToValueAtTime(gainPeak, t0 + Math.min(0.014, dur * 0.2));
+      gn.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      osc.connect(gn);
+      gn.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
+      trackVoice(osc, dur + (delaySec || 0));
+    };
+
+    try {
+      if (k === 'SWING_SPEAR' || k === 'SWING_BLADE') {
+        /* Crisp steel slash + low body thud + metallic ring on 3rd combo hit */
+        fireNoiseSwish('bandpass', 1850 * pitchFinisher, 540, 2.4, vol * 0.72, 0.12);
+        fireTone('triangle', 210 * pitchFinisher, 68, vol * 0.62, 0.11, 0);
+        fireTone('sine', (step === 3 ? 1120 : 860) * pitchFinisher, 410, vol * 0.24, 0.09, 0.01);
+      } else if (k === 'SWING_HEAVY_SWORD') {
+        /* Heavy Vanguard broadsword / iron rod cleave */
+        fireNoiseSwish('bandpass', 1320 * pitchFinisher, 380, 1.9, vol * 0.76, 0.15);
+        fireTone('sawtooth', 165 * pitchFinisher, 54, vol * 0.56, 0.14, 0);
+        fireTone('triangle', 620, 290, vol * 0.26, 0.11, 0.01);
+      } else if (k === 'SWING_ARCANE') {
+        /* Magus elemental staff bolt snap */
+        fireNoiseSwish('bandpass', 2400 * pitchFinisher, 780, 3.2, vol * 0.54, 0.13);
+        fireTone('sine', 680 * pitchFinisher, 220, vol * 0.58, 0.14, 0);
+        fireTone('triangle', 1020 * pitchFinisher, 460, vol * 0.25, 0.11, 0.015);
+      } else if (k === 'HEAL_CHIME' || k === 'SKILL_HEAL') {
+        /* Restorative Sanctuary golden chime */
+        fireTone('sine', 523.25, 528, vol * 0.44, 0.24, 0);
+        fireTone('triangle', 659.25, 664, vol * 0.36, 0.26, 0.035);
+        if (k === 'SKILL_HEAL') {
+          fireTone('sine', 783.99, 790, vol * 0.32, 0.30, 0.07);
+        }
+      } else if (k === 'SKILL_FIRE') {
+        /* Dragon-Pyre ignition burst + low ember roar */
+        fireNoiseSwish('lowpass', 1450, 240, 1.1, vol * 0.88, 0.26);
+        fireTone('sawtooth', 145, 46, vol * 0.64, 0.24, 0);
+        fireTone('triangle', 420, 130, vol * 0.34, 0.18, 0.02);
+      } else if (k === 'SKILL_LIGHTNING') {
+        /* Fulgurite thunder snap + electric crackle */
+        fireNoiseSwish('highpass', 1800, 620, 3.6, vol * 0.78, 0.19);
+        fireTone('sawtooth', 920, 140, vol * 0.55, 0.16, 0);
+        fireTone('square', 480, 190, vol * 0.22, 0.12, 0.03);
+      } else if (k === 'SKILL_TANK') {
+        /* Vanguard Shield Slam / War-Horn Bastion */
+        fireNoiseSwish('bandpass', 980, 280, 2.0, vol * 0.75, 0.20);
+        fireTone('sawtooth', 138, 52, vol * 0.70, 0.22, 0);
+        fireTone('triangle', 392, 330, vol * 0.38, 0.21, 0.015);
+      } else if (k === 'SKILL_PHYSICAL') {
+        /* Skirmisher Twin-Fang / Dragoon Spear ability */
+        fireNoiseSwish('bandpass', 2250, 640, 2.8, vol * 0.82, 0.16);
+        fireTone('sawtooth', 290, 78, vol * 0.62, 0.15, 0);
+        fireTone('sine', 1240, 520, vol * 0.30, 0.12, 0.025);
+      } else if (k === 'ULTIMATE') {
+        /* First-Bell Resonance Cathedral Toll + Sub-Impact */
+        fireNoiseSwish('lowpass', 1200, 190, 1.2, vol * 0.86, 0.32);
+        fireTone('triangle', 220, 110, vol * 0.72, 0.34, 0);
+        fireTone('sine', 440, 436, vol * 0.48, 0.34, 0.01);
+        fireTone('sine', 659.25, 654, vol * 0.34, 0.32, 0.04);
+      } else if (k === 'PERFECT_BLOCK' || k === 'BLOCK_GUARD') {
+        /* Crisp metallic shield clang (+ golden bell overtone on Perfect Fury-Block) */
+        fireNoiseSwish('bandpass', 1650, 720, 4.0, vol * 0.66, 0.11);
+        fireTone('triangle', 540, 280, vol * 0.54, 0.13, 0);
+        if (k === 'PERFECT_BLOCK') {
+          fireTone('sine', 880, 884, vol * 0.48, 0.24, 0.015);
+          fireTone('sine', 1318.5, 1320, vol * 0.32, 0.22, 0.04);
+        }
+      } else if (k === 'DODGE_ROLL') {
+        fireNoiseSwish('lowpass', 920, 210, 0.9, vol * 0.62, 0.15);
+      }
+    } catch (_) {}
+  }
+
+  function mountSfxVolumeControlInSettingsV251() {
+    if (typeof document === 'undefined') return;
+    var avPane = document.getElementById('set-pane-av');
+    if (!avPane || document.getElementById('v251-sfx-vol-row')) return;
+
+    var row = document.createElement('div');
+    row.id = 'v251-sfx-vol-row';
+    row.className = 'slot-row';
+    row.style.flexWrap = 'wrap';
+    row.style.borderColor = 'rgba(250, 204, 21, 0.48)';
+    var pct = Math.round(v245.sfxVolume * 100);
+    row.innerHTML =
+      '<span><strong style="color:#fde047;">Attack &amp; Ability Sound Effects (SFX)</strong>: ' +
+      '<strong id="v251-sfx-vol-lbl" style="color:#86efac;">' + (v245.sfxMuted ? 'MUTED' : (pct + '%')) + '</strong></span>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<input id="v251-sfx-vol-slider" type="range" min="0" max="100" step="2" value="' + pct + '" style="width:128px;accent-color:#facc15;cursor:pointer;" />' +
+        '<button type="button" id="v251-sfx-test-btn" class="btn" style="padding:3px 8px;font-size:9.5px;">Test SFX</button>' +
+      '</div>';
+
+    var audioSlot = document.getElementById('settings-audio-slot');
+    if (audioSlot && audioSlot.parentNode === avPane) {
+      avPane.insertBefore(row, audioSlot.nextSibling);
+    } else {
+      avPane.insertBefore(row, avPane.firstChild);
+    }
+
+    var slider = document.getElementById('v251-sfx-vol-slider');
+    var lbl = document.getElementById('v251-sfx-vol-lbl');
+    slider.addEventListener('input', function () {
+      var v = Math.max(0, Math.min(100, Number(slider.value) || 0));
+      v245.sfxVolume = v / 100;
+      v245.sfxMuted = (v === 0);
+      if (lbl) lbl.textContent = v245.sfxMuted ? 'MUTED' : (v + '%');
+      saveSfxPrefsV251();
+    });
+    document.getElementById('v251-sfx-test-btn').addEventListener('click', function () {
+      ensureCombatSfxAudioContextV251(true);
+      playProceduralCombatSfxV251('SWING_SPEAR', { comboStep: 3 });
+    });
+  }
+
+  function installCombatAttackAndSkillSfxHooksV251(w) {
+    var Eng = root.LFGEngine;
+    var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
+
+    if (CWP && !CWP.__v251CombatSfxHooked) {
+      CWP.__v251CombatSfxHooked = true;
+
+      if (typeof CWP.performPrimaryAction === 'function') {
+        var prevPrimSfx = CWP.performPrimaryAction;
+        CWP.performPrimaryAction = function (heroArg, isAuto) {
+          var h = heroArg || (this.getLocalHero ? this.getLocalHero() : null);
+          var isLoc = !!(h && h.isLocal);
+          var preCombo = h ? (Number(h.comboStep) || 0) : 0;
+          var preMend = h ? (Number(h.__v240NextMendMs) || 0) : 0;
+          if (isLoc && !isAuto) {
+            v245.combatLungeGraceUntilMs = Date.now() + 480;
+          }
+          var res = prevPrimSfx.apply(this, arguments);
+          if (isLoc && h && !this.pausedByStartMenu) {
+            var postCombo = Number(h.comboStep) || 0;
+            var swung = (res !== false) && (!isAuto || this.inCombat || postCombo !== preCombo);
+            if (h.classId === 'sanctum_cleric') {
+              if ((Number(h.__v240NextMendMs) || 0) !== preMend) {
+                playProceduralCombatSfxV251('HEAL_CHIME', { comboStep: postCombo || 1 });
+              }
+            } else if (swung) {
+              var sfxKind = h.classId === 'ironclad_vanguard'
+                ? 'SWING_HEAVY_SWORD'
+                : (h.classId === 'arcane_magus' ? 'SWING_ARCANE' : 'SWING_SPEAR');
+              playProceduralCombatSfxV251(sfxKind, { comboStep: postCombo || 1 });
+            }
+          }
+          return res;
+        };
+      }
+
+      if (typeof CWP.castSkill === 'function') {
+        var prevCastSfx = CWP.castSkill;
+        CWP.castSkill = function (heroArg, skillId, opts) {
+          var h = heroArg || (this.getLocalHero ? this.getLocalHero() : null);
+          var isLoc = !!(h && h.isLocal);
+          if (isLoc) {
+            v245.combatLungeGraceUntilMs = Date.now() + 650;
+          }
+          var res = prevCastSfx.apply(this, arguments);
+          if (isLoc && res !== false && h && !this.pausedByStartMenu) {
+            var sk = (skillId && Eng.SKILL_MAP && Eng.SKILL_MAP.get) ? Eng.SKILL_MAP.get(skillId) : null;
+            if (sk && sk.isUltimate) {
+              playProceduralCombatSfxV251('ULTIMATE');
+            } else if (h.classId === 'sanctum_cleric' || (sk && (sk.vfxElement === 'HEAL' || sk.vfxElement === 'WATER' || sk.vfxElement === 'LIFE'))) {
+              playProceduralCombatSfxV251('SKILL_HEAL');
+            } else if (sk && sk.vfxElement === 'LIGHTNING') {
+              playProceduralCombatSfxV251('SKILL_LIGHTNING');
+            } else if (sk && sk.vfxElement === 'FIRE') {
+              playProceduralCombatSfxV251('SKILL_FIRE');
+            } else if (h.classId === 'ironclad_vanguard') {
+              playProceduralCombatSfxV251('SKILL_TANK');
+            } else if (h.classId === 'arcane_magus') {
+              playProceduralCombatSfxV251('SKILL_FIRE');
+            } else {
+              playProceduralCombatSfxV251('SKILL_PHYSICAL');
+            }
+          }
+          return res;
+        };
+      }
+
+      if (typeof CWP.performDefensiveAction === 'function') {
+        var prevDefSfx = CWP.performDefensiveAction;
+        CWP.performDefensiveAction = function (heroArg, pressed) {
+          var h = heroArg || (this.getLocalHero ? this.getLocalHero() : null);
+          var isLoc = !!(h && h.isLocal);
+          var preDodge = h ? (Number(h.dodgeTimer) || 0) : 0;
+          if (isLoc && pressed) {
+            v245.combatLungeGraceUntilMs = Date.now() + 550;
+          }
+          var res = prevDefSfx.apply(this, arguments);
+          if (isLoc && pressed && h && !this.pausedByStartMenu) {
+            if ((Number(h.dodgeTimer) || 0) > preDodge + 0.05) {
+              playProceduralCombatSfxV251('DODGE_ROLL');
+            } else if (h.isBlocking) {
+              playProceduralCombatSfxV251('BLOCK_GUARD');
+            }
+          }
+          return res;
+        };
+      }
+    }
+
+    /* Bridge world.callbacks.onSfx so PERFECT_BLOCK, HEAL_CHIME & engine events always sound crisp */
+    var world = w || resolveWorld();
+    if (world && world.callbacks && !world.callbacks.__v251OnSfxWrapped) {
+      world.callbacks.__v251OnSfxWrapped = true;
+      var origOnSfx = world.callbacks.onSfx;
+      world.callbacks.onSfx = function (sfxCode) {
+        var code = String(sfxCode || '').toUpperCase();
+        if (code.indexOf('PERFECT') >= 0) playProceduralCombatSfxV251('PERFECT_BLOCK');
+        else if (code.indexOf('HEAL') >= 0 || code.indexOf('CHIME') >= 0) playProceduralCombatSfxV251('HEAL_CHIME');
+        else if (code.indexOf('DODGE') >= 0) playProceduralCombatSfxV251('DODGE_ROLL');
+        else if (code.indexOf('BLOCK') >= 0) playProceduralCombatSfxV251('BLOCK_GUARD');
+        if (typeof origOnSfx === 'function') {
+          try { return origOnSfx.apply(this, arguments); } catch (_) {}
+        }
+      };
+    }
+  }
+
+  /* ==========================================================================
+   * (?v=250): ESTATE EXIT PORTAL, MAP FAST TRAVEL & FREEZE GUARD
    * ========================================================================== */
   function getEstateDoorThresholdsV250(spec) {
     var tier = (spec && spec.tier) || 'STARTER';
     var hallR = (spec && Number(spec.hallRadius)) || 16.0;
     if (tier === 'STARTER') {
-      /* Starter south wall is at z = 8.6 with doorway gap x in [-2.45, 2.45]; hero clamp is z <= 8.15 */
       return {
         tier: 'STARTER',
         doorMeshZ: 8.54,
@@ -257,7 +786,6 @@
       };
     }
     if (tier === 'MANOR') {
-      /* Manor south clamp is z <= 10.7 */
       return {
         tier: 'MANOR',
         doorMeshZ: 11.12,
@@ -268,7 +796,6 @@
         halfWidth: 2.75
       };
     }
-    /* PALACE circular clamp is limR = hallR - 1.35 (~25.25) */
     var limR = Math.max(14.0, hallR - 1.35);
     return {
       tier: 'PALACE',
@@ -328,7 +855,17 @@
     if (typeof document === 'undefined' || root.__v250FreezeGuardsInstalled) return;
     root.__v250FreezeGuardsInstalled = true;
 
+    var wakeAudioOnGesture = function () {
+      v245.audioEverUnlocked = true;
+      ensureCombatSfxAudioContextV251(true);
+      var aud = root.LFGAudio;
+      if (aud && !aud.unlocked) {
+        aud.unlocked = true;
+      }
+    };
+
     root.addEventListener('pointerdown', function (ev) {
+      wakeAudioOnGesture();
       if (ev && typeof ev.pointerId === 'number') {
         if (v245.trackedPointerIds.indexOf(ev.pointerId) === -1) {
           v245.trackedPointerIds.push(ev.pointerId);
@@ -336,6 +873,9 @@
         }
       }
     }, true);
+
+    root.addEventListener('touchstart', wakeAudioOnGesture, { capture: true, passive: true });
+    root.addEventListener('keydown', wakeAudioOnGesture, true);
 
     root.addEventListener('blur', function () {
       flushOrphanedJoystickAndPanPointersV250(false);
@@ -351,7 +891,6 @@
     if (jz && !jz.__v250TouchResetBound) {
       jz.__v250TouchResetBound = true;
       jz.addEventListener('touchstart', function (ev) {
-        /* If this is the sole active finger touching the joystick, clear any stale pointerId lock first */
         if (ev && ev.touches && ev.touches.length === 1) {
           flushOrphanedJoystickAndPanPointersV250(true);
         }
@@ -402,7 +941,6 @@
     var pal = (spec && spec.palette) || ['#1e3a8a', '#d4af37', '#334155'];
     var estKey = ((spec && spec.estateId) || 'EST_01_STARTER_QUARTERS') + ':' + th.tier;
 
-    /* 1. Fix Starter Quarters exterior prop wall-bleed (tuck Relic Forge & Trophies inside the room walls!) */
     var sanctumGrp = wg.getObjectByName('LFG_V100_GothicSanctumAmenities');
     if (sanctumGrp && Array.isArray(sanctumGrp.children)) {
       if (th.tier === 'STARTER') {
@@ -410,13 +948,10 @@
           var sch = sanctumGrp.children[si];
           if (!sch) continue;
           if (sch.isInstancedMesh) {
-            /* Hide preset outer AO decals whose hardcoded (-4.4, 8.4) / (-8.6) coords sit outside Starter walls */
             sch.visible = false;
           } else if (sch.isGroup && Math.abs(sch.position.x - (-4.4)) < 0.2 && Math.abs(sch.position.z - 8.4) < 0.3) {
-            /* Move Relic Forge from (-4.4, 8.4) south wall clip -> (-5.8, 0.8) west wall inside room */
             sch.position.set(-5.8, 0, 0.8);
           } else if (sch.isMesh && Math.abs(sch.position.z - (-8.6)) < 0.25) {
-            /* Bring North 8-Beat Trophy Pedestals inside Starter north wall (z = -7.8 -> -6.55) */
             sch.position.z = -6.55;
             if (Math.abs(sch.position.x) > 6.8) {
               sch.position.x = sch.position.x * 0.82;
@@ -432,7 +967,6 @@
       }
     }
 
-    /* 2. Build Physical 3D South Exit Doorway + Glowing Golden Threshold Mat inside HOME */
     var existingPortal = wg.getObjectByName('LFG_V250_EstateExitPortal');
     if (existingPortal && existingPortal.userData && existingPortal.userData.estKey === estKey) {
       return;
@@ -455,7 +989,6 @@
       metalness: 0.86
     });
 
-    /* Recessed dark-oak double door + stone jambs + gilded lintel + glowing exit mat */
     var doorFrame = new T.Group();
     doorFrame.position.set(0, 0, th.doorMeshZ);
 
@@ -646,7 +1179,6 @@
       var faceYaw = 0;
       if (!viaFastTravelRegionId && spec && spec.doorPos && spec.regionId === destRegId) {
         var dLen = Math.hypot(spec.doorPos.x, spec.doorPos.z) || 1;
-        /* Step 2.4m inward toward the courtyard plaza from the physical estate door */
         spawnX = spec.doorPos.x - (spec.doorPos.x / dLen) * 2.4;
         spawnZ = spec.doorPos.z - (spec.doorPos.z / dLen) * 2.4;
         faceYaw = Math.atan2(-spec.doorPos.x, -spec.doorPos.z);
@@ -777,7 +1309,6 @@
     var ss = resolveSaveStore();
     var inHome = !!(w && w.zone === 'HOME' && !isStartMenuOpen());
 
-    /* 1. Top-Right 1-Tap [Exit Estate -> Courtyard] HUD Button (Always Accessible in HOME) */
     var leaveBtn = document.getElementById('v250-leave-estate-hud-btn');
     if (!leaveBtn && document.body) {
       leaveBtn = document.createElement('button');
@@ -806,7 +1337,6 @@
     var lh = w.getLocalHero ? w.getLocalHero() : null;
     if (!lh) return;
 
-    /* Update #focused-quest-pill in HOME so it gives a concise, unclipped Estate exit + hearth tip */
     var qPill = document.getElementById('focused-quest-pill');
     if (qPill) {
       var homeTip = 'Primary Estate: Walk Out South Door or Tap [Exit Estate] | Hearth (+25% XP)';
@@ -836,7 +1366,6 @@
       }
     }
 
-    /* 2. Walk-Through South Doorway Trigger (after 1.65s entry grace window) */
     var modalOpen = !!document.querySelector('.modal-backdrop.active');
     if (!editingDecor && !modalOpen && (Date.now() - (v245.homeEnteredAtMs || 0)) > 1650) {
       var pushingSouth = ((Number(lh.moveZ) || 0) > 0.12) || ((Number(lh.vz) || 0) > 0.12);
@@ -847,20 +1376,17 @@
   }
 
   function installEstateAndWorldMapPatchesV250() {
-    /* 1. Expose fastTravelToCapitalShrine on LFGPatchV086_HudWorld so #v240-map-ft-btn & [data-v240ft] work! */
     var HW = root.LFGPatchV086_HudWorld;
     if (HW && HW.fastTravelToCapitalShrine !== executeAuthoritativeFastTravelV250) {
       HW.fastTravelToCapitalShrine = executeAuthoritativeFastTravelV250;
     }
 
-    /* 2. Suppress duplicate truncated "ACTIVE QUEST: Charter Estate..." yellow box on World Map (lfg_tome_ui_v100) */
     var QN = root.LFGQuestsNpcs;
     if (QN && QN.state && !QN.state.__v250NoDupMapQuest) {
       QN.state.__v250NoDupMapQuest = true;
       QN.state.npcs = [{ x: 0, z: 0, regionId: '__V250_SUPPRESS_DUP_MAP_MARKER__' }];
     }
 
-    /* 3. Wrap LFGEstates18.enter3dEstateInstance so spawnZ sits comfortably north of the South Exit threshold */
     var E18 = root.LFGEstates18;
     if (E18 && typeof E18.enter3dEstateInstance === 'function' && !E18.__v250EnterWrapped) {
       E18.__v250EnterWrapped = true;
@@ -888,7 +1414,6 @@
       };
     }
 
-    /* 4. Wrap CombatWorld.prototype.getNearestContextInteractable for reachable South Door exit */
     var Eng = root.LFGEngine;
     var CWP = Eng && Eng.CombatWorld && Eng.CombatWorld.prototype;
     if (CWP && typeof CWP.getNearestContextInteractable === 'function' && !CWP.__v250HomeExitCtxWrapped) {
@@ -912,7 +1437,6 @@
       };
     }
 
-    /* 5. Update World Map "Here:" badge & Action Strip when World Map is open inside HOME */
     if (typeof document !== 'undefined') {
       var mapModal = document.getElementById('v086-world-map-modal');
       if (mapModal && mapModal.classList.contains('active')) {
@@ -1172,7 +1696,7 @@
   }
 
   /* ==========================================================================
-   * (?v=248): VIBRANT CHARACTER & ENEMY COLOR / CAMERA FILL-LIGHT SYSTEM
+   * (?v=248 + ?v=251 THROTTLED SWEEP): VIBRANT CHARACTER & CAMERA FILL-LIGHT
    * ========================================================================== */
   var ROLE_VIBRANT_TINTS_V248 = {
     ironclad_vanguard: { liftHex: 0xdbeafe, emHex: 0x3b4d6b, emInt: 0.24 },
@@ -1274,7 +1798,7 @@
     });
   }
 
-  function syncCharacterCameraFillLightAndRigColorsV248(scene, camera) {
+  function syncCharacterCameraFillLightAndRigColorsV248(scene, camera, forceSweep) {
     var T = root.THREE;
     var wm = resolveWorldMgr();
     var sc = scene || (wm && wm.lastScene);
@@ -1284,6 +1808,7 @@
 
     if (!v245.charFillLight || v245.charFillScene !== sc) {
       v245.charFillScene = sc;
+      forceSweep = true;
 
       var fill = new T.DirectionalLight(0xfff5e4, 0.92);
       fill.name = 'LFG_V248_CameraCharacterFillLight';
@@ -1322,6 +1847,13 @@
       }
       v245.charFillTarget.updateMatrixWorld();
     }
+
+    /* ?v=251 Perf Fix: Sweep rig maps at most once every 950ms (newly spawned rigs brighten immediately via build hooks!) */
+    var nowMs = Date.now();
+    if (!forceSweep && (nowMs - v245.lastRigBrightSweepMs) < 950) {
+      return;
+    }
+    v245.lastRigBrightSweepMs = nowMs;
 
     var rc = resolveRenderCoord();
     if (rc) {
@@ -1447,7 +1979,7 @@
         );
       }
     }
-    enforceServiceWorkerV250();
+    enforceServiceWorkerV251();
   }
 
   /* ==========================================================================
@@ -1494,11 +2026,28 @@
   }
 
   /* ==========================================================================
-   * FIX B: PROTECT MASTER MUSIC VOLUME & SEAMLESS REGION TRACK LOOPING
+   * FIX B (?v=251): SHUFFLED EXPLORATION & BOSS MUSIC WITHOUT MID-SONG DROPOUTS
    * ========================================================================== */
-  function protectMasterMusicVolumeAndRegionTrackV245() {
+  function protectShuffledMusicAndAntiDropoutV251() {
     var aud = root.LFGAudio;
     if (!aud) return;
+
+    /* Neutralize v244's single-region song override on Continue Adventure so shuffle stays seamless */
+    if (root.LFGAlphaV244 && !root.LFGAlphaV244.__v251ShufflePreserved) {
+      root.LFGAlphaV244.__v251ShufflePreserved = true;
+      root.LFGAlphaV244.startRegionMatchedMusicNowV244 = function () {
+        v245.audioEverUnlocked = true;
+        aud.unlocked = true;
+        if (!aud.muted && aud.volume > 0.005) {
+          var target = aud.currentTrackId || aud.pendingTrackId || aud._activeWorldTrackId ||
+            (typeof aud._popNextWorldTrack === 'function' ? aud._popNextWorldTrack() : 'WORLD_REG_01');
+          aud.pendingTrackId = null;
+          if (typeof aud.playTrack === 'function') {
+            aud.playTrack(target, { forceRestart: false, fadeMs: 380 });
+          }
+        }
+      };
+    }
 
     if (!aud.__v246VolProtected && typeof aud.setVolume === 'function') {
       aud.__v246VolProtected = true;
@@ -1521,23 +2070,33 @@
       };
     }
 
-    if (!aud.__v247ShuffleGuarded && typeof aud.shuffleNextTrackNow === 'function') {
-      aud.__v247ShuffleGuarded = true;
-      var origShuffle = aud.shuffleNextTrackNow;
-      aud.shuffleNextTrackNow = function () {
-        if (!v245.inUserNextTrackClick && !v245.userShuffledJukebox) {
-          var wNow = resolveWorld();
-          if (wNow && wNow.zone === 'CAMP') {
-            var rTid = v245.regionTracks[wNow.currentRegionId || 'REG_01_ASHENHOLD_BASIN'] || 'WORLD_REG_01';
-            this._activeWorldTrackId = rTid;
-            this.jukeboxOverrideTrackId = null;
-            if (typeof this.playTrack === 'function') {
-              this.playTrack(rTid, { forceRestart: true, fadeMs: 280 });
+    /* Guard playTrack so a mid-crossfade AbortError NEVER locks aud.unlocked = false or drops currentTrackId! */
+    if (!aud.__v251PlayTrackGuarded && typeof aud.playTrack === 'function') {
+      aud.__v251PlayTrackGuarded = true;
+      var origPlayTrack = aud.playTrack;
+      aud.playTrack = function (trackId, opts) {
+        if (aud.unlocked) v245.audioEverUnlocked = true;
+        var res = origPlayTrack.apply(this, arguments);
+        if (v245.audioEverUnlocked && !aud.unlocked) {
+          aud.unlocked = true;
+        }
+        /* Keep deck.loop = false on both decks so finished songs advance into the next shuffled track! */
+        if (Array.isArray(aud.decks)) {
+          for (var di = 0; di < aud.decks.length; di++) {
+            if (aud.decks[di] && aud.decks[di].loop !== false) {
+              aud.decks[di].loop = false;
             }
-            return rTid;
           }
         }
-        return origShuffle.apply(this, arguments);
+        setTimeout(function () {
+          if (v245.audioEverUnlocked && !aud.unlocked) {
+            aud.unlocked = true;
+            if (!aud.currentTrackId && trackId) {
+              aud.currentTrackId = trackId;
+            }
+          }
+        }, 90);
+        return res;
       };
     }
 
@@ -1557,24 +2116,55 @@
         if (qPct) qPct.textContent = Math.round(aud.volume * 100) + '%';
       }
 
-      var w = resolveWorld();
-      if (!isStartMenuOpen() && w && w.zone === 'CAMP' && aud.unlocked && !aud.muted && !v245.userShuffledJukebox) {
-        var wantTrack = v245.regionTracks[w.currentRegionId || 'REG_01_ASHENHOLD_BASIN'] || 'WORLD_REG_01';
-        var curT = String(aud.currentTrackId || '');
-        if (!curT || curT !== wantTrack) {
-          aud._activeWorldTrackId = wantTrack;
-          aud.jukeboxOverrideTrackId = null;
-          if (typeof aud.playTrack === 'function') {
-            aud.playTrack(wantTrack, { forceRestart: false, fadeMs: 380 });
-          }
+      if (v245.audioEverUnlocked && !aud.unlocked) {
+        aud.unlocked = true;
+      }
+
+      /* Gentle 1.8s Anti-Dropout Watchdog: resumes stalled decks & advances finished shuffled songs */
+      var nowMs = Date.now();
+      if (aud.unlocked && !aud.muted && Number(aud.volume) > 0.01 &&
+          document.visibilityState !== 'hidden' && (nowMs - v245.lastMusicWatchdogMs) >= 1800) {
+        v245.lastMusicWatchdogMs = nowMs;
+
+        var w = resolveWorld();
+        if (w && typeof aud.syncFromGameState === 'function') {
+          var liveEnemies = Array.isArray(w.enemies) ? w.enemies : [];
+          aud.syncFromGameState({
+            zone: w.zone || 'CAMP',
+            regionId: w.currentRegionId || 'REG_01_ASHENHOLD_BASIN',
+            instanceId: w.currentInstanceId || '',
+            inCombat: !!w.inCombat,
+            enemies: liveEnemies,
+            isPregameMenu: isStartMenuOpen(),
+            dialogueOpen: questOpen
+          });
         }
+
         var deck = aud.decks && aud.decks[aud.activeDeckIdx];
-        if (deck && !questOpen) {
-          deck.loop = true;
-          var effVol = Math.max(0.28, Number(aud.volume) * 0.88);
-          if (deck.volume < effVol * 0.55 && !aud._fadeRaf) deck.volume = effVol;
-          if (deck.paused && deck.readyState >= 2) {
-            try { deck.play().catch(function () {}); } catch (_) {}
+        if (deck) {
+          deck.loop = false;
+          var hasDur = Number.isFinite(deck.duration) && deck.duration > 1;
+          var nearEndStall = hasDur && (deck.currentTime >= deck.duration - 0.18) && deck.paused;
+          if (deck.ended || nearEndStall) {
+            if (typeof aud.shuffleNextTrackNow === 'function') {
+              aud.shuffleNextTrackNow();
+            }
+          } else if (deck.paused && !aud._fadeRaf) {
+            if (!aud.currentTrackId) {
+              var startTid = aud.pendingTrackId || aud._activeWorldTrackId ||
+                (typeof aud._popNextWorldTrack === 'function' ? aud._popNextWorldTrack() : 'WORLD_REG_01');
+              aud.playTrack(startTid, { forceRestart: false, fadeMs: 380 });
+            } else if (deck.readyState >= 2) {
+              try { deck.play().catch(function () {}); } catch (_) {}
+            }
+          }
+          if (!aud._fadeRaf && aud.currentTrackId && !questOpen) {
+            var wantVol = typeof aud.getEffectiveVolume === 'function'
+              ? aud.getEffectiveVolume(aud.currentTrackId)
+              : Math.max(0.28, Number(aud.volume) * 0.88);
+            if (Math.abs(deck.volume - wantVol) > 0.05) {
+              deck.volume = wantVol;
+            }
           }
         }
       }
@@ -1722,7 +2312,7 @@
   }
 
   /* ==========================================================================
-   * FIX 2: 60-FPS GUARDED COMPASS & FULL SCRUBBER ([LFG-SANCTUM], SCHMECKLES)
+   * FIX 2: GUARDED COMPASS & FULL SCRUBBER ([LFG-SANCTUM], SCHMECKLES)
    * ========================================================================== */
   function cleanCompassStringV245(rawStr, w, ss) {
     var s = String(rawStr || '');
@@ -1761,7 +2351,6 @@
 
     var cmpInner = document.getElementById('compass-track-inner');
     if (cmpInner) {
-      /* Setter-guard #compass-track-inner so 20 Hz lfg_render_hud writes are scrubbed synchronously! */
       if (!cmpInner.__v250CompassGuarded) {
         var txtDesc = null;
         try { txtDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); } catch (_) {}
@@ -2217,6 +2806,7 @@
           if (mesh.parent) {
             try { mesh.parent.remove(mesh); } catch (_) {}
           }
+          disposeExpiredVfxObjectTreeV251(mesh);
         }
       });
       if (typeof mapObj.clear === 'function') mapObj.clear();
@@ -2760,7 +3350,7 @@
   }
 
   /* ==========================================================================
-   * 8. OUTERMOST ENGINE, ZERO-TELEPORT SMOOTHER & UI HOOK WIRING (ONCE-ONLY)
+   * 8. OUTERMOST ENGINE, ANTI-TELEPORT & OUTER FPS GATE WIRING (ONCE-ONLY)
    * ========================================================================== */
   function installOutermostEngineAndExitHooksV245() {
     var Eng = root.LFGEngine;
@@ -2818,17 +3408,15 @@
         var v245Step = function (dt) {
           var safeDt = Math.min(0.05, Math.max(0.016, Number(dt) || 0.033));
           installExtraFctBannerSuppressorV245(this);
+          installCombatAttackAndSkillSfxHooksV251(this);
 
-          /* Ensure pausedByStartMenu never latches true once Start Menu is hidden */
           if (this.pausedByStartMenu && !isStartMenuOpen()) {
             this.pausedByStartMenu = false;
           }
 
-          /* Inject live-camera fallback touch movement (works inside HOME, CAMP & DUNGEON!) */
           injectFallbackJoystickMovementWithLiveCameraV250(this);
           sanitizeDungeonBossAndAddsV245(this, safeDt);
 
-          /* Isolate HOME Target Effigy practice telegraphs around core step so dummy casters never freeze HOME */
           var stashedEffigyTgs = null;
           if (this.zone === 'HOME' && Array.isArray(this.telegraphs) && this.telegraphs.length > 0) {
             var keepTgs = [];
@@ -2851,6 +3439,29 @@
           var preX = (lh && isCampActive) ? lh.x : NaN;
           var preZ = (lh && isCampActive) ? lh.z : NaN;
 
+          /* ?v=251 Anti-Teleport Fix: Exempt melee attack lunges, skills, dodges & active combat from
+           * lfg_world_open_v090's backwardsSnap rollback while keeping engine auto-unstick timers zeroed! */
+          if (isCampActive && lh) {
+            this._stuckTimer = 0;
+            this.stuckTimer = 0;
+            this.autoUnstickTimer = 0;
+            lh.stuckTimer = 0;
+            lh._stuckTimer = 0;
+          }
+          var inCombatLunge = !!(
+            isCampActive && lh && (
+              this.inCombat ||
+              lh.actionState ||
+              lh.pendingCast ||
+              (Number(lh.dodgeTimer) || 0) > 0 ||
+              Date.now() < v245.combatLungeGraceUntilMs
+            )
+          );
+          var prevUnstickBypass = !!root.__LFG_MANUAL_UNSTICK_ACTIVE__;
+          if (inCombatLunge) {
+            root.__LFG_MANUAL_UNSTICK_ACTIVE__ = true;
+          }
+
           var aiTank = (isCampActive && this.inCombat && Array.isArray(this.party))
             ? this.party.find(function (p) { return p && !p.isLocal && p.hp > 0 && p.classId === 'ironclad_vanguard'; })
             : null;
@@ -2862,6 +3473,9 @@
             out = prevStep.call(this, safeDt);
           } catch (_) {
           } finally {
+            if (inCombatLunge && !prevUnstickBypass) {
+              root.__LFG_MANUAL_UNSTICK_ACTIVE__ = false;
+            }
             if (stashedEffigyTgs && Array.isArray(this.telegraphs)) {
               for (var si = 0; si < stashedEffigyTgs.length; si++) {
                 this.telegraphs.push(stashedEffigyTgs[si]);
@@ -2869,7 +3483,6 @@
             }
           }
 
-          /* HOME coordinate & state sanity guard so hero never freezes in estate */
           if (this.zone === 'HOME' && lh) {
             if (!Number.isFinite(lh.x) || !Number.isFinite(lh.z)) {
               lh.x = 0; lh.z = 4.85;
@@ -2879,15 +3492,11 @@
             if (!Number.isFinite(lh.vz)) lh.vz = 0;
           }
 
+          /* Only guard against NaN or corrupted >28m single-tick coordinate explosions (never clamp 2.5m-14m melee/skill lunges!) */
           if (lh && isCampActive && Number.isFinite(preX) && Number.isFinite(preZ)) {
-            var heroJump = Math.hypot((lh.x || 0) - preX, (lh.z || 0) - preZ);
-            if (heroJump > 2.5 && heroJump < 16.0 && !(lh.dodgeTimer > 0)) {
-              var maxHeroStep = (lh.activeMountId ? 9.8 : 5.8) * safeDt;
-              var ratio = maxHeroStep / heroJump;
-              lh.x = preX + ((lh.x || 0) - preX) * ratio;
-              lh.z = preZ + ((lh.z || 0) - preZ) * ratio;
-              lh.prevX = preX;
-              lh.prevZ = preZ;
+            if (!Number.isFinite(lh.x) || !Number.isFinite(lh.z)) {
+              lh.x = preX;
+              lh.z = preZ;
             }
           }
 
@@ -2931,10 +3540,26 @@
       var prevRf = GWM.prototype.renderFrame;
       GWM.prototype.renderFrame = function (scene, camera) {
         if (camera) v245.activeRenderCamera = camera;
-        fixShadowSkirmisherFacingV249();
-        syncCharacterCameraFillLightAndRigColorsV248(scene, camera);
 
-        /* Detect any modal/drawer overlay open-or-close transition and flush stuck joystick pointers */
+        /* ?v=251 TRUE OUTERMOST 30/45/60 FPS FRAME GATE:
+         * Skips ALL 13 inner renderFrame wrappers + DOM scans + Three.js traversals on off-budget
+         * 60/120 Hz frames while delegating inner frameIntervalMs=0 during drawn frames so v241 never double-skips! */
+        var perfSt = root.LFGLaunchFixV241 && root.LFGLaunchFixV241.perfState;
+        var targetInterval = (perfSt && Number(perfSt.frameIntervalMs) > 0) ? Number(perfSt.frameIntervalMs) : 0;
+        var nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (targetInterval > 0 && v245.outerLastRenderPerfMs > 0) {
+          var elapsedPerf = nowPerf - v245.outerLastRenderPerfMs;
+          if (elapsedPerf < targetInterval) {
+            return undefined;
+          }
+          v245.outerLastRenderPerfMs = nowPerf - (elapsedPerf % targetInterval);
+        } else {
+          v245.outerLastRenderPerfMs = nowPerf;
+        }
+
+        fixShadowSkirmisherFacingV249();
+        syncCharacterCameraFillLightAndRigColorsV248(scene, camera, false);
+
         if (typeof document !== 'undefined') {
           var overlayNow = !!(
             document.querySelector('.modal-backdrop.active') ||
@@ -2947,7 +3572,15 @@
           }
         }
 
-        var out = prevRf.apply(this, arguments);
+        var savedInnerInterval = perfSt ? perfSt.frameIntervalMs : 0;
+        if (perfSt) perfSt.frameIntervalMs = 0;
+        var out;
+        try {
+          out = prevRf.apply(this, arguments);
+        } finally {
+          if (perfSt) perfSt.frameIntervalMs = savedInnerInterval;
+        }
+
         scrubTopCompassAndTelemetryLeaksV245();
         syncHomeExitHudPillAndWalkTriggerV250();
         installEnemyAndPlayerEmblemGuardsV245();
@@ -2992,7 +3625,6 @@
       var t = ev.target;
       if (!t || !t.closest) return;
 
-      /* 1. HOME Context Pill Exit Click */
       if (t.closest('#context-action-pill')) {
         var wCtx = resolveWorld();
         if (wCtx && wCtx.zone === 'HOME' && !wCtx.inCombat) {
@@ -3009,7 +3641,6 @@
         }
       }
 
-      /* 2. World Map Fast Travel Buttons (Bottom Action Strip + Continent Wayshrine Pills + Settings Row) */
       var ftAttrBtn = t.closest('[data-v240ft], [data-v100shrine], [data-fastshrine], [data-v100setshrine]');
       if (ftAttrBtn) {
         var ftRid = ftAttrBtn.getAttribute('data-v240ft') ||
@@ -3033,12 +3664,6 @@
         return;
       }
 
-      if (t.closest('#v085-quick-next-track-btn, [data-lfg-jukebox]')) {
-        v245.userShuffledJukebox = true;
-        v245.inUserNextTrackClick = true;
-        setTimeout(function () { v245.inUserNextTrackClick = false; }, 200);
-      }
-
       if (t.closest('#v236-qm-leave-dng') ||
           (t.closest('#v100-hub-queue-tile') && resolveWorld() && resolveWorld().zone === 'DUNGEON')) {
         ev.stopImmediatePropagation();
@@ -3052,8 +3677,11 @@
         setTimeout(restoreCartographicWorldMapV245, 70);
       }
 
-      if (t.closest('#settings-open-btn, #pg-open-settings-btn, [data-settab="set-pane-credits"]')) {
-        setTimeout(function () { hydrateSettingsBuffsAndDebuffsLegendV245(true); }, 18);
+      if (t.closest('#settings-open-btn, #pg-open-settings-btn, [data-settab="set-pane-credits"], [data-settab="set-pane-av"]')) {
+        setTimeout(function () {
+          hydrateSettingsBuffsAndDebuffsLegendV245(true);
+          mountSfxVolumeControlInSettingsV251();
+        }, 18);
       }
 
       var estCard = t.closest('#estate-modal [data-v245estcard]');
@@ -3086,6 +3714,7 @@
     injectAlphaV245Styles();
     enforceAlpha100VersionLockV245();
     installTouchAndModalFreezeGuardsV250();
+    installVfxGpuMemoryScrubberAndCompassDirtyCheckV251();
     installEstateAndWorldMapPatchesV250();
     fixShadowSkirmisherFacingV249();
     installModelBuildBrightenerHooksV248();
@@ -3093,14 +3722,17 @@
     installOutermostEngineAndExitHooksV245();
     var w = resolveWorld();
     installExtraFctBannerSuppressorV245(w);
-    protectMasterMusicVolumeAndRegionTrackV245();
+    installCombatAttackAndSkillSfxHooksV251(w);
+    protectShuffledMusicAndAntiDropoutV251();
     syncPartyFramesResourceBarsAndCanonNamesV245();
     syncInlineZealAndBellTriadRowV245();
     checkCampSceneAndNpcVisibilityIntegrityV245();
     syncHomeExitHudPillAndWalkTriggerV250();
-    syncCharacterCameraFillLightAndRigColorsV248(null, null);
+    syncCharacterCameraFillLightAndRigColorsV248(null, null, false);
+    trimExcessHudDomNodesV251();
 
     if (!w || !w.inCombat) {
+      mountSfxVolumeControlInSettingsV251();
       restoreCartographicWorldMapV245();
       scrubTopCompassAndTelemetryLeaksV245();
       hydrateSettingsBuffsAndDebuffsLegendV245(false);
@@ -3109,6 +3741,7 @@
   }
 
   function bootAlphaV245() {
+    loadSavedSfxPrefsV251();
     installWindowUiInterceptorsV245();
     installWindowCapturePartyClickV245();
     installTouchAndModalFreezeGuardsV250();
@@ -3116,17 +3749,19 @@
 
     setTimeout(runAlphaV245Tick, 520);
     setTimeout(runAlphaV245Tick, 990);
-    setInterval(runAlphaV245Tick, 600);
+    setInterval(runAlphaV245Tick, 720);
   }
 
   root.LFGAlphaV245 = {
-    version: 'Alpha-1.0.0-V250',
+    version: 'Alpha-1.0.0-V251',
     state: v245,
     STATUS_EMBLEM_CATALOG_V245: STATUS_EMBLEM_CATALOG_V245,
     fixShadowSkirmisherFacingV249: fixShadowSkirmisherFacingV249,
     exitHomeEstateToCourtyardV250: exitHomeEstateToCourtyardV250,
     executeAuthoritativeFastTravelV250: executeAuthoritativeFastTravelV250,
     flushOrphanedJoystickAndPanPointersV250: flushOrphanedJoystickAndPanPointersV250,
+    playProceduralCombatSfxV251: playProceduralCombatSfxV251,
+    disposeExpiredVfxObjectTreeV251: disposeExpiredVfxObjectTreeV251,
     executeAuthoritativeLeaveDungeonV245: executeAuthoritativeLeaveDungeonV245,
     forceRebuildCampCourtyardAndNpcsV245: forceRebuildCampCourtyardAndNpcsV245,
     hydrateSettingsBuffsAndDebuffsLegendV245: hydrateSettingsBuffsAndDebuffsLegendV245,
