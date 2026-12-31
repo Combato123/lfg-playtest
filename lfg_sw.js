@@ -1,12 +1,12 @@
 /* ============================================================================
- * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=251)
+ * LOOKING FOR GROUP (LFG) - ALPHA 1.0.0 LAUNCH PWA SERVICE WORKER (?v=253)
  * File: lfg_sw.js
- * Pure 7-bit ASCII. Purges stale ?v=236-?v=250 caches on activate, bypasses
+ * Pure 7-bit ASCII. Purges stale ?v=236-?v=252 caches on activate, bypasses
  * Service Worker cache interception on streaming audio (.mp3/.ogg/.wav & HTTP
- * Range requests) so shuffled music never stalls mid-track, and uses
+ * Range requests) so nonstop passive world music never stalls, and uses
  * cache: 'no-cache' on HTML/JS/JSON so script updates load immediately.
  * ============================================================================ */
-var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v251';
+var LFG_CACHE_NAME = 'lfg-six-lands-pwa-v253';
 var CORE_PRECACHE = [
   './',
   './index.html',
@@ -57,8 +57,6 @@ self.addEventListener('fetch', function (event) {
 
   var path = url.pathname.toLowerCase();
 
-  /* Let browser native media streaming handle Range requests & audio files
-   * directly so HTML5 Audio never stalls or drops out mid-song on 206 slices! */
   if (
     req.headers.has('range') ||
     path.endsWith('.mp3') ||
