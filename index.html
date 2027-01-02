@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
  <meta name="apple-mobile-web-app-capable" content="yes" />
  <meta name="theme-color" content="#0b0918" />
- <link rel="manifest" href="./manifest.json?v=254" />
+ <link rel="manifest" href="./manifest.json?v=255" />
  <title>LOOKING FOR GROUP (LFG) -- Alpha 1.0.0</title>
  <link rel="icon" type="image/svg+xml" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
  <link rel="apple-touch-icon" href="./assets/Anyting_Possible_Icon_Mark_Dark.svg" data-ap-brand-icon="1" />
@@ -329,6 +329,139 @@
  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
  }
  </style>
+ <script>
+ /* ============================================================================
+  * LOOKING FOR GROUP (LFG) - ?v=255 ROOT LOOP, TIMER & AUDIO ELEMENT GOVERNOR
+  * Installed in <head> BEFORE all game scripts so:
+  * 1. requestAnimationFrame paces mainLoop at the browser root (30/45/60 FPS)
+  *    so skipped frames execute ZERO JS, ZERO DOM innerHTML, and ZERO Vector3
+  *    projections inside lfg_render_hud.js.
+  * 2. Competing 100ms-850ms legacy patch setIntervals coalesce to >=1400ms.
+  * 3. Every HTMLAudioElement created via new Audio() is registered so our
+  *    Single-Deck Audio Mutex guarantees two songs never play simultaneously.
+  * ============================================================================ */
+ (function () {
+   if (window.__LFG_LOOP_GOV_V255__) return;
+   var initFps = 45;
+   var initQual = 'SMOOTH';
+   try {
+     var raw255 = localStorage.getItem('lfg_v255_perf_prefs') || localStorage.getItem('lfg_v254_perf_prefs');
+     if (raw255) {
+       var parsed = JSON.parse(raw255);
+       if (parsed && parsed.quality) initQual = String(parsed.quality).toUpperCase();
+       if (parsed && Number(parsed.fps)) initFps = Number(parsed.fps);
+     }
+   } catch (_) {}
+   if (initQual === 'LOW' && initFps > 30) initFps = 30;
+   var initBudget = initFps === 30 ? 32.4 : (initFps === 45 ? 21.2 : 0);
+
+   var gov = {
+     version: '255',
+     qualityPreset: initQual,
+     targetFps: initFps,
+     frameBudgetMs: initBudget,
+     lastMainLoopMs: 0,
+     coalescedIntervals: 0,
+     parkedTurntableFrames: 0,
+     audioEls: []
+   };
+   window.__LFG_LOOP_GOV_V255__ = gov;
+
+   /* A. Track all new Audio() decks for Single-Deck Mutex */
+   var OrigAudio = window.Audio;
+   if (typeof OrigAudio === 'function' && !OrigAudio.__v255Tracked) {
+     var WrappedAudio = function (src) {
+       var el = (arguments.length > 0) ? new OrigAudio(src) : new OrigAudio();
+       gov.audioEls.push(el);
+       return el;
+     };
+     WrappedAudio.prototype = OrigAudio.prototype;
+     WrappedAudio.__v255Tracked = true;
+     window.Audio = WrappedAudio;
+   }
+
+   /* B. Root requestAnimationFrame Pacing Gate for mainLoop & Idle Turntable Park */
+   var origRaf = window.requestAnimationFrame;
+   var origSetTimeout = window.setTimeout;
+   if (typeof origRaf === 'function' && !origRaf.__v255Gated) {
+     var gatedRaf = function (cb) {
+       if (typeof cb !== 'function') return origRaf.call(window, cb);
+       var tag = cb.__v255LoopTag;
+       if (!tag) {
+         var fnName = cb.name || '';
+         if (fnName === 'mainLoop') {
+           tag = 'MAIN';
+         } else if (fnName === 'stepTurntableCoastLoop') {
+           tag = 'PG_TURNTABLE';
+         } else {
+           var srcSnippet = Function.prototype.toString.call(cb).slice(0, 300);
+           if (srcSnippet.indexOf('pollGamepads') >= 0 || srcSnippet.indexOf('updateOverheadAndFct') >= 0) {
+             tag = 'MAIN';
+           } else if (srcSnippet.indexOf('turntableSpinVel') >= 0 || srcSnippet.indexOf('stepTurntableCoastLoop') >= 0) {
+             tag = 'PG_TURNTABLE';
+           } else {
+             tag = 'OTHER';
+           }
+         }
+         try { cb.__v255LoopTag = tag; } catch (_) {}
+       }
+       if (tag === 'PG_TURNTABLE') {
+         var pgEl = document.getElementById('pregame-start-screen');
+         var pgVis = !!(pgEl && !pgEl.classList.contains('hidden') && pgEl.style.display !== 'none');
+         if (!pgVis && typeof origSetTimeout === 'function') {
+           gov.parkedTurntableFrames++;
+           return origSetTimeout.call(window, function () {
+             origRaf.call(window, cb);
+           }, 850);
+         }
+         return origRaf.call(window, cb);
+       }
+       if (tag !== 'MAIN') {
+         return origRaf.call(window, cb);
+       }
+       var stepTick = function (ts) {
+         var budget = gov.frameBudgetMs;
+         if (budget > 16.2) {
+           var pg = document.getElementById('pregame-start-screen');
+           var pgOpen = !!(pg && !pg.classList.contains('hidden') && pg.style.display !== 'none');
+           if (!pgOpen) {
+             if (gov.lastMainLoopMs > 0) {
+               var elapsed = ts - gov.lastMainLoopMs;
+               if (elapsed < budget) {
+                 origRaf.call(window, stepTick);
+                 return;
+               }
+               gov.lastMainLoopMs = ts - (elapsed % budget);
+             } else {
+               gov.lastMainLoopMs = ts;
+             }
+           }
+         }
+         cb(ts);
+       };
+       return origRaf.call(window, stepTick);
+     };
+     gatedRaf.__v255Gated = true;
+     window.requestAnimationFrame = gatedRaf;
+   }
+
+   /* C. Global Background setInterval Coalescer (Stops 12+ Sub-Second Patch Timers) */
+   var origSetInterval = window.setInterval;
+   if (typeof origSetInterval === 'function' && !window.__v255IntervalGoverned) {
+     window.__v255IntervalGoverned = true;
+     window.__v254IntervalGoverned = true;
+     var slotCounter = 0;
+     window.setInterval = function (fn, ms) {
+       var delay = Number(ms) || 0;
+       if (delay >= 95 && delay <= 920 && typeof fn === 'function') {
+         delay = 1420 + ((slotCounter++ % 6) * 85);
+         gov.coalescedIntervals++;
+       }
+       return origSetInterval.call(window, fn, delay);
+     };
+   }
+ })();
+ </script>
 </head>
 <body>
  <canvas id="webgl-canvas"></canvas>
@@ -1034,8 +1167,8 @@
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
- <script type="module" src="./lfg_audio_manager.js?v=254"></script>
- <script src="./lfg_engine.js?v=254"></script>
+ <script type="module" src="./lfg_audio_manager.js?v=255"></script>
+ <script src="./lfg_engine.js?v=255"></script>
  <script>
  /* 1. Saved-Checkpoint TDZ Boot Guard + 2. CombatWorld stepTick <-> step Bridge for v0.9.0+ Open World */
  (function () {
@@ -1072,13 +1205,13 @@
  }
  })();
  </script>
- <script src="./lfg_models_pbr.js?v=254"></script>
- <script src="./lfg_world_render.js?v=254"></script>
- <script src="./lfg_render_hud.js?v=254"></script>
- <script src="./lfg_astral_crucible.js?v=254"></script>
- <script src="./lfg_qa_patch_v083.js?v=254"></script>
- <script src="./lfg_patch_v085_3d.js?v=254"></script>
- <script src="./lfg_patch_v086_models.js?v=254"></script>
+ <script src="./lfg_models_pbr.js?v=255"></script>
+ <script src="./lfg_world_render.js?v=255"></script>
+ <script src="./lfg_render_hud.js?v=255"></script>
+ <script src="./lfg_astral_crucible.js?v=255"></script>
+ <script src="./lfg_qa_patch_v083.js?v=255"></script>
+ <script src="./lfg_patch_v085_3d.js?v=255"></script>
+ <script src="./lfg_patch_v086_models.js?v=255"></script>
  <script>
  /* Keep mount mesh hidden while #pregame-start-screen 3D turntable is open */
  (function () {
@@ -1104,9 +1237,9 @@
  };
  })();
  </script>
- <script src="./lfg_patch_v085_hud.js?v=254"></script>
- <script src="./lfg_patch_v086_core.js?v=254"></script>
- <script src="./lfg_patch_v086_hud_world.js?v=254"></script>
+ <script src="./lfg_patch_v085_hud.js?v=255"></script>
+ <script src="./lfg_patch_v086_core.js?v=255"></script>
+ <script src="./lfg_patch_v086_hud_world.js?v=255"></script>
  <script>
  /* Bridge CombatWorld.prototype.stepTick -> this.step(dt) + VF6.1 Inner Peaceful-Patrol Isolation & Dodge Anti-Snap Guard */
  (function () {
@@ -1189,47 +1322,28 @@
  }
  })();
  </script>
- <script src="./lfg_world_open_v090.js?v=254"></script>
- <script src="./lfg_overland_sim_v090.js?v=254"></script>
- <script src="./lfg_quests_npcs_v090.js?v=254"></script>
- <script src="./lfg_vfx_compass_v090.js?v=254"></script>
- <script src="./lfg_qa_grind_fix_v091.js?v=254"></script>
- <script src="./lfg_phase1_master_v100.js?v=254"></script>
- <script src="./lfg_phase2_nextgen_v100.js?v=254"></script>
- <script src="./lfg_hybrid_eso_v100.js?v=254"></script>
- <script src="./lfg_skills_120_v100.js?v=254"></script>
- <script src="./lfg_hud_combat_v100.js?v=254"></script>
- <script src="./lfg_gear_sets_52_v100.js?v=254"></script>
- <script src="./lfg_estates_18_v100.js?v=254"></script>
- <script src="./lfg_perf_spar_v100.js?v=254"></script>
- <script src="./lfg_tome_ui_v100.js?v=254"></script>
- <script>
- /* ?v=254a Early Background Timer Governor: Coalesces 150ms/260ms legacy patch intervals to >=950ms to eliminate background lag & lighting flicker */
- (function () {
- var origSetInterval = window.setInterval;
- if (!origSetInterval || window.__v254IntervalGoverned) return;
- window.__v254IntervalGoverned = true;
- window.setInterval = function (fn, ms) {
- var delay = Number(ms) || 0;
- if (delay >= 140 && delay <= 320 && typeof fn === 'function') {
- var fnSrc = Function.prototype.toString.call(fn);
- if (fnSrc.indexOf('enforceDeeperWorldAndChiseledRocksV243') >= 0 ||
- fnSrc.indexOf('installSixLandsRichColorGradingV242') >= 0) {
- delay = 1100;
- }
- }
- return origSetInterval.call(window, fn, delay);
- };
- })();
- </script>
- <script src="./lfg_launch_fix_v242.js?v=254"></script>
- <script src="./lfg_polish_v242.js?v=254"></script>
- <script src="./lfg_launch_v243.js?v=254"></script>
- <script src="./lfg_alpha_v244.js?v=254"></script>
- <script src="./lfg_alpha_v245.js?v=254"></script>
- <script src="./lfg_hotfix_v252.js?v=254"></script>
-  <script src="./lfg_hotfix_v254.js?v=254"></script>
- <script src="./lfg_live_balance_advisor_v100.js?v=254"></script>
- <script src="./lfg_brand_splash.js?v=254"></script>
+ <script src="./lfg_world_open_v090.js?v=255"></script>
+ <script src="./lfg_overland_sim_v090.js?v=255"></script>
+ <script src="./lfg_quests_npcs_v090.js?v=255"></script>
+ <script src="./lfg_vfx_compass_v090.js?v=255"></script>
+ <script src="./lfg_qa_grind_fix_v091.js?v=255"></script>
+ <script src="./lfg_phase1_master_v100.js?v=255"></script>
+ <script src="./lfg_phase2_nextgen_v100.js?v=255"></script>
+ <script src="./lfg_hybrid_eso_v100.js?v=255"></script>
+ <script src="./lfg_skills_120_v100.js?v=255"></script>
+ <script src="./lfg_hud_combat_v100.js?v=255"></script>
+ <script src="./lfg_gear_sets_52_v100.js?v=255"></script>
+ <script src="./lfg_estates_18_v100.js?v=255"></script>
+ <script src="./lfg_perf_spar_v100.js?v=255"></script>
+ <script src="./lfg_tome_ui_v100.js?v=255"></script>
+ <script src="./lfg_launch_fix_v242.js?v=255"></script>
+ <script src="./lfg_polish_v242.js?v=255"></script>
+ <script src="./lfg_launch_v243.js?v=255"></script>
+ <script src="./lfg_alpha_v244.js?v=255"></script>
+ <script src="./lfg_alpha_v245.js?v=255"></script>
+ <script src="./lfg_hotfix_v252.js?v=255"></script>
+  <script src="./lfg_hotfix_v255.js?v=255"></script>
+ <script src="./lfg_live_balance_advisor_v100.js?v=255"></script>
+ <script src="./lfg_brand_splash.js?v=255"></script>
 </body>
 </html>
